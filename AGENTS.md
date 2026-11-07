@@ -10,7 +10,7 @@ Team JWM's entry for the AISUM Hackathon 2026: an AI agent built on AISUM's prod
 tools (over MCP) and AISUM's LLM gateway. A FastAPI backend (`src/`), a plain-JS frontend
 (`static/`), Google sign-in through Firebase, hosted on Cloud Run.
 
-- What we're building: [docs/PRODUCT.md](docs/PRODUCT.md) (written in the first hour of the build).
+- What we're building: [docs/PRODUCT.md](docs/PRODUCT.md), the product requirements (PRD).
 - How AISUM's tools behave: [docs/aisum-api.md](docs/aisum-api.md).
 - How we win: the number of different Google accounts that sign in between
   **Nov 8, 1:00 PM PT and Dec 3, 1:00 PM PT**. A fast, reliable first visit and an app that
