@@ -89,8 +89,13 @@ Owners are assigned at kickoff.
 | `src/llm_client.py` | One `/chat/completions` call to the AISUM gateway | — |
 | `src/config.py` | All settings, from `.env` locally or Cloud Run env vars | — |
 | `src/budget.py` | `python -m src.budget`: LLM budget left | — |
+| `src/errors.py`, `src/models.py`, `src/schemas.py` | Error codes, stored documents, API shapes (shared contracts) | Edoardo (A) |
+| `src/catalog.py` | The 16 personas and the occasions | B (content) |
+| `src/domain/draw.py` | Ladder choice, tiers, ticket pile, gift loop | Edoardo (A) |
+| `src/store/` | `Store` interface; `MemoryStore` (tests, local) and `FirestoreStore` (Cloud Run) | Edoardo (A) |
 | `static/` | The page (`index.html`), its logic (`app.js`), sign-in (`auth.js`), styles | — |
 | `tests/` | Quick checks that guard the hard rules | — |
+| `tests/fakes.py` | Test sign-in header, fake LLM, fake MCP | Edoardo (A) |
 | `scripts/` | `check.sh`, `scan-secrets.sh`, `deploy.sh` | — |
 | `docs/` | Product brief, AISUM API notes, the starter kit's guides | — |
 
