@@ -1,20 +1,23 @@
 # Claude Code setup
 
-Open this folder in Claude Code (the CLI, or the VS Code extension) and it already uses
-the AISUM gateway for the model. You add one key: the **LLM key for Claude Code**.
+> **Team rule:** we code with our own Claude / Codex accounts. Never point Claude Code at
+> the AISUM gateway and never add the Claude Code LLM key. Both AISUM LLM keys spend the
+> same $150 budget, and that budget has to serve our app's users until Dec 3.
+> `.claude/settings.json` in this repo no longer sets the gateway; keep it that way.
 
-Add your **MCP key** too if you want Claude Code to call the AISUM product tools while
-you build. This is optional — your app does not need it; the app uses the keys in
-`.env`. These calls count against the same team limits as your app. If Claude Code is
+Open this folder in Claude Code and it uses your own account. Add the **MCP key** if you
+want Claude Code to call the AISUM product tools while you build. This is optional — your
+app does not need it; the app uses the keys in `.env`. These calls do not spend the LLM
+budget, but they count against the same team limits as your app. If Claude Code is
 calling tools while you demo, your app's calls can come back `RATE_LIMITED`.
 
 | File | Committed? | What it does |
 |---|---|---|
-| `.claude/settings.json` | yes | Gateway address and model. Not secret — leave it as is |
-| `.claude/settings.local.json` | **no** (ignored) | Your keys. Read on top of `settings.json`; the same name here wins. You create it |
+| `.claude/settings.json` | yes | Shared Claude Code permissions. No gateway, no secrets |
+| `.claude/settings.local.json` | **no** (ignored) | Your MCP key. You create it |
 | `.mcp.json` | yes | Connects the AISUM MCP tools. Reads `AISUM_TEAM_KEY` from `settings.local.json`. **Don't put the key in `.mcp.json` — git tracks this file, so the key would be pushed with your code.** |
 
-## 1. Put your keys in `settings.local.json`
+## 1. Put your MCP key in `settings.local.json`
 
 Copy the example file. The same line works in a macOS / Linux terminal and in
 PowerShell:
@@ -23,24 +26,14 @@ PowerShell:
 cp .claude/settings.local.json.example .claude/settings.local.json
 ```
 
-Open `.claude/settings.local.json` in your editor. It has two placeholder values:
+Open `.claude/settings.local.json` and replace `replace-with-your-MCP-key` with the team's
+**MCP key** (the same value as `MCP_API_KEY` in `.env`). Keep the quotes. Do not add
+`ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL` or any other `ANTHROPIC_*` setting.
 
-```json
-{
-  "env": {
-    "ANTHROPIC_AUTH_TOKEN": "replace-with-your-Claude-Code-key",
-    "AISUM_TEAM_KEY": "replace-with-your-MCP-key"
-  }
-}
-```
-
-| Replace | With | Needed? |
-|---|---|---|
-| `replace-with-your-Claude-Code-key` | your **LLM key for Claude Code** | yes |
-| `replace-with-your-MCP-key` | your **MCP key** | only for the product tools |
-
-Keep the quotes; replace only the text inside them. The Claude Code key is not the LLM
-key in `.env` — that one is for your app.
+Never start `claude` or `codex` from a terminal where you loaded `.env` into the shell:
+`OPENAI_BASE_URL` and `OPENAI_API_KEY` would point OpenAI-based tools at the gateway and
+spend the app's budget. [Checkpoint 0](setup.md#checkpoint-0--mcp-key) loads it in a
+subshell for that reason.
 
 ## 2. Start Claude Code and approve `aisum`
 
@@ -71,8 +64,7 @@ Then start `claude` again. A server added this way takes precedence over the one
 
 ## Good to know
 
-Settings apply to the folder you start `claude` in. Started anywhere else, Claude Code
-uses your own account instead of the gateway.
+Settings apply to the folder you start `claude` in.
 
 Cursor and Windsurf use different configuration formats; add those separately if
 your team needs them.

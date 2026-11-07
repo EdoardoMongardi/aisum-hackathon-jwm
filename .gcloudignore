@@ -1,7 +1,14 @@
 .env
+.env.*
+!.env.example
 env.yaml
+env.yml
+*.bak
+*service-account*.json
+*credentials*.json
 .claude/settings.json
 .claude/settings.local.json
+.claude/settings.local*.json
 .claude/settings*.gateway.json
 .venv/
 .git/

@@ -7,14 +7,15 @@ route needs.
 
 ## Checkpoint 0 — MCP key
 
-Load `.env` into your terminal, then ask the server who you are. Loading lasts until
-you close that terminal.
+Load `.env` in a subshell, then ask the server who you are. The parentheses keep the
+keys out of your terminal, so a coding tool you start there later cannot pick up the
+gateway settings (see [Claude Code setup](claude-code.md)).
 
 **macOS / Linux**
 
 ```bash
-set -a; . ./.env; set +a
-curl -s https://acts.aedi.ai/status -H "Authorization: Bearer $MCP_API_KEY"
+( set -a; . ./.env; set +a
+  curl -s https://acts.aedi.ai/status -H "Authorization: Bearer $MCP_API_KEY" )
 ```
 
 **Windows (PowerShell)** — use `curl.exe`; plain `curl` in Windows PowerShell is a

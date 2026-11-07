@@ -49,7 +49,7 @@ receive with your API key lists them.
 The organizers give your team three keys — an **MCP key**, an **LLM key for your app**
 and an **LLM key for Claude Code** — and a Firebase project. Copy the template and fill in
 the MCP key, the app LLM key and the six `FIREBASE_*` values — the URLs and model name are
-already correct. The Claude Code key goes elsewhere, see [docs/claude-code.md](docs/claude-code.md):
+already correct. Our team does not use the Claude Code key; see [docs/claude-code.md](docs/claude-code.md) and [TEAM.md](TEAM.md):
 
 ```bash
 cp .env.example .env
