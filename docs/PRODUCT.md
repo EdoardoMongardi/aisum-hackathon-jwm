@@ -96,7 +96,7 @@ for each giver, at their budget, for a recipient they know only by personality.
 |---|---|
 | Exchange | One group's gift exchange (Secret Santa style) |
 | Organizer, participant | The person who creates the exchange; everyone who joins it (the organizer too, by default) |
-| Occasion | Singles' Day (11/11) · Friendsgiving / Thanksgiving · Black Friday · Christmas · Hanukkah · New Year · No theme |
+| Occasion | Singles' Day (11/11) · Friendsgiving / Thanksgiving · Black Friday · Christmas · Hanukkah · New Year · **Custom** (any date, any name the organizer types, e.g. "Mia's farewell") |
 | Classic | Everyone spends the same fixed amount; no tickets |
 | Lucky Draw | Everyone draws a ticket that sets how much they spend |
 | Floor | The smallest amount in a Lucky Draw exchange, set by the organizer; everyone who joins accepts it |
@@ -119,7 +119,8 @@ for each giver, at their budget, for a recipient they know only by personality.
    exchange** and signs in with Google.
 2. Sets:
    - a name ("4th Floor Weinstein");
-   - the occasion, which pre-fills a suggested gift day;
+   - the occasion, which pre-fills a suggested gift day, or **Custom**: type any occasion
+     name and pick any date;
    - the budget:
      - **Lucky Draw** (selected by default): a floor (default $20); the app shows the three
        ladders it builds from it;
@@ -214,7 +215,8 @@ days (Singles' Day). **P2** = later, if time allows.
 | ID | Requirement | P |
 |---|---|---|
 | C1 | The organizer sets name, occasion, budget type, gift day and exchange style (in person or mailing) | P0 |
-| C2 | Occasions: Singles' Day (11/11), Friendsgiving / Thanksgiving, Black Friday, Christmas, Hanukkah, New Year, No theme. Each follows the same exchange flow; the occasion only pre-fills a suggested gift day and lightly themes the visuals and gift ideas | P0 |
+| C2 | Occasions: Singles' Day (11/11), Friendsgiving / Thanksgiving, Black Friday, Christmas, Hanukkah, New Year, Custom. Each follows the same exchange flow; a preset occasion only pre-fills a suggested gift day and lightly themes the visuals and gift ideas | P0 |
+| C2a | **Custom occasion:** the organizer types an occasion name (up to 40 characters; leaving it blank means no theme) and picks any future date as the gift day. The name shows wherever the occasion does (exchange page, invite, cards), and Lofi uses it only as a light theme for gift ideas | P0 |
 | C3 | Lucky Draw: the organizer sets the floor (default $20). The app builds three ladders from it, rounded to round numbers: **Chill** tops out at about 2.5× the floor, **Spicy** at about 5× and **Wild** at about 15× (a $20 floor gives $50 / $100 / $300) | P0 |
 | C4 | The organizer can adjust the three ladder tops | P1 |
 | C5 | Classic: the organizer sets one fixed amount | P0 |
