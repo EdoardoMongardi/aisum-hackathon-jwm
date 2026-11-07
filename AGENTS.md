@@ -96,14 +96,53 @@ Owners are assigned at kickoff.
 
 ## How we work
 
-- **One branch per task**, named `<your-name>/<topic>`. Keep changes small. Pull `main`
-  often and merge back every 1–2 hours.
-- **Stay in your own files.** If you must change someone else's, say so in the team chat first.
+### Push small, look before you build
+
+These rules let four people and their agents build at the same time without colliding.
+
+- **Push every small module.** A module is one plan task, or a smaller piece of it: one
+  file or function with its tests. As soon as it passes `scripts/check.sh`, commit, push
+  and open a pull request (`gh pr create --fill`). Never sit on more than about an hour of
+  unpushed work.
+- **One branch per task,** named `<your-name>/<topic>`, always started from the latest
+  `main`: `git switch main && git pull && git switch -c <your-name>/<topic>`.
+- **Merge fast.** A human merges each small pull request as soon as CI is green, so new
+  code reaches `main` within minutes. Everyone builds on `main`, never on someone else's
+  branch.
+- **Look before you build.** Before writing anything another workstream owns (see the code
+  map), or anything your plan's "Depends on" section says comes from someone else, check
+  whether it already exists:
+
+  ```bash
+  git fetch origin --prune
+  git grep -n "<name you need>" origin/main -- src static tests   # already on main?
+  gh pr list --state open                                         # being built right now?
+  ```
+
+  If it's on `main`, pull `main` into your branch and use it.
+- **If it isn't there yet, never build your own copy.** Instead, in this order:
+  1. Switch to another task in your plan that doesn't need it.
+  2. Or keep going against the contract: the shapes in `src/schemas.py`, the fakes in
+     `tests/fakes.py` and the placeholder components. Don't write the real version.
+  3. Tell the owner in the team chat what you're waiting for. Check again when your
+     current task is done.
+
+  You may read an open pull request to learn its interface
+  (`git show origin/<branch>:<path>`), but never merge or copy unmerged code into your branch.
+- **Stay in your own files.** Never edit a file another workstream owns. If you truly need
+  a change there, ask its owner. For an agreed one-line hand-off, say so in the team chat
+  and let the owner review it.
+- **Before every push, update from `main`** (`git pull --rebase origin main`), rerun
+  `scripts/check.sh`, and fix conflicts only in your own files. Never force-push a branch
+  someone else has pulled.
+
+### Everything else
+
 - **Shared shapes live in code, not prose.** Request and response models shared between
-  frontend and backend go in one module (planned: `src/schemas.py`, created at kickoff).
-  Change them only with the team's agreement.
+  frontend and backend go in one module, `src/schemas.py` (from Task A1). Change them only
+  with the team's agreement.
 - **Agents don't merge to `main` or deploy on their own.** A human does both.
-- **Done means:**
+- **A whole task is done when** (its small modules may be pushed earlier):
   - `scripts/check.sh` passes;
   - you ran the app and used the feature in a browser;
   - you read your own diff;
