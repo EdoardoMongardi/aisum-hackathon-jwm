@@ -1,0 +1,4 @@
+# Catch real bugs only: syntax errors, undefined names, unused imports.
+# Formatting and style are left to each person's editor.
+[lint]
+select = ["E9", "F"]
