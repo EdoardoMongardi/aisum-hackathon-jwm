@@ -15,10 +15,12 @@ step "JavaScript: syntax"
 if command -v node >/dev/null; then
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' EXIT
-  for f in static/*.js; do
-    # Checked as .mjs: for a .js file that uses `import`, node --check misses syntax errors.
-    cp "$f" "$tmp/$(basename "$f" .js).mjs"
-    node --check "$tmp/$(basename "$f" .js).mjs" || { echo "Syntax error in $f" >&2; exit 1; }
+  # Every .js file under static/, including static/js/**. Checked as .mjs: for a .js file
+  # that uses `import`, node --check misses syntax errors.
+  for f in $(find static -name '*.js' | sort); do
+    m="$tmp/$(printf '%s' "$f" | tr '/' '_').mjs"
+    cp "$f" "$m"
+    node --check "$m" || { echo "Syntax error in $f" >&2; exit 1; }
   done
   echo "ok"
 else

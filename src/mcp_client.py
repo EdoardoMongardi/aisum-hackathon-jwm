@@ -72,6 +72,7 @@ class McpClient:
         self._api_key = api_key
         self._client = httpx.AsyncClient(timeout=_TIMEOUT)
         self._session_id: str | None = None
+        self._session_lock = asyncio.Lock()   # one handshake at a time (draw-night bursts)
         self._next_id = 0
 
     async def aclose(self) -> None:
@@ -90,28 +91,33 @@ class McpClient:
     async def _ensure_session(self) -> None:
         if self._session_id:
             return
-        r = await self._client.post(
-            self._url,
-            headers=self._headers(),
-            json={
-                "jsonrpc": "2.0",
-                "id": 0,
-                "method": "initialize",
-                "params": {
-                    "protocolVersion": _PROTOCOL_VERSION,
-                    "capabilities": {},
-                    "clientInfo": {"name": "aisum-hackathon-starter", "version": "1.0"},
+        async with self._session_lock:
+            if self._session_id:        # another call finished the handshake while we waited
+                return
+            r = await self._client.post(
+                self._url,
+                headers=self._headers(),
+                json={
+                    "jsonrpc": "2.0",
+                    "id": 0,
+                    "method": "initialize",
+                    "params": {
+                        "protocolVersion": _PROTOCOL_VERSION,
+                        "capabilities": {},
+                        "clientInfo": {"name": "aisum-hackathon-starter", "version": "1.0"},
+                    },
                 },
-            },
-        )
-        _check_http(r)
-        self._session_id = r.headers["mcp-session-id"]
-        # The server rejects tools/call until this notification has been sent.
-        await self._client.post(
-            self._url,
-            headers=self._headers(),
-            json={"jsonrpc": "2.0", "method": "notifications/initialized"},
-        )
+            )
+            _check_http(r)
+            session_id = r.headers["mcp-session-id"]
+            # The server rejects tools/call until this notification has been sent, so the
+            # session is shared with other calls only after it went out.
+            await self._client.post(
+                self._url,
+                headers={**self._headers(), "mcp-session-id": session_id},
+                json={"jsonrpc": "2.0", "method": "notifications/initialized"},
+            )
+            self._session_id = session_id
 
     async def call(self, name: str, arguments: dict) -> dict:
         """Call one MCP tool.
@@ -145,12 +151,14 @@ class McpClient:
         return (await self._rpc("tools/list", {}))["tools"]
 
     async def _rpc(self, method: str, params: dict) -> dict:
-        r = await self._post(method, params)
-        if r.status_code == 404 and self._session_id:
+        r, used = await self._post(method, params)
+        if r.status_code == 404 and used:
             # The server forgot our session — it was restarted or redeployed. The MCP
             # spec answers 404 for an unknown session id; the fix is a new handshake.
-            self._session_id = None
-            r = await self._post(method, params)
+            # Forget it only if no other call has already replaced it.
+            if self._session_id == used:
+                self._session_id = None
+            r, _ = await self._post(method, params)
         _check_http(r)
         msg = _parse_body(r.text)
         if "error" in msg:
@@ -158,15 +166,17 @@ class McpClient:
                            code="RPC_ERROR", raw=msg["error"])
         return msg["result"]
 
-    async def _post(self, method: str, params: dict) -> httpx.Response:
+    async def _post(self, method: str, params: dict) -> tuple[httpx.Response, str | None]:
         await self._ensure_session()
+        used = self._session_id
         self._next_id += 1
-        return await self._client.post(
+        r = await self._client.post(
             self._url,
             headers=self._headers(),
             json={"jsonrpc": "2.0", "id": self._next_id, "method": method,
                   "params": params},
         )
+        return r, used
 
 
 def _unwrap(name: str, result: dict) -> dict:
