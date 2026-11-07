@@ -94,13 +94,16 @@ Owners are assigned at kickoff.
 | `src/domain/draw.py` | Ladder choice, tiers, ticket pile, gift loop | Edoardo (A) |
 | `src/domain/dates.py` | Due dates, name reveal and gift-day reveal times, the Dec 2/Dec 3 wrap-up times | Edoardo (A) |
 | `src/store/` | `Store` interface; `MemoryStore` (tests, local) and `FirestoreStore` (Cloud Run) | Edoardo (A) |
+| `src/views.py` | Builds every exchange response and every public card (`card_out`, `shared_card_out`); the privacy rules live here | Edoardo (A) |
 | `src/routes/common.py` | Route helpers: store, clock, random, load exchange or member, new ids | Edoardo (A) |
+| `src/routes/exchanges.py` | Meta, ladders, create, preview, join, view, vote, personal date, remove, draw | Edoardo (A) |
 | `src/routes/agent.py` | Lofi's endpoints | B |
 | `src/routes/cards.py` | Public card data and the card share page | D |
 | `static/` | The page (`index.html`), sign-in (`auth.js`); the app shell arrives with C | C |
 | `tests/` | Quick checks that guard the hard rules | — |
 | `tests/conftest.py` | Stand-in settings; `app`, `client`, `store`, `llm`, `mcp`, `clock` fixtures | Edoardo (A) |
 | `tests/fakes.py` | Test sign-in header, fake LLM, fake MCP | Edoardo (A) |
+| `tests/helpers.py` | API test shortcuts: create, join, vote, finish_quiz, ready_group, draw | Edoardo (A) |
 | `scripts/` | `check.sh`, `scan-secrets.sh`, `deploy.sh` | — |
 | `docs/` | Product brief, AISUM API notes, the starter kit's guides | — |
 
