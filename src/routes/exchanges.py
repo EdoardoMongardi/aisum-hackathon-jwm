@@ -202,3 +202,19 @@ def remove_member(exchange_id: str, ref: str, request: Request,
         raise Invalid("You can't remove yourself. You can start a new exchange instead.")
     st.remove_member(exchange_id, target.uid)
     return exchange_view(st, exchange_id, user.uid)
+
+
+# The draw (Task A5). Imports sit here so this block can be added as one piece.
+from ..domain.draw_plan import plan_draw  # noqa: E402
+from .common import rng  # noqa: E402
+
+
+@router.post("/api/exchanges/{exchange_id}/draw", response_model=ExchangeOut)
+def draw(exchange_id: str, request: Request, user: User = Depends(require_user)):
+    """Lock the group, pick the ladder, build the pile and assign the loop, all at once."""
+    st, t, r = store(request), now(request), rng(request)
+    try:
+        st.draw(exchange_id, lambda ex, members: plan_draw(ex, members, user.uid, t, r))
+    except ExchangeDrawn:
+        pass    # a double tap or a retry: show the result that is already there
+    return exchange_view(st, exchange_id, user.uid)

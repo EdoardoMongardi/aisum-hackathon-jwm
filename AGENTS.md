@@ -93,6 +93,7 @@ Owners are assigned at kickoff.
 | `src/catalog.py` | The 16 personas and the occasions | B (content) |
 | `src/domain/draw.py` | Ladder choice, tiers, ticket pile, gift loop | Edoardo (A) |
 | `src/domain/dates.py` | Due dates, name reveal and gift-day reveal times, the Dec 2/Dec 3 wrap-up times | Edoardo (A) |
+| `src/domain/draw_plan.py` | The draw as one atomic plan: rules, ladder, tiers, pile, loop | Edoardo (A) |
 | `src/store/` | `Store` interface; `MemoryStore` (tests, local) and `FirestoreStore` (Cloud Run) | Edoardo (A) |
 | `src/views.py` | Builds every exchange response and every public card (`card_out`, `shared_card_out`); the privacy rules live here | Edoardo (A) |
 | `src/routes/common.py` | Route helpers: store, clock, random, load exchange or member, new ids | Edoardo (A) |
