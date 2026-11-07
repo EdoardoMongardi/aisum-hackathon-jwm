@@ -1,5 +1,9 @@
 # Deploy to Cloud Run — checkpoints 5 and 6
 
+> **Team JWM:** deploy with `scripts/deploy.sh`. It runs the steps below with our fixed
+> service, region and project, and only from an up-to-date `main` after the checks pass.
+> The rest of this page explains what it does and how to set up `gcloud`.
+
 Do this after [checkpoints 0–4](setup.md) work on localhost.
 
 ## Checkpoint 5 — deploy

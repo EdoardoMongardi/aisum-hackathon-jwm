@@ -1,0 +1,114 @@
+# AGENTS.md — read this first
+
+The shared brief for every coding agent on this repo: Claude Code, Codex and Cursor all read
+this file. Keep it short and true. If something here is wrong or out of date, fix it in the
+same change that proves it wrong.
+
+## What this is
+
+Team JWM's entry for the AISUM Hackathon 2026: an AI agent built on AISUM's product-search
+tools (over MCP) and AISUM's LLM gateway. A FastAPI backend (`src/`), a plain-JS frontend
+(`static/`), Google sign-in through Firebase, hosted on Cloud Run.
+
+- What we're building: [docs/PRODUCT.md](docs/PRODUCT.md) (written in the first hour of the build).
+- How AISUM's tools behave: [docs/aisum-api.md](docs/aisum-api.md).
+- How we win: the number of different Google accounts that sign in between
+  **Nov 8, 1:00 PM PT and Dec 3, 1:00 PM PT**. A fast, reliable first visit and an app that
+  stays up matter more than extra features.
+
+## Commands
+
+```bash
+# install (once)
+uv venv --python 3.11 .venv
+uv pip install --python .venv/bin/python -r requirements.txt -r requirements-dev.txt
+git config core.hooksPath .githooks        # turns on the key-blocking commit hook
+
+# run, then open http://localhost:8000 (not 127.0.0.1: sign-in only works on localhost)
+.venv/bin/python -m uvicorn src.main:app --reload
+
+scripts/check.sh                           # run before every push; CI runs the same
+scripts/deploy.sh                          # deploy: main only, tell the team first
+.venv/bin/python -m src.budget             # LLM budget left (free to run)
+```
+
+## Hard rules
+
+Never break these. If a task seems to need it, stop and ask a human.
+
+1. **Keys live only in `.env` and `.claude/settings.local.json`.** Never put a key in a
+   tracked file, a log line, an error sent to the browser, a URL or a commit. The commit
+   hook and CI block known key formats.
+2. **Never use the AISUM LLM budget for coding.** Don't set `ANTHROPIC_BASE_URL` or
+   `ANTHROPIC_AUTH_TOKEN`, don't use the Claude Code key from the setup email, and don't
+   start a coding tool in a terminal that loaded `.env`. The team's $150 budget has to
+   pay for the app's model calls until Dec 3.
+3. **The app spends LLM money carefully.** Call the model only for a signed-in user's
+   action, cap how many tool rounds one request may take, keep prompts lean, never retry
+   a `budget_exceeded` error, and never set `max_tokens` below 1024.
+4. **Every `/api/*` route that reaches MCP or the LLM requires sign-in**
+   (`Depends(require_user)`). A test fails if a new route forgets it.
+5. **Keep the user notice and its privacy link** (`https://aisum-hackathon.web.app/privacy`)
+   next to the sign-in button and visible wherever users type.
+6. **Sign-in stays Google sign-in on AISUM's Firebase project** (the `FIREBASE_*` values).
+   It is how the judges count users.
+7. **Show products as the tools return them**: names, prices, images, links. Pass
+   `click_url` through unchanged (it carries affiliate tracking). Never sweep the catalog
+   in bulk or store it as a dataset.
+8. **Call AISUM's tools only to serve a real user or a manual check.** No scripts or bots
+   that sign in or call tools to raise numbers: it breaks the rules and AISUM reviews logs.
+9. **After Nov 8, 1:00 PM PT, keep the core use case shown at the pitch.** Fixes, design
+   and new features are fine; a new target user or a different core function is not.
+10. **The repo stays private.** Push only to `origin`.
+
+## AISUM platform facts (details in docs/aisum-api.md)
+
+- Tools are called only from the backend (`src/mcp_client.py`); the key never reaches the browser.
+- Speed: text search is near-instant; image search and scene match take seconds; a video
+  nobody has analysed takes minutes. Videos in [docs/videos.md](docs/videos.md) come back at once.
+- Scene and video jobs are two steps: start once, then poll `get_*_result` with the same
+  `task_id`. `pending` (or `NOT_FOUND` right after starting) means wait, never start again.
+- Limits are per team and shared by all of us, our Claude Code sessions and the live app.
+  On `RATE_LIMITED`, wait `retry_after_s` and try once more; if it's limited again, tell the user.
+- Image search covers fashion only; for other things in a photo use scene match.
+- LLM: OpenAI-style `/chat/completions` at `OPENAI_BASE_URL`, model `MODEL`
+  (`deepseek-v4.1-flash`, which reasons before answering). After a tool call, send the
+  model's own message back unchanged and answer each call with role `tool` and the same
+  `tool_call_id`.
+
+## Code map
+
+Update this table in the same change whenever you add, rename or remove a file or route.
+Owners are assigned at kickoff.
+
+| Path | What it does | Owner |
+|---|---|---|
+| `src/main.py` | HTTP routes: the page, Firebase config and the starter's demo API | — |
+| `src/auth.py` | Checks the Firebase sign-in token on every `/api/*` call | — |
+| `src/mcp_client.py` | Talks to AISUM's MCP server (handshake, session, errors) | — |
+| `src/llm_client.py` | One `/chat/completions` call to the AISUM gateway | — |
+| `src/config.py` | All settings, from `.env` locally or Cloud Run env vars | — |
+| `src/budget.py` | `python -m src.budget`: LLM budget left | — |
+| `static/` | The page (`index.html`), its logic (`app.js`), sign-in (`auth.js`), styles | — |
+| `tests/` | Quick checks that guard the hard rules | — |
+| `scripts/` | `check.sh`, `scan-secrets.sh`, `deploy.sh` | — |
+| `docs/` | Product brief, AISUM API notes, the starter kit's guides | — |
+
+## How we work
+
+- **One branch per task**, named `<your-name>/<topic>`. Keep changes small. Pull `main`
+  often and merge back every 1–2 hours.
+- **Stay in your own files.** If you must change someone else's, say so in the team chat first.
+- **Shared shapes live in code, not prose.** Request and response models shared between
+  frontend and backend go in one module (planned: `src/schemas.py`, created at kickoff).
+  Change them only with the team's agreement.
+- **Agents don't merge to `main` or deploy on their own.** A human does both.
+- **Done means:**
+  - `scripts/check.sh` passes;
+  - you ran the app and used the feature in a browser;
+  - you read your own diff;
+  - the code map is current.
+
+  Say plainly what you did not check.
+- New dependencies get an exact version in `requirements.txt` (or `requirements-dev.txt`).
+- Keep comments and docs short and in plain language.

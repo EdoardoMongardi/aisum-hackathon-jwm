@@ -1,5 +1,8 @@
 # AISUM Hackathon Starter Kit
 
+> **Team JWM:** start with [TEAM.md](TEAM.md). Rules for people and coding agents:
+> [AGENTS.md](AGENTS.md). The rest of this README is AISUM's starter kit guide.
+
 A small wiring example for AISUM Hackathon 2026. It shows four connections and
 nothing that decides what your product should be:
 

@@ -1,0 +1,22 @@
+name: check
+
+# Runs scripts/check.sh on every push to any branch, so a pull request shows the result
+# for its latest commit. No keys are needed: tests use stand-in settings.
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - run: scripts/check.sh
+        env:
+          PYTHON: python

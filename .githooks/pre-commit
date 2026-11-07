@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Blocks a commit that would add a key. Turn it on once per clone:
+#   git config core.hooksPath .githooks
+exec "$(git rev-parse --show-toplevel)/scripts/scan-secrets.sh" --staged
