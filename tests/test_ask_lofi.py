@@ -1,0 +1,62 @@
+import asyncio
+
+import pytest
+
+from src.agent import ask
+from src.errors import LimitReached
+from tests.fakes import FakeLLM, reply, user_headers
+from tests.lofi_support import PROFILE, clock, drawn_exchange
+
+
+def asked(store, llm, text="Would they like something for their desk?", uid="org"):
+    return asyncio.run(ask.ask_lofi(store, llm, clock, "ex1", uid, text))
+
+
+def test_answers_come_from_the_notes_and_count_down():
+    store = drawn_exchange()
+    llm = FakeLLM([reply({"answer": "Yes! A cozy desk setup fits their café vibe."})])
+    out = asked(store, llm)
+    assert out.answer == "Yes! A cozy desk setup fits their café vibe." and out.remaining == 4
+    user = llm.calls[0]["messages"][1]["content"]
+    assert '<data name="notes">' in user and '<data name="giver_question">' in user
+    assert "Mia" not in user and "mia.chen" not in user and PROFILE.personal_line not in user
+
+
+@pytest.mark.parametrize("bad", [reply({"answer": "Yes, it's Mia!"}),
+                                 reply({"answer": "Not Ben, that's for sure."}),
+                                 reply({"answer": "Spend about $40."}), reply("not json")])
+def test_answers_that_name_anyone_or_talk_prices_become_the_fixed_answer(bad):
+    out = asked(drawn_exchange(), FakeLLM([bad]))
+    assert out.answer == ask.template_answer(PROFILE) and out.remaining == 5
+
+
+def test_five_questions_is_the_limit():
+    store = drawn_exchange()
+    for _ in range(5):
+        asked(store, FakeLLM([reply({"answer": "They love cozy things."})]))
+    with pytest.raises(LimitReached):
+        asked(store, FakeLLM([]))
+
+
+def test_low_budget_answers_from_the_notes_without_the_model():
+    store, llm = drawn_exchange(), FakeLLM([])
+    store.set_runtime({"budget_low": True})
+    assert asked(store, llm).answer == ask.template_answer(PROFILE) and llm.calls == []
+
+
+def test_identity_guess_skips_the_model_and_does_not_use_a_question():
+    llm = FakeLLM([])
+    store = drawn_exchange(profile=PROFILE.model_copy(update={"summary": "Ask Ben at ben@example.com."}))
+    out = asked(store, llm, text="Is it Mia?")
+    assert "Ben" not in out.answer and "@" not in out.answer
+    assert out.remaining == 5 and llm.calls == []
+
+
+def test_questions_route(app, client, llm):
+    app.state.store = drawn_exchange()
+    llm.replies = [reply({"answer": "They'd love a cozy desk upgrade."})]
+    assert client.post("/api/exchanges/ex1/questions", json={"question": "Desk stuff?"}).status_code == 401
+    res = client.post("/api/exchanges/ex1/questions", json={"question": "Desk stuff?"},
+                      headers=user_headers("org"))
+    assert res.status_code == 200 and res.json() == {
+        "answer": "They'd love a cozy desk upgrade.", "remaining": 4}
