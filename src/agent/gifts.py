@@ -1,8 +1,9 @@
 """Gift rounds (G1-G10): one model call plans searches, the server searches and filters,
 one model call picks 3 with reasons, the server checks the picks and widens once if needed.
 Steps stream as plain words (G8). The round is saved only when it's done.
-Rounds never run out. Spending stays bounded by each person's daily model calls: past
-them a round uses Lofi's go-to searches. Prompts hold only the latest shown gifts, and
+Rounds never run out. Spending stays bounded by each person's daily model calls: after 20
+of them a round uses Lofi's go-to searches, keeping the last 5 for questions and new cards
+(limits.py). Prompts hold only the latest shown gifts, and
 the oldest rounds are dropped from storage unless they hold a saved gift."""
 from __future__ import annotations
 
@@ -17,7 +18,7 @@ from starlette.concurrency import run_in_threadpool
 from ..catalog import PERSONA_BY_KEY, Persona
 from ..errors import (CorgiftError, LofiUnavailable, NoAmountYet, NotDrawn,
                       NotFound, NotMember, QuizNotDone)
-from ..limits import RETIRED_MESSAGE, ROUNDS_KEPT, budget_low, lofi_retired
+from ..limits import RETIRED_MESSAGE, ROUND_CALLS_PER_DAY, ROUNDS_KEPT, budget_low, lofi_retired
 from ..models import ExchangeDoc, MemberDoc, Product, Round
 from ..schemas import DoneEvent, ErrorEvent, RoundOut, StepEvent
 from . import llm as lofi_llm
@@ -368,7 +369,7 @@ async def run_round(ctx: RoundContext) -> AsyncIterator[StepEvent | DoneEvent | 
     else:
         plan = await lofi_llm.ask_json(ctx.llm, ctx.store, ctx.clock, giver.uid, PLAN_SYSTEM,
                                        plan_user(ctx, persona), timeout_s=LLM_TIMEOUT_S,
-                                       purpose="round_plan")
+                                       purpose="round_plan", limit=ROUND_CALLS_PER_DAY)
     own = tuple(d for d in persona.domains if d not in NEVER_DOMAINS)
     planned = clean_queries(plan, avoid)
     clues = query_clues(plan, identity)
@@ -430,7 +431,8 @@ async def run_round(ctx: RoundContext) -> AsyncIterator[StepEvent | DoneEvent | 
     if not use_fixed:
         pick = await lofi_llm.ask_json(ctx.llm, ctx.store, ctx.clock, giver.uid, PICK_SYSTEM,
                                        pick_user(ctx, persona, candidates, n, queries),
-                                       timeout_s=LLM_TIMEOUT_S, purpose="round_pick")
+                                       timeout_s=LLM_TIMEOUT_S, purpose="round_pick",
+                                       limit=ROUND_CALLS_PER_DAY)
     picks = fill_picks(clean_picks(pick, candidates, identity, n), candidates, n,
                        lambda c: c.search < len(queries) and matches_search(c.name, queries[c.search]))
     picks = limit_themed(picks, candidates, OCCASION_WORDS.get(ex.occasion, ()))

@@ -107,7 +107,7 @@ for each giver, at their budget, for a recipient they know only by personality.
 | Gift day | The day gifts are exchanged; set by the organizer, and a participant can ask for an earlier personal date |
 | Exchange style | **In person** (gifts handed over at a party) or **mailing** |
 | Mystery recipient | The person you give to, known only by their card and Lofi's summary until the name reveal |
-| Gift round | Three gift suggestions; rounds never run out (each giver's daily model calls cap the cost) |
+| Gift round | Three gift suggestions; rounds never run out (each giver's daily model calls cap the cost; rounds leave the last 5 of the 25 for questions and new cards) |
 | Name reveal | When a giver learns their recipient's name |
 | Gift-day reveal | When a recipient learns who gave to them and the ticket amount |
 
@@ -292,7 +292,7 @@ days (Singles' Day). **P2** = later, if time allows.
 | ID | Requirement | P |
 |---|---|---|
 | G1 | Round 1, shown after the scratch: three real products from AISUM's catalog | P0 |
-| G2 | More rounds of three whenever the giver asks, with no limit. Before each, the giver can say what missed, and the new round adapts to it. Past their daily model calls, rounds use Lofi's go-to searches | P0 |
+| G2 | More rounds of three whenever the giver asks, with no limit. Before each, the giver can say what missed, and the new round adapts to it. After 20 of their 25 daily model calls, rounds use Lofi's go-to searches, so questions and new cards keep the last 5 | P0 |
 | G3 | Price: Lucky Draw, 85–100% of the ticket amount; Classic, 70–100% of the fixed amount | P0 |
 | G4 | Based mainly on the recipient's quiz; at most one suggestion per round is clearly themed for the occasion | P0 |
 | G5 | Each suggestion shows image, name, price, a store link (AISUM's `click_url`, unchanged) and a one-line reason tied to the recipient's personality | P0 |

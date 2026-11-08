@@ -41,6 +41,9 @@
 .persona-card__vibe { margin: var(--space-1) 0 0; color: var(--ink-soft); }
 .persona-card__line { margin: var(--space-3) 0 0; font-size: var(--text-lg); font-weight: 800; }
 .persona-card__brand { margin: var(--space-4) 0 0; color: #8C3324; font: 800 var(--text-sm)/1 var(--font-display); }
+/* The whole card fits on a phone screen: on shorter screens the picture is trimmed toward
+   square, keeping the face, and then gets narrower. */
+.persona-card .persona-img { width: min(100%, 36svh); max-height: 36svh; margin-inline: auto; object-position: 50% 35%; }
 .persona-card--face .persona-img { max-height: 60vh; }
 .badges { display: flex; justify-content: center; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-3) 0 0; padding: 0; list-style: none; }
 .badge {
