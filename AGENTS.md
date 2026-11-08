@@ -119,6 +119,7 @@ Owners are assigned at kickoff.
 | `static/css/theme.css`, `static/img/`, `tests/test_images.py` | D1 theme tokens, locally served Inter font and persona/mascot images | D |
 | `src/notify/email.py`, `tests/test_email.py` | D7 email templates and lazy Gmail sender | D |
 | `src/notify/tick.py`, `tests/test_tick.py` | D8 reveal-email sweep library; production activation pending | D |
+| `src/routes/events.py`, `static/js/components/track.js`, `tests/test_events.py` | D10 allowlisted funnel logs and optional browser helper | D |
 | `docs/` | Product brief, AISUM API notes, the starter kit's guides | — |
 
 ## How we work
