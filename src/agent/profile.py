@@ -1,0 +1,285 @@
+"""The end of the quiz: pick the Gift Personality, write the card line and the giver's notes
+(K2, H1), and save the card. One model call; rules and templates when the model can't help (Q7).
+The giver-facing notes are written once here and only read later (never regenerated per view)."""
+from __future__ import annotations
+
+import secrets
+
+from starlette.concurrency import run_in_threadpool
+
+from ..catalog import PERSONA_BY_KEY, PERSONAS, Persona
+from ..models import CardDoc, ExchangeDoc, MemberDoc, Profile
+from ..schemas import SharedCardOut
+from ..views import shared_card_out
+from . import llm as lofi_llm
+from .guard import Busy
+from .quiz_steps import (FRIENDS_TYPES, MBTI, OBSESSIONS, SATURDAY_TYPES, TOTAL, ZODIAC)
+from .safety import AVOID_TRIGGERS, copies_raw, identity_words, scrub, scrub_answer, unsafe
+
+ID_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"
+FINALIZE_TIMEOUT_S = 20
+FINALIZE_BUSY = Busy()
+GENDER_TRAITS = {"Woman": "womenswear", "Man": "menswear"}
+NOTHING = {"no", "none", "nope", "nothing", "n/a", "na", "nah", "-", "not really", "nothing really"}
+
+PERSONAL_LINES = {
+    "golden_retriever": "Brings the fun, the snacks and the good vibes everywhere.",
+    "black_cat": "Quiet in the group chat, loyal for life.",
+    "certified_chill": "Zero stress, maximum cozy. Hoodie season never ends.",
+    "treat_yo_self": "Small luxuries, big joy, no apologies.",
+    "main_character": "Every room is a scene, and they're the lead.",
+    "snack_goblin": "Has a snack for every mood, and shares. Mostly.",
+    "let_them_cook": "Kitchen on, playlist up, everyone gets fed.",
+    "iced_coffee_era": "Powered by iced coffee and good intentions.",
+    "gym_rat": "Locked in, never skips leg day.",
+    "gorpcore": "Dressed for a summit, headed to class.",
+    "ball_knowledge": "Knows the score, the stats and the drama.",
+    "final_boss": "Undefeated, unbothered, always up for one more round.",
+    "gadget_goblin": "First in line for anything with a charging port.",
+    "academic_weapon": "Color-coded notes and a top-of-the-curve glow.",
+    "skincare_era": "Ten steps, zero shortcuts, all glow.",
+    "smells_expensive": "Effortlessly put-together, and you can tell from across the room.",
+}
+
+FINAL_SYSTEM = (
+    "You are Lofi, a chill, cheeky corgi who runs gift exchanges. Someone just finished your "
+    "personality quiz. Pick their Gift Personality and write notes for the friend who will "
+    "secretly buy them a gift.\n\nGift Personality types (key: name. vibe. gift category):\n"
+    + "\n".join(f"- {p.key}: {p.name}. {p.vibe}. {p.gift_category}." for p in PERSONAS)
+    + "\n\nRules:\n"
+    "- type: the best-fitting key. Use a broad type (golden_retriever, black_cat, "
+    "certified_chill, treat_yo_self, main_character) when the answers don't point to one "
+    "interest.\n"
+    "- personal_line: one flattering, playful line for their card, at most 15 words.\n"
+    "- summary: 1 or 2 sentences for their giver about their vibe and interests.\n"
+    "- hints: exactly 3 short gift hints, hobby-level, at most 15 words each.\n"
+    "- traits: up to 6 short interests in English, for gift searches (e.g. matcha, "
+    "bouldering, anime).\n"
+    "- avoid: things to keep out of gifts as short plain phrases (e.g. nuts, scented candles). "
+    "Any food allergy: include \"edible gifts\". Any scent allergy: include \"scented "
+    "things\". Never write \"allergic\". Empty list if nothing.\n"
+    "- Never include names, nicknames, emails, schools, dorms, cities, hometowns, other "
+    "people or health details. Never quote their answers word for word. English only, even "
+    "if they answered in another language. No links, no numbers, no gambling words.\n"
+    + lofi_llm.DATA_RULE
+    + '\nReply with JSON only: {"type": "...", "personal_line": "...", "summary": "...", '
+    '"hints": ["...", "...", "..."], "traits": ["..."], "avoid": ["..."]}')
+
+
+def card_for(store, member: MemberDoc | None) -> SharedCardOut | None:
+    """The member's public card (K5), built by A's shared builder in src/views.py.
+    Reads the store, so async code calls it through run_in_threadpool."""
+    if member is None or not member.card_id:
+        return None
+    card = store.get_card(member.card_id)
+    return shared_card_out(card) if card else None
+
+
+def new_card_id() -> str:
+    return "".join(secrets.choice(ID_ALPHABET) for _ in range(10))
+
+
+def answers(member: MemberDoc) -> dict[int, object]:
+    return {t.step: t.answer for t in member.quiz.turns if t.answer is not None}
+
+
+def _as_list(value) -> list:
+    if value is None:
+        return []
+    return value if isinstance(value, list) else [value]
+
+
+def obsession_chips(ans: dict) -> list[str]:
+    return [c for c in _as_list(ans.get(5)) if c in OBSESSIONS]
+
+
+def chip_traits(ans: dict) -> list[str]:
+    """Interests from tapped chips only (our own words, never typed text)."""
+    picked = obsession_chips(ans) + [s for s in _as_list(ans.get(4)) if s in SATURDAY_TYPES]
+    return [c.lower() for c in picked]
+
+
+def raw_texts(ans: dict) -> list[str]:
+    """What the person typed in their own words (not chips)."""
+    known = set(OBSESSIONS) | set(SATURDAY_TYPES) | set(FRIENDS_TYPES)
+    out = []
+    for step in (3, 4, 5, 6, 7):
+        out += [a for a in _as_list(ans.get(step)) if isinstance(a, str) and a not in known]
+    return out
+
+
+def rule_based_type(ans: dict) -> str:
+    scores: dict[str, int] = {}
+    order = []
+    for chip in obsession_chips(ans):
+        key = OBSESSIONS[chip]
+        scores[key] = scores.get(key, 0) + 2
+        order.append(key)
+    saturday = SATURDAY_TYPES.get(ans.get(4)) if isinstance(ans.get(4), str) else None
+    if saturday:
+        scores[saturday] = scores.get(saturday, 0) + 1
+        order.append(saturday)
+    if scores:
+        best = max(scores.values())
+        return next(k for k in order if scores[k] == best)   # first tapped wins a tie
+    for chip in _as_list(ans.get(3)):
+        if chip in FRIENDS_TYPES:
+            return FRIENDS_TYPES[chip]
+    return "golden_retriever"
+
+
+def rule_based_avoid(text) -> list[str]:
+    """The fixed version of the avoid line. Unclear answers play safe: no edible or scented gifts."""
+    if not isinstance(text, str) or text.strip().lower().strip(".!") in NOTHING or not text.strip():
+        return []
+    low = text.lower()
+    out = []
+    if any(t in low for t in AVOID_TRIGGERS["edible"]):
+        out.append("edible gifts")
+    if any(t in low for t in AVOID_TRIGGERS["scent"]):
+        out.append("scented things")
+    return out or ["edible gifts", "scented things"]
+
+
+def template_notes(persona: Persona, interests: list[str]) -> tuple[str, list[str]]:
+    lane = persona.gift_category.lower()
+    vibe = persona.vibe[0].lower() + persona.vibe[1:]
+    summary = f"{persona.vibe}. Lofi thinks {lane} will land."
+    third = ("Into " + ", ".join(interests[:3]) + ".") if interests else \
+        "Anything that feels picked just for them."
+    return summary, [f"Gift lane: {lane}.", f"Vibe check: {vibe}.", third]
+
+
+def rule_based(ans: dict) -> dict:
+    key = rule_based_type(ans)
+    summary, hints = template_notes(PERSONA_BY_KEY[key], [c.lower() for c in obsession_chips(ans)])
+    return {"type": key, "personal_line": PERSONAL_LINES[key], "summary": summary,
+            "hints": hints, "traits": chip_traits(ans), "avoid": rule_based_avoid(ans.get(7))}
+
+
+def _text(value, max_len: int) -> str | None:
+    if not isinstance(value, str):
+        return None
+    text = " ".join(value.split())
+    return text if text and len(text) <= max_len else None
+
+
+def _text_list(value, max_items: int, max_len: int) -> list[str] | None:
+    if value is None:
+        return []
+    if not isinstance(value, list):
+        return None
+    return [t for t in (_text(v, max_len) for v in value) if t][:max_items]
+
+
+def shape_model_profile(data) -> dict | None:
+    """The model's answer, strictly checked. None sends the quiz to the rule-based version."""
+    if not isinstance(data, dict):
+        return None
+    key = data.get("type")
+    if not isinstance(key, str) or key not in PERSONA_BY_KEY:
+        return None
+    line, summary = _text(data.get("personal_line"), 120), _text(data.get("summary"), 320)
+    hints = data.get("hints")
+    if not line or len(line.split()) > 15 or not summary:
+        return None
+    if not isinstance(hints, list) or len(hints) != 3:
+        return None
+    hints = [_text(h, 120) for h in hints]
+    traits, avoid = _text_list(data.get("traits"), 8, 40), _text_list(data.get("avoid"), 6, 40)
+    if not all(hints) or traits is None or avoid is None:
+        return None
+    return {"type": key, "personal_line": line, "summary": summary, "hints": hints,
+            "traits": traits, "avoid": avoid}
+
+
+def _avoid_clash(type_key: str, avoid: list[str]) -> str:
+    """Never give a type whose core category the person must avoid."""
+    text = " ".join(avoid).lower()
+    if type_key == "snack_goblin" and any(t in text for t in AVOID_TRIGGERS["edible"]):
+        return "certified_chill"
+    if type_key == "smells_expensive" and any(t in text for t in AVOID_TRIGGERS["scent"]):
+        return "main_character"
+    return type_key
+
+
+def make_safe(draft: dict, ans: dict, identity: list[str]) -> Profile:
+    """Code checks on every line, whoever wrote it (H2, K5): bad lines become templates."""
+    raw = raw_texts(ans)
+
+    def ok(text: str) -> bool:
+        return not unsafe(text, identity) and not copies_raw(text, raw)
+
+    avoid = [a for a in draft["avoid"] if ok(a) and "allerg" not in a.lower()]
+    raw_avoid = ans.get(7)
+    if not avoid or (isinstance(raw_avoid, str) and any(
+        term in raw_avoid.lower() for triggers in AVOID_TRIGGERS.values() for term in triggers
+    )):
+        for entry in rule_based_avoid(raw_avoid):
+            if entry not in avoid:
+                avoid.append(entry)
+    avoid = avoid[-5:]
+    key = _avoid_clash(draft["type"], avoid)
+    persona = PERSONA_BY_KEY[key]
+    t_summary, t_hints = template_notes(persona, [c.lower() for c in obsession_chips(ans)])
+    same = key == draft["type"]
+    line = draft["personal_line"] if same and ok(draft["personal_line"]) else PERSONAL_LINES[key]
+    summary = draft["summary"] if same and ok(draft["summary"]) else t_summary
+    hints = [h if same and ok(h) else t for h, t in zip(draft["hints"], t_hints)]
+    traits: list[str] = []
+    for t in [t.lower() for t in draft["traits"]] + [GENDER_TRAITS.get(ans.get(2), "")]:
+        if t and t not in traits and ok(t):
+            traits.append(t)
+    badges = _as_list(ans.get(1))
+    return Profile(type=key, mbti=next((b for b in badges if b in MBTI), None),
+                   zodiac=next((b for b in badges if b in ZODIAC), None), personal_line=line,
+                   summary=summary, hints=hints, traits=traits[:7], avoid=avoid)
+
+
+async def build_profile(store, llm, clock, member: MemberDoc) -> Profile:
+    ans = answers(member)
+    identity = identity_words(member.first_name, member.email)
+    draft = None
+    if any(step in ans for step in (3, 4, 5, 6, 7)):   # nothing to read: skip the model call
+        items = [{"question": scrub(t.question, identity), "answer": scrub_answer(t.answer, identity)}
+                 for t in member.quiz.turns if t.step < TOTAL and t.answer is not None]
+        data = await lofi_llm.ask_json(
+            llm, store, clock, member.uid, FINAL_SYSTEM, lofi_llm.wrap_data("quiz_answers", items),
+            timeout_s=FINALIZE_TIMEOUT_S, purpose="quiz_finalize")
+        draft = shape_model_profile(data)
+    return make_safe(draft or rule_based(ans), ans, identity)
+
+
+def _finish(m: MemberDoc, prof: Profile, card_id: str) -> MemberDoc:
+    if m.quiz.done and m.card_id:
+        return m   # another request finished first: keep its card
+    m.profile, m.card_id = prof, card_id
+    m.quiz.done, m.quiz.step = True, TOTAL
+    return m
+
+
+async def finalize(store, llm, clock, ex: ExchangeDoc, member: MemberDoc) -> SharedCardOut | None:
+    """Write the profile and card once. Repeats and double taps get the same card."""
+    key = (ex.id, member.uid)
+    if not FINALIZE_BUSY.try_start(key):
+        await FINALIZE_BUSY.wait(key)
+        latest = await run_in_threadpool(store.get_member, ex.id, member.uid)
+        return await run_in_threadpool(card_for, store, latest)
+    try:
+        fresh = await run_in_threadpool(store.get_member, ex.id, member.uid) or member
+        if fresh.quiz.done and fresh.card_id:
+            return await run_in_threadpool(card_for, store, fresh)
+        if fresh.profile and fresh.card_id:   # a reused card (P1, Task B15): nothing new to write
+            prof, card_id = fresh.profile, fresh.card_id
+        else:
+            prof = await build_profile(store, llm, clock, fresh)
+            card = CardDoc(card_id=new_card_id(), type=prof.type, mbti=prof.mbti,
+                           zodiac=prof.zodiac, personal_line=prof.personal_line,
+                           created_at=clock())
+            await run_in_threadpool(store.save_card, card)
+            card_id = card.card_id
+        saved = await run_in_threadpool(store.update_member, ex.id, member.uid,
+                                        lambda e, m: _finish(m, prof, card_id))
+        return await run_in_threadpool(card_for, store, saved)
+    finally:
+        FINALIZE_BUSY.done(key)
