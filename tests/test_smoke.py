@@ -21,7 +21,13 @@ PRIVACY_LINK = "https://aisum-hackathon.web.app/privacy"
 
 # The only /api/ routes anyone may call without signing in. Every other /api/ route can
 # spend the team's MCP or LLM quota, so it must require sign-in (hard rule 4).
-PUBLIC_API_ROUTES = {"/api/firebase-config"}
+# These four spend nothing and show only the fields in their response models.
+PUBLIC_API_ROUTES = {
+    "/api/firebase-config",
+    "/api/meta",
+    "/api/cards/{card_id}",
+    "/api/exchanges/{exchange_id}/preview",
+}
 
 
 def api_routes():
@@ -60,7 +66,7 @@ def test_every_api_route_requires_sign_in():
                    and auth.require_user not in set(dependency_calls(r.dependant))]
     assert not unprotected, (
         f"These routes don't require sign-in: {unprotected}. "
-        "Add `uid: str = Depends(require_user)`, or list the route in PUBLIC_API_ROUTES "
+        "Add `user: User = Depends(require_user)`, or list the route in PUBLIC_API_ROUTES "
         "if it truly spends nothing.")
 
 

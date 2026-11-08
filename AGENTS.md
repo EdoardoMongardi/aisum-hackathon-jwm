@@ -83,8 +83,8 @@ Owners are assigned at kickoff.
 
 | Path | What it does | Owner |
 |---|---|---|
-| `src/main.py` | HTTP routes: the page, Firebase config and the starter's demo API | — |
-| `src/auth.py` | Checks the Firebase sign-in token on every `/api/*` call | — |
+| `src/main.py` | `create_app()`: app state, routers, the one error shape (busy Firestore is 503 `BUSY`), pages, `/healthz` | Edoardo (A) |
+| `src/auth.py` | `require_user` returns `User(uid, email, first_name, last_initial)` from the Google sign-in token | Edoardo (A) |
 | `src/mcp_client.py` | Talks to AISUM's MCP server (handshake, session, errors) | — |
 | `src/llm_client.py` | One `/chat/completions` call to the AISUM gateway | — |
 | `src/config.py` | All settings, from `.env` locally or Cloud Run env vars | — |
@@ -93,8 +93,12 @@ Owners are assigned at kickoff.
 | `src/catalog.py` | The 16 personas and the occasions | B (content) |
 | `src/domain/draw.py` | Ladder choice, tiers, ticket pile, gift loop | Edoardo (A) |
 | `src/store/` | `Store` interface; `MemoryStore` (tests, local) and `FirestoreStore` (Cloud Run) | Edoardo (A) |
-| `static/` | The page (`index.html`), its logic (`app.js`), sign-in (`auth.js`), styles | — |
+| `src/routes/common.py` | Route helpers: store, clock, random, load exchange or member, new ids | Edoardo (A) |
+| `src/routes/agent.py` | Lofi's endpoints | B |
+| `src/routes/cards.py` | Public card data and the card share page | D |
+| `static/` | The page (`index.html`), sign-in (`auth.js`); the app shell arrives with C | C |
 | `tests/` | Quick checks that guard the hard rules | — |
+| `tests/conftest.py` | Stand-in settings; `app`, `client`, `store`, `llm`, `mcp`, `clock` fixtures | Edoardo (A) |
 | `tests/fakes.py` | Test sign-in header, fake LLM, fake MCP | Edoardo (A) |
 | `scripts/` | `check.sh`, `scan-secrets.sh`, `deploy.sh` | — |
 | `docs/` | Product brief, AISUM API notes, the starter kit's guides | — |
