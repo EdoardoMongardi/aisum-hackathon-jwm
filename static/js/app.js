@@ -9,6 +9,7 @@ import { ErrorBoundary, Link, Loading, Screen } from './pages/shared.js';
 import { SignInButton } from './pages/signin.js';
 import { NoticeLine } from './pages/notice.js';
 import { OfflineBanner } from './pages/offline.js';
+import { WrapUpBanner } from './pages/wrapup.js';
 
 const PAGES = {
   landing: () => import('./pages/landing.js').then((m) => m.LandingPage),
@@ -75,6 +76,7 @@ function App() {
   return html`<div class="page">
     <${Header} auth=${auth} />
     <${OfflineBanner} />
+    <${WrapUpBanner} />
     ${auth.error && html`<p class="error" role="alert">${auth.error}</p>`}
     <main>
       <${ErrorBoundary} key=${path}>
