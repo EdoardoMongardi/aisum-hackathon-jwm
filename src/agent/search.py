@@ -26,6 +26,10 @@ SEARCH_SLOTS = 4          # text searches at once per instance; 2 instances = AI
 RETRY_WAIT_CAP_S = 5      # one RATE_LIMITED wait, kept short for G9's 15 seconds
 LUCKY_MIN_PCT, CLASSIC_MIN_PCT, WIDEST_PCT = 85, 70, 50
 NEVER_DOMAINS = {"health"}
+# Every AISUM text-search category a gift may come from (docs/aisum-api.md), minus NEVER_DOMAINS.
+GIFT_DOMAINS = tuple(d for d in ("beauty", "electronics", "fashion", "health", "home_living",
+                                 "jewelry_bags", "kitchen", "office", "sports", "tools", "toys")
+                     if d not in NEVER_DOMAINS)
 RELATED_DOMAINS = {
     "kitchen": ("home_living",), "home_living": ("kitchen", "toys"),
     "toys": ("home_living", "electronics"), "electronics": ("office", "toys"),
@@ -106,10 +110,12 @@ def _dedupe(queries: list[str]) -> list[str]:
 
 
 def clean_queries(data, avoid: list[str]) -> list[str]:
-    """The model's search queries, minus anything excluded or on the avoid list."""
+    """The model's search queries, minus anything excluded or on the avoid list. Each may be
+    a string or {"q": "...", "for": "..."} (what it's for, see gifts.query_clues)."""
     raw = data.get("queries") if isinstance(data, dict) else None
     if not isinstance(raw, list):
         return []
+    raw = [item.get("q") if isinstance(item, dict) else item for item in raw]
     usable = [q for q in raw if isinstance(q, str) and not is_excluded(q)
               and not hits_avoid(q, avoid)]
     return _dedupe(usable)[:MAX_QUERIES]
@@ -203,13 +209,19 @@ async def search_once(mcp, query: str, window: Window, domains: tuple[str, ...],
     return None
 
 
-async def search_all(mcp, queries: list[str], window: Window, domains: tuple[str, ...],
-                     sleep: Sleep, *, clock: Callable[[], datetime] | None = None,
+async def search_all(mcp, queries: list[str], window: Window,
+                     domains: tuple[str, ...] | list[tuple[str, ...]], sleep: Sleep, *,
+                     clock: Callable[[], datetime] | None = None,
                      top_k: int = TOP_K) -> tuple[list, int]:
-    """All queries in parallel. Returns every result and how many searches failed."""
-    found = await asyncio.gather(*(search_once(mcp, q, window, domains, sleep, clock=clock, top_k=top_k)
-                                   for q in queries))
-    return [item for r in found if r for item in r], sum(1 for r in found if r is None)
+    """All queries in parallel, each in the same categories or in its own (a list, one per
+    query). Returns every result and how many searches failed."""
+    each = domains if domains and isinstance(domains[0], tuple) else [domains] * len(queries)
+    found = await asyncio.gather(*(search_once(mcp, q, window, d, sleep, clock=clock, top_k=top_k)
+                                   for q, d in zip(queries, each)))
+    # Each result remembers which search found it, so the shortlist can take turns (spread).
+    items = [{**item, "_search": i} if isinstance(item, dict) else item
+             for i, r in enumerate(found) if r for item in r]
+    return items, sum(1 for r in found if r is None)
 
 
 @dataclass(frozen=True)
@@ -222,6 +234,7 @@ class Candidate:
     image_url: str
     click_url: str
     score: float
+    search: int = 0          # which of the round's searches found it (first one wins)
 
 
 @dataclass
@@ -270,13 +283,48 @@ def screen(items: list, window: Window, avoid: list[str],
         names.add(_norm(name))
         score = it.get("score")
         score = float(score) if isinstance(score, (int, float)) and not isinstance(score, bool) else 0.0
-        out.append(Candidate(p_key, name, brand, float(raw_price), cents, img, url, score))
+        found_by = it.get("_search") if isinstance(it.get("_search"), int) else 0
+        out.append(Candidate(p_key, name, brand, float(raw_price), cents, img, url, score, found_by))
     return out, skips
+
+
+_PLAIN = {"and", "for", "the", "with", "from", "set", "pack", "gift", "gifts", "new", "one"}
+
+
+def _content(text: str) -> set[str]:
+    return {w.removesuffix("s") for w in re.findall(r"[^\W\d_]+", text.casefold())
+            if len(w) >= 3 and w not in _PLAIN}
+
+
+def matches_search(name: str, query: str) -> bool:
+    """Whether a product's name shares a real word with the search that found it. AISUM
+    returns its closest items even when nothing fits, like oven brushes for a vinyl brush."""
+    return bool(_content(name) & _content(query))
 
 
 def rank(candidates: list[Candidate], window: Window) -> list[Candidate]:
     """Inside the first price window first, then the catalog's own score."""
     return sorted(candidates, key=lambda c: (not window.has(c.cents), -c.score))
+
+
+def _taking_turns(ranked: list[Candidate]) -> list[Candidate]:
+    queues: dict[int, list[Candidate]] = {}
+    for c in ranked:
+        queues.setdefault(c.search, []).append(c)
+    out: list[Candidate] = []
+    while any(queues.values()):
+        for queue in queues.values():
+            if queue:
+                out.append(queue.pop(0))
+    return out
+
+
+def spread(ranked: list[Candidate], window: Window, n: int) -> list[Candidate]:
+    """The picker's shortlist: up to n, taking turns between the round's searches so one
+    search can't fill it (each keeps its own order). Inside the price window still comes first."""
+    inside = [c for c in ranked if window.has(c.cents)]
+    outside = [c for c in ranked if not window.has(c.cents)]
+    return (_taking_turns(inside) + _taking_turns(outside))[:n]
 
 
 def skips_text(total: int, skips: Skips) -> str:

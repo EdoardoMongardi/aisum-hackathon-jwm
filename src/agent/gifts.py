@@ -22,13 +22,16 @@ from ..models import ExchangeDoc, MemberDoc, Product, Round
 from ..schemas import DoneEvent, ErrorEvent, RoundOut, StepEvent
 from . import llm as lofi_llm
 from .guard import Busy
-from .safety import avoid_terms, identity_words, scrub, unsafe
-from .search import (NEVER_DOMAINS, OCCASION_WORDS, Candidate, Sleep, Window,
-                     clean_queries, fallback_queries, occasion_theme, price_window, rank, screen,
-                     search_all, search_depth, skips_text, widen_domains, widest_min)
+from .safety import avoid_terms, hits_avoid, identity_words, is_excluded, scrub, unsafe
+from .search import (GIFT_DOMAINS, NEVER_DOMAINS, OCCASION_WORDS, Candidate, Sleep, Window,
+                     clean_queries, fallback_queries, matches_search, occasion_theme, price_window,
+                     rank, screen,
+                     search_all, search_depth, skips_text, spread, widen_domains, widest_min)
 
-LLM_TIMEOUT_S = 10
-MAX_CANDIDATES = 12       # products the model sees
+# The gateway may hold a call up to about 30 s (docs/aisum-api.md). A shorter wait drops Lofi
+# to its go-to searches and stock reasons, which also ignore the giver's typed feedback.
+LLM_TIMEOUT_S = 30
+MAX_CANDIDATES = 8        # products the picker sees (more makes it slower than the gateway allows)
 SHOWN_TO_MODEL = 30       # latest shown gift names the planner sees, so prompts stay small
 ROUNDS_BUSY = Busy()
 _BAD_REASON = re.compile(r"[$%\d]|\b(sale|deal|discount|off|ships?|shipping|stock|bestsell\w*"
@@ -41,9 +44,53 @@ _EXCLUDE_FEEDBACK = re.compile(
 )
 
 
+_ALREADY_OWN = re.compile(
+    r"(?:^|[;.!,]\s*)\s*(?:(?:they|she|he|we|i)\s+)?already\s+(?:owns?|has|have|got)\s+"
+    r"(.+?)(?=[;.!]|,?\s+(?:but|so|instead)\b|$)",
+    re.I,
+)
+_NOTHING_NAMED = {"one", "it", "this", "that", "these", "those", "them", "plenty", "lots", "everything"}
+
+
+_NEGATED = re.compile(r"\b(?:less|not|never|without)\s+(?:so\s+|too\s+|very\s+)?[^\W\d_]+", re.I)
+_WISH_FILLER = {"something", "some", "for", "their", "they", "them", "theirs", "a", "an", "the",
+                "more", "and", "or", "please", "maybe", "like", "would", "could", "gift", "gifts",
+                "idea", "ideas", "thing", "things", "stuff", "kind", "of", "to", "with", "in", "on",
+                "about", "really", "very", "much", "bit", "little", "that", "this", "is", "are",
+                "be", "it", "its", "i", "we", "you", "my", "our", "your", "try", "show", "find",
+                "instead", "rather", "other", "different", "else", "one", "ones", "so", "too",
+                "her", "him", "his", "she", "he", "from", "at", "related", "kinda", "sort"}
+
+
+def feedback_wish(feedback: str | None) -> str | None:
+    """What the giver asked for, as a short search for rounds without the model:
+    "Something for their vinyl record hobby" -> "vinyl record hobby". Whatever it rules out
+    ("no mugs", "already own a kettle", "less practical") never becomes a search."""
+    text = _ALREADY_OWN.sub(" ", feedback or "")
+    text = _EXCLUDE_FEEDBACK.sub(" ", text)
+    text = _NEGATED.sub(" ", text)
+    words = [w for w in re.findall(r"[^\W\d_]+", text.casefold()) if w not in _WISH_FILLER]
+    if not words:
+        return None
+    words = words[:5]
+    return " ".join(words) + (" gift" if len(words) < 3 else "")
+
+
 def feedback_exclusions(feedback: str | None) -> set[str]:
-    """Explicit exclusions, kept as phrases so 'no coffee mugs' still allows coffee gear."""
+    """Explicit exclusions, kept as phrases so 'no coffee mugs' still allows coffee gear.
+    'They already own a dripper' counts too; 'they already have one' names nothing."""
     terms = set()
+    for match in _ALREADY_OWN.finditer(feedback or ""):
+        for phrase in re.split(r",|\s+(?:or|and)\s+", match[1], flags=re.I):
+            words = re.findall(r"[^\W_]+", phrase.casefold())
+            while words and words[0] in {"a", "an", "the", "some", "any"}:
+                words.pop(0)
+            term = " ".join(words)
+            if not term or term in _NOTHING_NAMED:
+                continue
+            terms.add(term)
+            if term.endswith("s") and not term.endswith("ss") and len(words[-1]) > 3:
+                terms.add(term[:-1])
     for match in _EXCLUDE_FEEDBACK.finditer(feedback or ""):
         for phrase in re.split(r",|\s+(?:or|and)\s+", match[1], flags=re.I):
             words = re.findall(r"[^\W_]+", phrase.casefold())
@@ -64,19 +111,28 @@ def feedback_exclusions(feedback: str | None) -> set[str]:
 PLAN_SYSTEM = (
     "You are Lofi, a corgi who finds gifts. Write 3 or 4 short product search queries (2 to 6 "
     "words each) for one gift for the person described. Aim each query at a different kind of "
-    "product, based on their concrete safe interests, usage context and preferences. Use the "
+    "product, based on their concrete safe clues, interests, usage context and preferences, and "
+    "tie each query to one specific clue when you can. Use the "
     "Gift Personality as a fallback when details are sparse; an interest does not imply they "
     "need its most obvious product. Do not invent details. At most one query may "
-    "follow the occasion theme. Follow the giver's feedback when it is about taste or style. "
+    "follow the occasion theme. The giver's feedback comes first: when it asks for a kind of "
+    "gift, a hobby or a direction, aim the queries there (still different kinds of product); "
+    "when it changes the style (more fun, less practical, cuter), shift every query that way; "
+    "never search for anything it rules out or says they already own. "
     "Never search for alcohol, tobacco, vapes, weapons, adult items, medicine or supplements, "
     "or anything on their avoid list. No prices. "
-    + lofi_llm.DATA_RULE + '\nReply with JSON only: {"queries": ["...", "..."]}')
+    + "For each query, \"for\" names in 2 to 6 plain words the clue or request it serves, like "
+    "\"their lazy vinyl Sundays\". "
+    + lofi_llm.DATA_RULE + '\nReply with JSON only: {"queries": [{"q": "...", "for": "..."}]}')
 
 PICK_SYSTEM = (
     "You are Lofi, a chill corgi helping a friend choose a gift. From the products, pick the "
     "number asked for: the best fits for the person, each a different kind of product, at most "
-    "one themed for the occasion. For each, write one reason (at most 20 words) tied to their "
-    "personality or interests. Use only facts in the product name. Never mention prices, deals, "
+    "one themed for the occasion. For each, write one reason (at most 20 words) tied to one "
+    "specific clue or interest about them. Follow the giver's feedback first: leave out what it "
+    "rules out and lean the picks the way it asks. Each product shows the search that found it; "
+    "skip products that don't really match that search or the person. "
+    "Use only facts in the product name. Never mention prices, deals, "
     "shipping, ratings, stock or stores, and never name the person. "
     + lofi_llm.DATA_RULE
     + '\nReply with JSON only: {"picks": [{"p_key": "...", "reason": "..."}]}')
@@ -144,7 +200,8 @@ def _about(ctx: RoundContext, persona: Persona) -> list[str]:
     prof = ctx.recipient.profile
     parts = [f"Gift Personality: {persona.name} ({persona.vibe}). "
              f"Gift category: {persona.gift_category}.",
-             lofi_llm.wrap_data("about_them", {"summary": prof.summary, "interests": prof.traits}),
+             lofi_llm.wrap_data("about_them", {"summary": prof.summary, "clues": prof.hints,
+                                               "interests": prof.traits}),
              lofi_llm.wrap_data("avoid", prof.avoid)]
     theme = occasion_theme(ctx.exchange)
     if theme:
@@ -164,11 +221,40 @@ def plan_user(ctx: RoundContext, persona: Persona) -> str:
     return "\n".join(parts)
 
 
-def pick_user(ctx: RoundContext, persona: Persona, candidates: list[Candidate], n: int) -> str:
-    lines = [f"{c.p_key} | {c.name[:100]}" + (f" | {c.brand}" if c.brand else "")
+def pick_user(ctx: RoundContext, persona: Persona, candidates: list[Candidate], n: int,
+              queries: list[str] | None = None) -> str:
+    def found_by(c: Candidate) -> str:
+        return f" | searched for: {queries[c.search]}" if queries and c.search < len(queries) else ""
+
+    lines = [f"{c.p_key} | {c.name[:80]}" + (f" | {c.brand}" if c.brand else "") + found_by(c)
              for c in candidates]
     return "\n".join([f"Pick exactly {n}.", *_about(ctx, persona),
                       lofi_llm.wrap_data("products", lines)])
+
+
+def query_clues(data, identity: list[str]) -> dict[str, str]:
+    """What each planned search is for, in the planner's words ("their lazy vinyl Sundays"),
+    kept only when short and clean. Used when the picker is too slow to write reasons."""
+    raw = data.get("queries") if isinstance(data, dict) else None
+    out: dict[str, str] = {}
+    for item in raw if isinstance(raw, list) else []:
+        if not isinstance(item, dict) or not isinstance(item.get("q"), str):
+            continue
+        clue = " ".join(str(item.get("for") or "").split()).rstrip(".!")
+        if (clue and len(clue) <= 48 and 2 <= len(clue.split()) <= 7
+                and not _BAD_REASON.search(clue) and not unsafe(clue, identity)):
+            out[item["q"].strip().lower()] = clue
+    return out
+
+
+def fallback_reason(c: Candidate, queries: list[str], clues: dict[str, str], wish: str | None,
+                    persona: Persona) -> str:
+    """A reason without the picker: what the search that found it was for, else the persona's."""
+    query = queries[c.search] if c.search < len(queries) else ""
+    if wish and query == wish:
+        return "Picked for what you asked for."
+    clue = clues.get(query.lower())
+    return f"Picked for {clue[0].lower() + clue[1:]}." if clue else template_reason(persona)
 
 
 def template_reason(persona: Persona) -> str:
@@ -196,9 +282,11 @@ def clean_picks(data, candidates: list[Candidate], identity: list[str],
     return out
 
 
-def fill_picks(picks: list, candidates: list[Candidate], n: int) -> list:
+def fill_picks(picks: list, candidates: list[Candidate], n: int,
+               fits: Callable[[Candidate], bool] = lambda c: True) -> list:
+    """Top up to n with unused candidates, ones that match their own search first."""
     used = {c.p_key for c, _ in picks}
-    for c in candidates:
+    for c in sorted(candidates, key=lambda c: not fits(c)):
         if len(picks) >= n:
             break
         if c.p_key not in used:
@@ -281,8 +369,21 @@ async def run_round(ctx: RoundContext) -> AsyncIterator[StepEvent | DoneEvent | 
         plan = await lofi_llm.ask_json(ctx.llm, ctx.store, ctx.clock, giver.uid, PLAN_SYSTEM,
                                        plan_user(ctx, persona), timeout_s=LLM_TIMEOUT_S,
                                        purpose="round_plan")
-    queries = clean_queries(plan, avoid) or fallback_queries(persona, prof, ex, avoid, turn=number)
-    domains = tuple(d for d in persona.domains if d not in NEVER_DOMAINS)
+    own = tuple(d for d in persona.domains if d not in NEVER_DOMAINS)
+    planned = clean_queries(plan, avoid)
+    clues = query_clues(plan, identity)
+    wish = None
+    if not planned and ctx.feedback:   # no model: the giver's own words still lead
+        names = identity_words(ctx.giver.first_name, ctx.giver.email) + identity
+        wish = feedback_wish(scrub(ctx.feedback, names))
+        if wish and (is_excluded(wish) or hits_avoid(wish, avoid)):
+            wish = None
+    queries = planned or clean_queries(
+        {"queries": [*([wish] if wish else []), *fallback_queries(persona, prof, ex, avoid, turn=number)]},
+        avoid)
+    # Lofi's own searches (from clues or feedback) may look in any gift category; the go-to
+    # searches stay in the Gift Personality's own.
+    domains = [GIFT_DOMAINS if planned or q == wish else own for q in queries]
 
     yield StepEvent(text=f"Looking for {lane} at {window.text()}…")
     items, failed = await search_all(ctx.mcp, queries, window, domains, ctx.sleep, clock=ctx.clock,
@@ -298,7 +399,7 @@ async def run_round(ctx: RoundContext) -> AsyncIterator[StepEvent | DoneEvent | 
     yield StepEvent(text=skips_text(len(items), skips))
 
     if len(candidates) < 3:   # G10, first: related categories at the same price
-        wider = widen_domains(domains)
+        wider = [widen_domains(d) for d in domains]
         if wider != domains:
             yield StepEvent(text="Not enough yet. Checking related categories…")
             more, _ = await search_all(ctx.mcp, queries, window, wider, ctx.sleep, clock=ctx.clock,
@@ -322,19 +423,21 @@ async def run_round(ctx: RoundContext) -> AsyncIterator[StepEvent | DoneEvent | 
                          "up a round.")
         return
 
-    candidates = rank(candidates, window)[:MAX_CANDIDATES]
+    candidates = spread(rank(candidates, window), window, MAX_CANDIDATES)
     n = min(3, len(candidates))
     yield StepEvent(text=f"Picking the best {n} for them…")
     pick = None
     if not use_fixed:
         pick = await lofi_llm.ask_json(ctx.llm, ctx.store, ctx.clock, giver.uid, PICK_SYSTEM,
-                                       pick_user(ctx, persona, candidates, n),
+                                       pick_user(ctx, persona, candidates, n, queries),
                                        timeout_s=LLM_TIMEOUT_S, purpose="round_pick")
-    picks = fill_picks(clean_picks(pick, candidates, identity, n), candidates, n)
+    picks = fill_picks(clean_picks(pick, candidates, identity, n), candidates, n,
+                       lambda c: c.search < len(queries) and matches_search(c.name, queries[c.search]))
     picks = limit_themed(picks, candidates, OCCASION_WORDS.get(ex.occasion, ()))
     products = [Product(p_key=c.p_key, name=c.name, brand=c.brand, price=c.price,
                         image_url=c.image_url, click_url=c.click_url,
-                        reason=reason or template_reason(persona)) for c, reason in picks]
+                        reason=reason or fallback_reason(c, queries, clues, wish, persona))
+                for c, reason in picks]
     note = ("Lofi " + " and ".join(changed) + ".") if changed else None
     if len(products) < 3:
         note = f"{note} " if note else ""

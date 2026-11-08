@@ -48,6 +48,29 @@ Code references: [current ladder and ticket rules](../src/domain/draw.py), [draw
 
 Code references: [search planning and ranking flow](../src/agent/gifts.py), [catalog filters and preset queries](../src/agent/search.py), [AISUM result fields](aisum-api.md#the-product-object-identical-in-every-tool).
 
+**Status (Nov 8).** Done:
+- The adaptive question and the short answers collect concrete clues (#81).
+- Explicit "no …" feedback stays out of later rounds (#78).
+- The planner and picker see the giver-safe clues, and each reason is tied to one of them.
+- The picker's shortlist takes turns between the round's searches, so one search can't fill it.
+- Typed feedback on "More ideas" comes first:
+  - excluding: "no mugs" or "they already own a kettle" stays out;
+  - specifying: "something for their vinyl hobby" sends the searches there, still varied;
+  - twisting: "less practical, more fun" shifts the style.
+
+  Without the model, the giver's own words still become a search.
+- Lofi's planned searches may look in any gift category, so a clue outside the persona's own category can be found. The go-to searches stay in the persona's category.
+- The picker sees which search found each product and skips off-target ones; top-ups prefer products that match their search.
+- Model calls wait up to 30 s, the gateway's limit; 10 s had sent most rounds to the go-to searches. When the picker is still too slow, each pick says what it was picked for ("Picked for their lazy vinyl Sundays").
+
+Checked with real AISUM calls on one fictional recipient: a first round, then excluding, specifying and twisting rounds all matched the request.
+
+Still open:
+- quick feedback choices in the chat;
+- showing fewer than three when only one or two fit;
+- a side-by-side rating with teammates;
+- the quiz's follow-up question and card still wait only 10 s and 20 s for the model.
+
 ## Suggested order
 
 1. Build the fictional quiz and gift cases to reproduce the issues.

@@ -56,7 +56,7 @@ def test_round_one_shows_three_catalog_products_in_the_window():
     assert rnd.number == 1 and rnd.changed is None
     assert [c[1]["query"] for c in mcp.calls] == ["cold brew gear", "coffee mug", "milk frother"]
     assert all(c[1]["min_price"] == 51.0 and c[1]["max_price"] == 60.0 for c in mcp.calls)
-    assert all(c[1]["domain"] == ["kitchen"] for c in mcp.calls)
+    assert all(c[1]["domain"] == list(search.GIFT_DOMAINS) for c in mcp.calls)   # Lofi's own searches
     assert len(store.get_member("ex1", "org").rounds) == 1
 
 
@@ -178,7 +178,8 @@ def test_widening_tries_related_categories_then_a_lower_price_never_more():
              product("h2", "Desk Plant Pot", 35, "home_living"),
              product("h3", "Floor Lamp", 65, "home_living"),
              product("t1", "Puzzle", 40, "toys")]
-    events = run(drawn_exchange(amount=60), FakeLLM([PLAN, picks()]), FakeMCP(items))
+    no_model = FakeLLM([reply("junk"), reply("junk")])   # go-to searches: the persona's category
+    events = run(drawn_exchange(amount=60), no_model, FakeMCP(items))
     rnd = done(events).round
     assert [p.p_key for p in rnd.products] == ["k1", "h1", "h2"]
     assert rnd.changed == "Lofi looked in related categories and went down to $30–$60."
@@ -190,7 +191,8 @@ def test_widening_tries_related_categories_then_a_lower_price_never_more():
 def test_floor_tickets_never_widen_below_85_percent_of_the_floor():
     items = [product("c1", "Mini Mug", 18, "kitchen"), product("c2", "Coaster Set", 19, "home_living"),
              product("c3", "Tea Spoon", 12, "kitchen")]
-    rnd = done(run(drawn_exchange(amount=20), FakeLLM([PLAN, picks()]), FakeMCP(items))).round
+    no_model = FakeLLM([reply("junk"), reply("junk")])
+    rnd = done(run(drawn_exchange(amount=20), no_model, FakeMCP(items))).round
     assert [p.p_key for p in rnd.products] == ["c1", "c2"]
     assert rnd.changed == "Lofi looked in related categories. Only 2 fit right now."
 
@@ -200,7 +202,7 @@ def test_a_lucky_draw_that_fell_back_to_classic_keeps_the_lucky_window():
              product("c3", "Tea Spoon", 15, "kitchen"), product("c4", "Sticker Pack", 12, "home_living")]
     store = drawn_exchange(amount=20, ladder="classic")   # D3: everyone's amount is the floor
     mcp = FakeMCP(items)
-    rnd = done(run(store, FakeLLM([PLAN, picks()]), mcp)).round
+    rnd = done(run(store, FakeLLM([reply("junk"), reply("junk")]), mcp)).round
     assert all(c[1]["min_price"] == 17.0 for c in mcp.calls)   # 85% of $20, never lower
     assert [p.p_key for p in rnd.products] == ["c1", "c2"]
     assert rnd.changed == "Lofi looked in related categories. Only 2 fit right now."
@@ -283,3 +285,95 @@ def test_refusals_happen_before_any_model_call():
     with pytest.raises(NotMember):
         run(drawn_exchange(amount=60), llm, mcp, uid="zed")
     assert llm.calls == [] and mcp.calls == []
+
+
+def test_the_planner_and_picker_see_the_concrete_clues():
+    llm = FakeLLM([PLAN, picks()])
+    done(run(drawn_exchange(amount=60), llm, FakeMCP(COFFEE)))
+    plan_prompt, pick_prompt = (c["messages"][1]["content"] for c in llm.calls)
+    for prompt in (plan_prompt, pick_prompt):
+        assert '"clues"' in prompt and "Into cozy desk setups" in prompt
+
+
+class BySearch:
+    """Each search finds its own products, like AISUM does."""
+
+    def __init__(self, results: dict[str, list[dict]]):
+        self.results, self.calls = results, []
+
+    async def call(self, name, arguments):
+        self.calls.append((name, arguments))
+        return {"results": self.results.get(arguments["query"], [])}
+
+
+def test_one_search_cannot_fill_the_picker_shortlist():
+    """improvements.md point 3: the picker sees candidates from every search."""
+    brew = [dict(product(f"b{i}", f"Cold Brew Bottle {i}", 55, "kitchen"), score=0.9) for i in range(14)]
+    mug = [dict(product("m1", "Speckled Stoneware Mug", 55, "kitchen"), score=0.3)]
+    frother = [dict(product("f1", "Handheld Milk Frother", 55, "kitchen"), score=0.2)]
+    mcp = BySearch({"cold brew gear": brew, "coffee mug": mug, "milk frother": frother})
+    llm = FakeLLM([PLAN, picks()])
+    done(run(drawn_exchange(amount=60), llm, mcp))
+    shortlist = llm.calls[1]["messages"][1]["content"]
+    assert "Speckled Stoneware Mug" in shortlist and "Handheld Milk Frother" in shortlist
+    assert shortlist.count("Cold Brew Bottle") == gifts.MAX_CANDIDATES - 2
+
+
+def test_feedback_saying_they_already_own_something_rules_it_out():
+    assert gifts.feedback_exclusions("They already own a dripper, so try something else.") >= {"dripper"}
+    assert gifts.feedback_exclusions("She already has wireless headphones and a speaker") >= {
+        "wireless headphones", "speaker"}
+    assert gifts.feedback_exclusions("they already have one") == set()
+    assert gifts.feedback_exclusions("more practical please") == set()
+
+
+def test_the_givers_wish_becomes_a_search_without_what_it_rules_out():
+    wish = gifts.feedback_wish
+    assert wish("Something for their vinyl record hobby.") == "vinyl record hobby"
+    assert wish("Less practical, more fun and playful.") == "fun playful gift"
+    assert wish("not coffee related, something cozy for reading") == "cozy reading gift"
+    assert wish("They already own a kettle and a scale. No mugs.") is None
+    assert wish(None) is None
+
+
+def test_without_the_model_the_givers_words_still_lead_the_search():
+    """More ideas with typed feedback, when Lofi's model is off: the wish is searched first,
+    in every gift category; the go-to searches stay in the persona's category."""
+    store, mcp = drawn_exchange(amount=60), FakeMCP(COFFEE)
+    store.set_runtime({"budget_low": True})
+    done(run(store, FakeLLM([]), mcp, feedback="Something for their vinyl record hobby."))
+    first, *rest = [c[1] for c in mcp.calls]
+    assert first["query"] == "vinyl record hobby" and first["domain"] == list(search.GIFT_DOMAINS)
+    assert rest and all(c["domain"] == ["kitchen"] for c in rest)
+
+
+def test_the_picker_sees_what_each_product_was_searched_for():
+    llm = FakeLLM([PLAN, picks()])
+    done(run(drawn_exchange(amount=60), llm, FakeMCP(COFFEE)))
+    assert "searched for: cold brew gear" in llm.calls[1]["messages"][1]["content"]
+
+
+def test_filled_picks_prefer_products_that_match_their_search():
+    """AISUM returns its closest items even when nothing fits; a top-up skips those first."""
+    off = dict(product("o1", "Oven Cleaning Rack", 55, "kitchen"), score=0.95)
+    fits = dict(product("p1", "Glass Cold Brew Pitcher", 55, "kitchen"), score=0.4)
+    mcp = BySearch({"cold brew coffee maker": [off, fits]})
+    rnd = done(run(drawn_exchange(amount=60), FakeLLM([reply("junk"), reply("junk")]), mcp)).round
+    assert [p.p_key for p in rnd.products][:2] == ["p1", "o1"]
+
+
+def test_slow_picks_still_say_what_they_were_picked_for():
+    """The planner names what each search is for; when the picker can't answer in time,
+    each pick says that instead of a stock line. A clue with a price or number is dropped."""
+    plan = reply({"queries": [{"q": "cold brew gear", "for": "their slow café mornings"},
+                              {"q": "coffee mug", "for": "a $20 deal"}]})
+    rnd = done(run(drawn_exchange(amount=60), FakeLLM([plan, reply("junk")]), FakeMCP(COFFEE))).round
+    assert {p.reason for p in rnd.products} == {"Picked for their slow café mornings."}
+    assert gifts.query_clues({"queries": [{"q": "mug", "for": "a $20 deal"}]}, []) == {}
+
+
+def test_picks_from_the_givers_own_words_say_so():
+    store = drawn_exchange(amount=60)
+    store.set_runtime({"budget_low": True})
+    rnd = done(run(store, FakeLLM([]), FakeMCP(COFFEE), feedback="Something for their cold brew habit.")).round
+    assert rnd.products[0].reason == "Picked for what you asked for."

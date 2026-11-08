@@ -17,12 +17,16 @@ from .gifts import load_giver
 from .guard import Busy
 from .safety import identity_words, scrub, scrub_answer, unsafe
 
-ASK_TIMEOUT_S = 10
+ASK_TIMEOUT_S = 30   # the gateway may hold a call up to about 30 s (docs/aisum-api.md)
 QUESTIONS_BUSY = Busy()
 _PRICEY = re.compile(r"[$\d]")
 _WORDS = re.compile(r"[^\W\d_]+")
-_COMMON = {"about", "could", "gift", "have", "like", "some", "something", "that", "their",
-           "them", "they", "think", "this", "what", "would"}
+_COMMON = {"about", "and", "any", "anything", "are", "buy", "can", "could", "did", "does",
+           "for", "from", "get", "gift", "good", "have", "her", "him", "his", "how",
+           "into", "kind", "like", "more", "much", "nice", "one", "really", "she", "should",
+           "some", "something", "stuff", "that", "the", "their", "them", "they", "thing",
+           "think", "this", "use", "want", "was", "what", "which", "who", "why", "will",
+           "with", "would", "you", "your"}
 log = logging.getLogger("corgift.lofi")
 
 ASK_SYSTEM = (
