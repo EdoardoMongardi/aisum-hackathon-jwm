@@ -95,6 +95,9 @@ Owners are assigned at kickoff.
 | `src/domain/dates.py` | Due dates, name reveal and gift-day reveal times, the Dec 2/Dec 3 wrap-up times | Edoardo (A) |
 | `src/domain/draw_plan.py` | The draw as one atomic plan: rules, ladder, tiers, pile, loop | Edoardo (A) |
 | `src/store/` | `Store` interface; `MemoryStore` (tests, local) and `FirestoreStore` (Cloud Run) | Edoardo (A) |
+| `src/agent/__init__.py`, `src/agent/safety.py`, `src/agent/guard.py` | Lofi package, gift and text safety checks, and protection against duplicate work | B |
+| `tests/test_lofi_safety.py` | Checks Lofi's safety rules and duplicate-work guard | B |
+| `static/` | The page (`index.html`), its logic (`app.js`), sign-in (`auth.js`), styles | — |
 | `src/views.py` | Builds every exchange response and every public card (`card_out`, `shared_card_out`); the privacy rules live here | Edoardo (A) |
 | `src/routes/common.py` | Route helpers: store, clock, random, load exchange or member, new ids | Edoardo (A) |
 | `src/routes/exchanges.py` | Meta, ladders, create, preview, join, view, vote, personal date, remove, draw | Edoardo (A) |
