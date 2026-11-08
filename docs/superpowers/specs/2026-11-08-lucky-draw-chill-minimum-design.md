@@ -101,7 +101,8 @@ change.
   and check both directions in `tests/test_frontend.py`.
 - `static/js/pages/preview.js` (join page): the same line as the invite, from the exchange's
   floor and Chill top: "Everyone draws a gift ticket from $20 to $50, or more if everyone's up
-  for it. You'll pick privately how high it can go."
+  for it." Nothing more: on a 375 px phone it stays two lines, so "Join with Google" sits
+  where it does today. The budget question already says "Only you see your pick".
 - Organizer's budget step: above the three ladders, `createsteps.js` says "Friends pick
   privately how high the tickets can go:" (was "vote privately on"). Below them,
   `createfields.js` says "Everyone's in for Chill, and the group goes as high as everyone's OK
