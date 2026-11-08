@@ -166,8 +166,6 @@
 .chat-col .quiz-input { display: flex; flex-direction: column; gap: 10px; }
 .chat-col .quiz-input > .btn-primary { margin-top: 2px; }
 .mbti-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.ladder__text { display: flex; flex-direction: column; gap: 2px; text-align: left; }
-.chat-col .ladders { gap: 8px; }
 .mbti-row label { color: var(--ink); }
 
 /* ---------- night pages: scratch, mystery friend, setup, home ---------- */
