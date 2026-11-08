@@ -1,5 +1,6 @@
 // The private vibe vote (J2, J3): tick any ladders, or none. Only this person sees it.
 import { html, useState } from '../ui.js';
+import { track } from '../components/track.js';
 import { api } from '../api.js';
 import { LadderPicker } from '../components/index.js';
 import { Button, ErrorBox } from './shared.js';
@@ -15,7 +16,9 @@ export function VoteStep({ ex, onSaved }) {
     setBusy(true);
     setError(null);
     try {
-      onSaved(await api.put(`/api/exchanges/${ex.exchange_id}/vote`, value));
+      const next = await api.put(`/api/exchanges/${ex.exchange_id}/vote`, value);
+      track('voted', ex.exchange_id);
+      onSaved(next);
     } catch (e) {
       setError(e);
     } finally {

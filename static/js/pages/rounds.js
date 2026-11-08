@@ -2,6 +2,7 @@
 // rounds; rounds 2 and 3 need a tap. Each streams Lofi's steps, then shows 3 products.
 // Never retried automatically: each round costs model calls. Saved rounds come from the server.
 import { html, useEffect, useRef, useState } from '../ui.js';
+import { track } from '../components/track.js';
 import { api } from '../api.js';
 import { pastKeysEnd } from '../lib/dates.js';
 import { ProductCard } from '../components/index.js';
@@ -68,6 +69,7 @@ export function Rounds({ ex }) {
     setBusy(true);
     setError(null);
     setSteps([]);
+    track('round_requested', ex.exchange_id);
     try {
       const round = await api.stream(path, { feedback: feedback.trim() || null }, (evt) => {
         if (evt.type === 'step') setSteps((s) => [...s, evt.text]);

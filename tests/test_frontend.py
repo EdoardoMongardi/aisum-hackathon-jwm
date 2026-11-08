@@ -434,3 +434,33 @@ def test_reminder_names_nobody():
 def test_wrap_up_banner_dates():
     got = run_js("lib/wrapup.js", "['2026-11-30', '2026-12-01', '2026-12-03', '2026-12-04'].map((d) => m.wrapUpNotice(d))")
     assert got == [None, "Corgift wraps up Dec 3: draw by Dec 2.", "Corgift wraps up Dec 3: draw by Dec 2.", None]
+
+
+
+# --- funnel events (C15) -----------------------------------------------------------------------
+
+FUNNEL = {
+    "signin.js": ["signed_in", "sign_in_closed", "sign_in_error"],
+    "exchange.js": ["link_opened"],
+    "create.js": ["exchange_created"],
+    "vote.js": ["voted"],
+    "quiz.js": ["quiz_finished"],
+    "organizer.js": ["draw"],
+    "drawnight.js": ["ticket_scratched"],
+    "rounds.js": ["round_requested"],
+    "ask.js": ["question_asked"],
+    "reveal.js": ["reveal_opened"],
+}
+
+
+def test_funnel_events_are_sent_from_the_pages():
+    """M1: each funnel point calls D's track(). Card shares and saves, buy clicks and reveal
+    pictures are sent by D's own components, so the pages never send them again."""
+    for name, events in FUNNEL.items():
+        text = (JS / "pages" / name).read_text()
+        assert "import { track } from '../components/track.js';" in text, f"{name} doesn't import track"
+        for event in events:
+            assert f"'{event}'" in text, f"{name} never sends {event}"
+    for f in sorted((JS / "pages").glob("*.js")):
+        for event in ("card_shared", "card_saved", "buy_link_clicked", "reveal_picture_saved"):
+            assert event not in f.read_text(), f"{f.name} sends {event}; D's components already do"

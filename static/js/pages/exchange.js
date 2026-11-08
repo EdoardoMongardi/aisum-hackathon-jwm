@@ -2,6 +2,7 @@
 // (lib/steps.js); the page polls it every 5 s while visible, so a refresh, the Back button or
 // another phone always lands on the right step.
 import { html, useCallback, useEffect, useRef, useState } from '../ui.js';
+import { track } from '../components/track.js';
 import { api } from '../api.js';
 import { formatDay } from '../lib/dates.js';
 import { pickStep } from '../lib/steps.js';
@@ -39,6 +40,16 @@ export function ExchangePage({ id }) {
   const wasMember = useRef(false);
   const seq = useRef(0);   // newer answers win over older polls
   const set = (patch) => setLocal((old) => ({ ...old, ...patch }));
+
+  useEffect(() => {
+    // Auth changes remount the page; that does not mean the invite was opened again.
+    const visit = `${id}:${performance.timeOrigin}`;
+    try {
+      if (window.history.state?.corgiftLinkVisit === visit) return;
+      window.history.replaceState({ ...window.history.state, corgiftLinkVisit: visit }, '');
+    } catch { /* tracking must never block the page */ }
+    track('link_opened', id);
+  }, [id]);
 
   useEffect(() => {
     wasMember.current = false;

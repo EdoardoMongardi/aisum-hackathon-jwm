@@ -1,6 +1,7 @@
 // The sign-in button, always with AISUM's full notice under it (A1, A2).
 // Inside an in-app browser it shows the open-in-browser guard instead (A3).
 import { html, useState } from '../ui.js';
+import { track } from '../components/track.js';
 import { signIn } from '../auth.js';
 import { detectInApp, platformOf } from '../inapp.js';
 import { useAuth } from './hooks.js';
@@ -24,10 +25,12 @@ export function SignInButton({ label = DEFAULT_LABEL, title = null, onSignedIn }
     pending.then(
       (user) => {
         setBusy(false);
+        track('signed_in');
         if (onSignedIn) onSignedIn(user);
       },
       (e) => {
         setBusy(false);
+        track(e.kind === 'closed' ? 'sign_in_closed' : 'sign_in_error');
         if (e.kind === 'inapp') setGuard({ app: null, platform: platformOf(navigator.userAgent) });
         else setError(e);
       });

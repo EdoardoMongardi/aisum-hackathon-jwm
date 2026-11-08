@@ -1,5 +1,6 @@
 // Ask Lofi about the mystery recipient (H3): up to 5 questions. Lofi's answers are plain text.
 import { html, useState } from '../ui.js';
+import { track } from '../components/track.js';
 import { api } from '../api.js';
 import { NoticeLine } from './notice.js';
 import { ErrorBox, lofiRetired } from './shared.js';
@@ -19,6 +20,7 @@ export function AskLofi({ ex }) {
     setError(null);
     try {
       const out = await api.post(`/api/exchanges/${ex.exchange_id}/questions`, { question });
+      track('question_asked', ex.exchange_id);
       setAnswers((list) => [...list, { question, answer: out.answer }]);
       setLeft(out.remaining);
       setText('');
