@@ -60,14 +60,29 @@ def _keywords(text: str) -> set[str]:
             if len(word) >= 3 and word not in _COMMON}
 
 
-def template_answer(prof: Profile, question: str, identity: list[str]) -> str:
-    """Share a relevant safe clue, or say the saved profile doesn't answer the question."""
+# When the model didn't answer, Lofi says why first (the question didn't count), then shares
+# a clue if one fits, or what to do next.
+NO_MODEL_LINES = {
+    lofi_llm.OUT_FOR_TODAY: ("Lofi's out of thinking for today, so this question didn't count.",
+                             "Ask again tomorrow!"),
+    lofi_llm.FAILED: ("Lofi couldn't think that one through, so this question didn't count.",
+                      "Try asking again."),
+}
+
+
+def template_answer(prof: Profile, question: str, identity: list[str], why: str) -> str:
+    """Share a relevant safe clue, or say the saved profile doesn't answer the question.
+    `why` is why the model didn't answer (lofi_llm.SAVING, OUT_FOR_TODAY or FAILED)."""
     keywords = _keywords(question)
     clues = [note for note in (*prof.hints, *prof.traits, prof.summary)
              if clean_answer({"answer": note}, identity)]
     best = max(clues, key=lambda note: len(keywords & _keywords(note)), default="")
-    if best and keywords & _keywords(best):
-        return f"One clue Lofi has: {best.rstrip('.!?')}."
+    clue = best.rstrip(".!?") if best and keywords & _keywords(best) else ""
+    if why in NO_MODEL_LINES:
+        status, next_step = NO_MODEL_LINES[why]
+        return f"{status} " + (f"One clue it has: {clue}." if clue else next_step)
+    if clue:
+        return f"One clue Lofi has: {clue}."
     return "Lofi doesn't have a clue about that yet. Try a hobby or style from their card."
 
 
@@ -104,12 +119,12 @@ async def ask_lofi(store, llm, clock, exchange_id: str, uid: str, question: str)
         identity = sorted({word for m in everyone for word in identity_words(m.first_name, m.email)})
         giver = await run_in_threadpool(store.update_member, exchange_id, uid,
                                         lambda e, m: _reserve(m))   # count first
-        data = None
+        data, why = None, None
         blocked = unsafe(question, identity)
         if not blocked:
-            data = await lofi_llm.ask_json(llm, store, clock, uid, ASK_SYSTEM,
-                                           ask_user(recipient.profile, question, identity),
-                                           timeout_s=ASK_TIMEOUT_S, purpose="ask_lofi")
+            data, why = await lofi_llm.ask_json_why(
+                llm, store, clock, uid, ASK_SYSTEM, ask_user(recipient.profile, question, identity),
+                timeout_s=ASK_TIMEOUT_S, purpose="ask_lofi")
         answer = clean_answer(data, identity)
         if answer is None:   # a fixed answer doesn't use up a question
             giver = await run_in_threadpool(store.update_member, exchange_id, uid,
@@ -120,7 +135,8 @@ async def ask_lofi(store, llm, clock, exchange_id: str, uid: str, question: str)
             else:
                 if data is not None:
                     log.info("lofi ask_lofi: model answer did not pass validation")
-                answer = template_answer(recipient.profile, question, identity)
+                answer = template_answer(recipient.profile, question, identity,
+                                         why or lofi_llm.FAILED)
         return QuestionOut(answer=answer,
                            remaining=max(0, QUESTIONS_PER_GIVER - giver.questions_used))
     finally:

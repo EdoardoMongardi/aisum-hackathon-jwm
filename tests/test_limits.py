@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from src.errors import LimitReached
-from src.limits import LLM_CALLS_PER_DAY, budget_low, charge_llm, utc_day
+from src.limits import LLM_CALLS_PER_DAY, ROUND_CALLS_PER_DAY, budget_low, charge_llm, utc_day
 from src.store.memory import MemoryStore
 
 
@@ -31,3 +31,15 @@ def test_budget_low_reads_the_runtime_switch():
     assert budget_low(store) is False
     store.set_runtime({"budget_low": True})
     assert budget_low(store) is True
+
+
+def test_gift_rounds_stop_early_so_the_last_calls_stay_for_questions():
+    store = MemoryStore()
+    for _ in range(ROUND_CALLS_PER_DAY):
+        charge_llm(store, "amy", at(8), ROUND_CALLS_PER_DAY)
+    with pytest.raises(LimitReached):
+        charge_llm(store, "amy", at(8), ROUND_CALLS_PER_DAY)
+    for _ in range(LLM_CALLS_PER_DAY - ROUND_CALLS_PER_DAY):
+        charge_llm(store, "amy", at(8))
+    with pytest.raises(LimitReached):
+        charge_llm(store, "amy", at(8))

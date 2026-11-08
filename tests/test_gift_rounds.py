@@ -4,6 +4,7 @@ import pytest
 
 from src.agent import gifts, search
 from src.errors import NoAmountYet, NotMember
+from src.limits import ROUND_CALLS_PER_DAY, charge_llm
 from src.mcp_client import McpError
 from src.models import Product, QuizTurn, Round
 from src.schemas import DoneEvent, ErrorEvent, StepEvent
@@ -377,3 +378,14 @@ def test_picks_from_the_givers_own_words_say_so():
     store.set_runtime({"budget_low": True})
     rnd = done(run(store, FakeLLM([]), FakeMCP(COFFEE), feedback="Something for their cold brew habit.")).round
     assert rnd.products[0].reason == "Picked for what you asked for."
+
+
+def test_rounds_leave_the_last_model_calls_of_the_day_for_questions_and_cards():
+    """Past 20 of the day's 25 model calls, a round still gives ideas from the go-to
+    searches, without the model; one more call is still there for a question or card."""
+    store, llm = drawn_exchange(amount=60), FakeLLM([])
+    for _ in range(ROUND_CALLS_PER_DAY):
+        charge_llm(store, "org", clock)
+    rnd = done(run(store, llm, FakeMCP(COFFEE))).round
+    assert len(rnd.products) == 3 and llm.calls == []
+    assert charge_llm(store, "org", clock) == ROUND_CALLS_PER_DAY + 1

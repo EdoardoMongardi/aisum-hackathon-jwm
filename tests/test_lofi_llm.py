@@ -87,3 +87,29 @@ def test_store_failures_still_allow_fallback(monkeypatch):
         assert llm.calls == []
     monkeypatch.setattr(store, "set_runtime", fail)
     assert ask(Failing("HTTP 429: budget_exceeded"), store) is None
+
+
+def why(llm, store, limit=25):
+    return asyncio.run(lofi_llm.ask_json_why(llm, store, clock, "amy", "system", "user",
+                                             timeout_s=5, purpose="test", limit=limit))
+
+
+def test_ask_json_why_says_why_there_is_no_reply():
+    store = MemoryStore()
+    assert why(FakeLLM([reply({"ok": True})]), store) == ({"ok": True}, None)
+    assert why(FakeLLM([reply("not json")]), store) == (None, lofi_llm.FAILED)
+    assert why(Failing("LLM gateway answered HTTP 500"), store) == (None, lofi_llm.FAILED)
+    assert why(Failing("HTTP 429: budget_exceeded"), store) == (None, lofi_llm.SAVING)
+    assert why(FakeLLM([]), store) == (None, lofi_llm.SAVING)   # the switch is on now
+    used_up = MemoryStore()
+    for _ in range(25):
+        used_up.bump_user_counter("amy", "llm:2026-11-08", 25)
+    assert why(FakeLLM([]), used_up) == (None, lofi_llm.OUT_FOR_TODAY)
+
+
+def test_a_lower_limit_stops_a_call_before_the_daily_one():
+    store, llm = MemoryStore(), FakeLLM([reply({"ok": True})])
+    for _ in range(20):
+        store.bump_user_counter("amy", "llm:2026-11-08", 25)
+    assert why(llm, store, limit=20) == (None, lofi_llm.OUT_FOR_TODAY) and llm.calls == []
+    assert ask(llm, store) == {"ok": True}   # the full daily limit still has room

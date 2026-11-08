@@ -311,7 +311,7 @@ These files are committed exactly as written in [A-backend-core.md](A-backend-co
 | Allergies and dislikes | Lofi filters suggestions **and** the giver sees an "avoid" line |
 | Organizer edits | Budget and style lock at creation. Name and gift day can change before the draw. After the draw, only the gift day, and only to a later date |
 | Quiz reuse (P1) | Someone with a card from another exchange is offered to reuse it, skipping the quiz; they still confirm the gift day |
-| Spending limits | Per person: 25 model calls a day, 5 new exchanges a day. When spend passes 85% of the budget, Lofi switches to the fixed quiz and fixed searches (Q7, G12) |
+| Spending limits | Per person: 25 model calls a day (gift rounds stop at 20, keeping 5 for questions and new cards), 5 new exchanges a day. When spend passes 85% of the budget, Lofi switches to the fixed quiz and fixed searches (Q7, G12) |
 | Amount limits | Floor $5–$100 (Wild tops out at $1,500); Classic $5–$300 |
 | Lucky Draw prices | In any Lucky Draw exchange (including one whose draw fell back to Classic), gifts are 85–100% of the amount and widening (G10) never goes below 85% of the floor. Exchanges created as Classic keep 70–100% and widen down to 50%. Invite and vote copy says **"The smallest budget is $20"**, never "everyone gives at least" |
 | Round 1 | Starts by itself right after the scratch (PRD G1); in Classic, on first opening the recipient page. Rounds 2–3 need a tap |

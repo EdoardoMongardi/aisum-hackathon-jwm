@@ -4,6 +4,7 @@ import pytest
 
 from src.agent import ask
 from src.errors import LimitReached
+from src.limits import LLM_CALLS_PER_DAY, ROUND_CALLS_PER_DAY, charge_llm
 from tests.fakes import FakeLLM, reply, user_headers
 from tests.lofi_support import PROFILE, clock, drawn_exchange
 
@@ -27,7 +28,8 @@ def test_answers_come_from_the_notes_and_count_down():
                                  reply({"answer": "Spend about $40."}), reply("not json")])
 def test_answers_that_name_anyone_or_talk_prices_become_the_fixed_answer(bad):
     out = asked(drawn_exchange(), FakeLLM([bad]))
-    assert out.answer == "One clue Lofi has: Into cozy desk setups." and out.remaining == 5
+    assert out.answer == ("Lofi couldn't think that one through, so this question didn't count. "
+                          "One clue it has: Into cozy desk setups.") and out.remaining == 5
 
 
 def test_five_questions_is_the_limit():
@@ -76,3 +78,32 @@ def test_a_clue_is_shared_only_when_a_real_word_of_the_question_matches():
     vague = asked(store, llm, text="Who would they share a good gift with?")
     assert "doesn't have a clue" in vague.answer
     assert asked(store, llm, text="Are they into slow mornings?").answer.startswith("One clue Lofi has:")
+
+
+def test_out_of_model_calls_today_says_so_and_does_not_use_a_question():
+    """After a day of More ideas, Lofi says it's out of thinking instead of "no clue"."""
+    store, llm = drawn_exchange(), FakeLLM([])
+    for _ in range(LLM_CALLS_PER_DAY):
+        charge_llm(store, "org", clock)
+    vague = asked(store, llm, text="What would you suggest?")
+    desk = asked(store, llm)
+    assert vague.answer == ("Lofi's out of thinking for today, so this question didn't count. "
+                            "Ask again tomorrow!")
+    assert desk.answer == ("Lofi's out of thinking for today, so this question didn't count. "
+                           "One clue it has: Into cozy desk setups.")
+    assert vague.remaining == desk.remaining == 5 and llm.calls == []
+
+
+def test_a_failed_model_call_asks_to_try_again():
+    out = asked(drawn_exchange(), FakeLLM([reply("not json")]), text="What would you suggest?")
+    assert out.answer == ("Lofi couldn't think that one through, so this question didn't count. "
+                          "Try asking again.") and out.remaining == 5
+
+
+def test_questions_still_get_lofi_after_gift_rounds_used_their_share():
+    """Gift rounds stop using the model at 20 calls a day; questions can use the last 5."""
+    store = drawn_exchange()
+    for _ in range(ROUND_CALLS_PER_DAY):
+        charge_llm(store, "org", clock, ROUND_CALLS_PER_DAY)
+    out = asked(store, FakeLLM([reply({"answer": "They'd love a cozy desk upgrade."})]))
+    assert out.answer == "They'd love a cozy desk upgrade." and out.remaining == 4
