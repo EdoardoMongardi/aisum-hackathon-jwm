@@ -1,6 +1,6 @@
 # D6: Local reveal composer
 
-The base is origin/main at `1c55ff0`; D2/D3 remain explicit dependencies and are not copied here.
+The initial local checkpoint used origin/main at `1c55ff0`; D2/D3 remain explicit dependencies and are not copied here.
 
 This branch adds the reveal composer and an isolated fixture page. Photos are
 scaled to at most 1600 pixels on the longer side, kept in memory, and never posted

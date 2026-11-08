@@ -1,6 +1,6 @@
 # D8: Concurrent mail quota and bounded work
 
-The base is origin/main at `1c55ff0`. This branch changes only D-owned mail code and tests.
+The initial local checkpoint used origin/main at `1c55ff0`. Integration was later refreshed from main. This branch changes only D-owned mail code and tests.
 
 Atomic `mail-quota:UTC-date:slot` outbox records reserve up to 450 reveal messages
 per UTC day across concurrent app instances. They contain no recipient address.

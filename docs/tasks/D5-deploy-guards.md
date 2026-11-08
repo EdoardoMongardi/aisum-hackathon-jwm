@@ -1,6 +1,6 @@
 # D5: Deployment configuration guards
 
-The base is origin/main at `1c55ff0`. No deployment was executed.
+The initial local checkpoint used origin/main at `1c55ff0`. Integration was later refreshed from main. No deployment was executed.
 
 The script requires clean main matching origin/main and refuses missing tick or
 Gmail settings. A standalone serializer preserves literal values using the app's

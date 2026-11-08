@@ -1,6 +1,6 @@
 # D2: Components and isolated preview
 
-The base is origin/main at `1c55ff0`. Production ui.js, pages, routing and auth remain C-owned.
+The initial local checkpoint used origin/main at `1c55ff0`. Integration was later refreshed from main. Production ui.js, pages, routing and auth remain C-owned.
 
 This branch contains visual components, tier labels, styles, a stable component
 barrel, and a fixture gallery. CardShare/ShareButton are link-only placeholders

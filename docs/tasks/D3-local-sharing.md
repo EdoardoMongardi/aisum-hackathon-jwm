@@ -1,6 +1,6 @@
 # D3: Card image and sharing
 
-The base is origin/main at `1c55ff0`; this branch does not copy D2 or C implementations.
+The initial local checkpoint used origin/main at `1c55ff0`; this branch does not copy D2 or C implementations.
 
 The image renderer prepares 3:4 JPEGs, frees canvases on success/failure, limits
 font/image waits, rejects non-static images, and wraps long unbroken text. A
