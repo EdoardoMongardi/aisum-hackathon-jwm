@@ -167,14 +167,18 @@ def test_junk_model_replies_still_give_a_round():
     mcp = FakeMCP(COFFEE)
     rnd = done(run(drawn_exchange(amount=60), FakeLLM([reply("not json"), reply(None)]), mcp)).round
     assert len(rnd.products) == 3 and all(p.reason.startswith("Lofi's") for p in rnd.products)
-    assert mcp.calls[0][1]["query"] == "Coffee tea drinkware"
+    assert mcp.calls[0][1]["query"] == "cold brew coffee maker"
 
 
-def test_low_budget_rounds_make_no_model_calls():
+def test_low_budget_rounds_make_no_model_calls_and_say_so():
     store, llm = drawn_exchange(amount=60), FakeLLM([])
     store.set_runtime({"budget_low": True})
-    assert len(done(run(store, llm, FakeMCP(COFFEE))).round.products) == 3
-    assert llm.calls == []
+    events = run(store, llm, FakeMCP(COFFEE))
+    rnd = done(events).round
+    assert len(rnd.products) == 3 and llm.calls == []
+    assert rnd.changed == "Lofi kept it simple this round."
+    assert "Lofi is saving energy today, so it's using its go-to searches…" in [
+        e.text for e in events if isinstance(e, StepEvent)]
 
 
 def test_searches_that_stay_limited_end_with_a_friendly_error_and_no_round():

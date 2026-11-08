@@ -112,19 +112,37 @@ def clean_queries(data, avoid: list[str]) -> list[str]:
     return _dedupe(usable)[:MAX_QUERIES]
 
 
+# G12: Lofi's go-to searches per type, used whenever the model is off or unusable.
+PERSONA_QUERIES = {
+    "golden_retriever": ("party board game", "cozy throw blanket", "fun desk toy"),
+    "black_cat": ("moody aesthetic decor", "wireless headphones", "minimalist desk lamp"),
+    "certified_chill": ("oversized hoodie", "fuzzy slippers", "weighted blanket"),
+    "treat_yo_self": ("mini beauty set", "silk scrunchie set", "cute jewelry dish"),
+    "main_character": ("statement earrings", "crossbody bag", "trendy sunglasses"),
+    "snack_goblin": ("popcorn maker", "snack bowl set", "mini waffle maker"),
+    "let_them_cook": ("cooking gadget", "cast iron skillet", "herb keeper"),
+    "iced_coffee_era": ("cold brew coffee maker", "insulated tumbler", "milk frother"),
+    "gym_rat": ("gym duffel bag", "resistance bands set", "insulated water bottle"),
+    "gorpcore": ("fleece jacket", "hiking daypack", "camping lantern"),
+    "ball_knowledge": ("sports fan gear", "mini basketball hoop", "stadium blanket"),
+    "final_boss": ("gaming headset", "rgb mouse pad", "controller charging stand"),
+    "gadget_goblin": ("smart gadget", "wireless charging stand", "portable bluetooth speaker"),
+    "academic_weapon": ("desk organizer", "aesthetic planner", "monitor light bar"),
+    "skincare_era": ("skincare set", "facial roller", "makeup bag"),
+    "smells_expensive": ("fragrance discovery set", "grooming kit", "leather card holder"),
+}
+
+
 def fallback_queries(persona: Persona, prof: Profile, ex: ExchangeDoc,
                      avoid: list[str]) -> list[str]:
-    """Searches without the model: the type's gift category, two interests, one theme."""
-    lane = persona.gift_category.split(":")[-1].replace(",", " ").replace(" and ", " ")
-    queries = [lane]
-    for trait in prof.traits:
-        q = f"{trait} gift"
-        if len(queries) < 3 and not is_excluded(q) and not hits_avoid(q, avoid):
-            queries.append(q)
+    """Searches without the model: two go-to searches, one interest, one preset theme."""
+    usable = [q for q in PERSONA_QUERIES.get(persona.key, ()) if not hits_avoid(q, avoid)]
+    extras = [f"{t} gift" for t in prof.traits[:2]]
+    extras = [q for q in extras if not is_excluded(q) and not hits_avoid(q, avoid)][:1]
     theme = OCCASION_THEMES.get(ex.occasion)   # presets only, never typed text
     if theme:
-        queries.append(f"{theme} gift")
-    return clean_queries({"queries": queries}, avoid)
+        extras.append(f"{theme} gift")
+    return clean_queries({"queries": usable[:2] + extras + usable[2:]}, avoid)
 
 
 _SLOTS: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
