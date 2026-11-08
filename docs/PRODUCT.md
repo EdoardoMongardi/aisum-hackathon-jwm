@@ -99,9 +99,9 @@ for each giver, at their budget, for a recipient they know only by personality.
 | Occasion | Singles' Day (11/11) · Friendsgiving / Thanksgiving · Black Friday · Christmas · Hanukkah · New Year · **Custom** (any date, any name the organizer types, e.g. "Mia's farewell") |
 | Classic | Everyone spends the same fixed amount; no tickets |
 | Lucky Draw | Everyone draws a ticket that sets how much they spend |
-| Floor | The smallest amount in a Lucky Draw exchange, set by the organizer; everyone who joins accepts it |
-| Ladder | A range of ticket amounts: **Chill**, **Spicy** or **Wild** |
-| Vibe vote | Each participant privately ticks the ladders they're OK with |
+| Floor | The smallest ticket in a Lucky Draw exchange, set by the organizer |
+| Ladder | A range of ticket amounts from the floor up: **Chill**, **Spicy** or **Wild**. Everyone who joins is in for Chill |
+| Vibe vote | Each participant privately picks how high they're OK going: Chill, Spicy or Wild |
 | Ticket pile | The shuffled tickets for one exchange, with set amounts and counts |
 | Tier | A ticket level: 🏆 Golden Corgi, 🥈 Silver Corgi, 🥉 Bronze Corgi, 🐾 Puppy |
 | Gift day | The day gifts are exchanged; set by the organizer, and a participant can ask for an earlier personal date |
@@ -136,14 +136,14 @@ for each giver, at their budget, for a recipient they know only by personality.
    Instagram, TikTok, Xiaohongshu), a screen explains how to open it in Safari or Chrome and
    offers a "copy link" button.
 2. Sees the exchange: name, occasion, gift day, who has joined so far, and how the budget
-   works ("Everyone gives at least $20. You'll vote privately on how wild it can get").
+   works ("Everyone draws a gift ticket from $20 to $50, or more if everyone's up for it").
    Taps **Join** and signs in with Google.
-3. **Vibe vote** (Lucky Draw only): privately taps every ladder they're OK with:
-   - Chill, $20–$50;
-   - Spicy, $20–$100;
-   - Wild, $20–$300.
+3. **Vibe vote** (Lucky Draw only): privately picks how high they're OK going:
+   - Chill, up to $50 (everyone is in for at least this);
+   - Spicy, up to $100;
+   - Wild, up to $300.
 
-   Nobody else ever sees these taps.
+   Nobody else ever sees the pick.
 4. **Personality quiz** with Lofi: 6–8 playful questions, about 2 minutes. At the end Lofi
    checks the gift day: "The swap is Dec 12. Does that work, or do you need your gift sooner?"
 5. **Gift Personality card:** a large image of Lofi in that persona, the type name, MBTI and
@@ -228,9 +228,9 @@ days (Singles' Day). **P2** = later, if time allows.
 
 | ID | Requirement | P |
 |---|---|---|
-| J1 | Before joining, the exchange page shows name, occasion, gift day, first names of those who joined and the budget rules. For Lucky Draw it shows the floor everyone accepts by joining | P0 |
-| J2 | Vibe vote: each participant privately ticks any of Chill, Spicy and Wild that they're OK with (ticking none is fine), and can change their ticks until the draw | P0 |
-| J3 | Nobody sees anyone else's ticks, not even the organizer | P0 |
+| J1 | Before joining, the exchange page shows name, occasion, gift day, first names of those who joined and the budget rules. For Lucky Draw it shows the Chill range everyone accepts by joining | P0 |
+| J2 | Vibe vote: each participant privately picks one of Chill, Spicy and Wild, meaning "up to" that ladder, and can change it until the draw. Everyone is in for Chill | P0 |
+| J3 | Nobody sees anyone else's pick, not even the organizer | P0 |
 | J4 | Joining closes at the draw | P0 |
 
 ### 7.4 Personality quiz (led by Lofi)
@@ -261,7 +261,7 @@ days (Singles' Day). **P2** = later, if time allows.
 |---|---|---|
 | D1 | Only the organizer can draw, and only once at least 3 have joined | P0 |
 | D2 | Before drawing, the organizer sees a short notice that joining will close | P0 |
-| D3 | Ladder choice: the wildest ladder that **every** participant ticked. If no ladder was ticked by everyone, the exchange becomes Classic at the floor amount, which everyone accepted by joining. The group sees only the result ("Your group went Spicy" or "Your group went Classic: everyone gives $20") | P0 |
+| D3 | Ladder choice: the mildest pick among the participants, so the group goes only as high as **everyone** is OK with. Chill is the minimum, so a Lucky Draw always has tickets. The group sees only the result ("Your group went Spicy") | P0 |
 | D4 | Assignments form one single loop: nobody gets themselves, and no two people get each other | P0 |
 | D5 | Nobody can join after the draw; the organizer can remove someone only before it | P0 |
 
@@ -473,7 +473,7 @@ members don't count toward the score.
 | The P0 list is large for 24 hours | Cut order if behind: Lofi's visible steps become a simple status line; the scratch animation becomes a flip; ship 8 card images and add the rest by Nov 10 |
 | Many groups organize after Dec 3 | Feature occasions inside the window (Singles' Day, Friendsgiving, Black Friday); "set it up now" messaging |
 | Sign-in blocked inside WeChat or Instagram | Guard screen (A3); the invite message says to open the link in a browser |
-| One cautious voter keeps the group at Chill or Classic | That is the point: the worst case is fine for everyone. The result is shown without blame |
+| One cautious voter keeps the group at Chill | That is the point: the worst case is fine for everyone. The result is shown without blame |
 | Scratching a top ticket feels bad | Status framing (T6); the floor and ladders are agreed before the draw |
 | Friends guess the mystery recipient from hints | Accepted as part of the fun; no direct identifiers (H2) |
 | Mailed gifts need the name early | Exchange style setting (H4) |
