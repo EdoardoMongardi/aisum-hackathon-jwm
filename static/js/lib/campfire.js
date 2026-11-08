@@ -4,6 +4,7 @@
 //   sees in the member list: started the chat, answered the budget question, finished.
 // - After the draw, faces come from `circle`, a sorted list tied to no one, and take seats in
 //   a different order than the eggs did, so no face sits where a known egg sat.
+import { MOUSE } from './pointer.js';
 import { isFinished, participants } from './steps.js';
 import { groupResult, tiersLine } from './ladders.js';
 
@@ -131,6 +132,6 @@ const TIER_CHEERS = {
 };
 
 export function scratchLine(ticket, revealed) {
-  if (!revealed) return 'Your very own gift ticket! Scratch it with your finger to see your gift budget.';
+  if (!revealed) return `Your very own gift ticket! Scratch it with your ${MOUSE ? 'mouse' : 'finger'} to see your gift budget.`;
   return TIER_CHEERS[ticket.tier] || `You're giving $${ticket.amount}. Simple and sweet.`;
 }

@@ -322,7 +322,10 @@
 .home__notice { margin-top: auto; }
 .home__notice .notice-line { margin: 0; font-size: 10.5px; color: #D6CDE6; opacity: .85; }
 .flicker { animation: cfFlicker 1.3s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: 50% 100%; }
-.home > :not(.home__bg) { position: relative; }
+.home > :not(.home__bg), .home__main > * { position: relative; }
+/* Laptop-only wrappers (laptop.css): on a phone they don't change the single list. */
+.home__main, .recipient__cols, .recipient__about, .recipient__main, .recipient__side { display: contents; }
+.home__art { display: none; }
 .home__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .home__me { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 800; color: var(--on-dark); }
 .home__me .btn-link { min-height: 32px; padding: 0; font-size: 12px; color: var(--on-dark-soft); }

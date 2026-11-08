@@ -6,6 +6,7 @@ import { track } from '../components/track.js';
 import { api } from '../api.js';
 import { formatDay } from '../lib/dates.js';
 import { LADDER_LABELS, groupResult } from '../lib/ladders.js';
+import { MOUSE } from '../lib/pointer.js';
 import { drawLine, figureSeats, groupNote, scratchLine } from '../lib/campfire.js';
 import { ScratchTicket, TIERS, TicketPile } from '../components/index.js';
 import { ErrorBox, Loading } from './shared.js';
@@ -83,7 +84,7 @@ export function PileView({ ex, reload }) {
   const hud = html`<${Hud} ex=${ex} sub=${null} />`;
   return html`<${ScenePage} hud=${hud} seats=${figureSeats(ex)} expression="smile">
     <${Dialog} label="Gift tickets">
-      <p class="dialog__text">Here are the gift tickets! Pick any one you like. The one you tap is yours.</p>
+      <p class="dialog__text">Here are the gift tickets! Pick any one you like. The one you ${MOUSE ? 'click' : 'tap'} is yours.</p>
       <p class="dialog__strong">${groupResult(ex)}</p>
       <${TierChips} tiers=${ex.tiers} />
       ${note && html`<p class="dialog__small" role="status">${note}</p>`}
@@ -107,7 +108,7 @@ export function Scratch({ ex, onDone, onBack }) {
         setRevealed(true);
         track('ticket_scratched', ex.exchange_id);
       }} />
-      ${!revealed && html`<p class="ticket-card__hint" aria-hidden="true">Scratch with your finger</p>`}
+      ${!revealed && html`<p class="ticket-card__hint" aria-hidden="true">Scratch with your ${MOUSE ? 'mouse' : 'finger'}</p>`}
       <p class="ticket-card__foot">Gift day ${formatDay(ex.gift_day)}</p>
     </div>
     <p class="night-note">Only you can see your amount. Everyone else just sees one fewer ticket.</p>

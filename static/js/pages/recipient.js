@@ -60,17 +60,27 @@ export function Recipient({ ex, onEx, onBack }) {
   if (error && !r) return html`<section class="night-page">${head}<${ErrorBox} error=${error} onRetry=${load} /></section>`;
   if (!r) return html`<section class="night-page">${head}<${Loading} text="Lofi is fetching your mystery friend…" /></section>`;
   const note = groupNote(ex);
+  // On a phone these groups are one list, in this order. On a laptop (laptop.css) the gift
+  // ideas get the main column, and the friend and Ask Lofi sit beside them.
   return html`<section class="night-page recipient">
     ${head}
     <${GiftDayReveal} ex=${ex} />
     <${NameReveal} exchangeId=${id} name=${r.name} />
-    <${Friend} r=${r} ticket=${ex.me.ticket} />
-    <${LofiSays} size="small">${r.summary}</${LofiSays}>
-    ${r.hints.length > 0 && html`<ul class="hint-chips hint-chips--row" aria-label="What they might like">${r.hints.map((hint, i) => html`<li key=${i}>${hint}</li>`)}</ul>`}
-    ${r.avoid.length > 0 && html`<p class="avoid-line"><${ShieldIcon} /> Please avoid: ${r.avoid.join(', ')}</p>`}
-    <${Rounds} ex=${ex} />
-    <${AskLofi} ex=${ex} />
-    ${note && html`<p class="night-note">${note}</p>`}
-    ${ex.is_organizer && html`<div class="night-links"><${EditExchange} ex=${ex} onEx=${onEx} /></div>`}
+    <div class="recipient__cols">
+      <div class="recipient__about">
+        <${Friend} r=${r} ticket=${ex.me.ticket} />
+        <${LofiSays} size="small">${r.summary}</${LofiSays}>
+        ${r.hints.length > 0 && html`<ul class="hint-chips hint-chips--row" aria-label="What they might like">${r.hints.map((hint, i) => html`<li key=${i}>${hint}</li>`)}</ul>`}
+        ${r.avoid.length > 0 && html`<p class="avoid-line"><${ShieldIcon} /> Please avoid: ${r.avoid.join(', ')}</p>`}
+      </div>
+      <div class="recipient__main">
+        <${Rounds} ex=${ex} />
+      </div>
+      <div class="recipient__side">
+        <${AskLofi} ex=${ex} />
+        ${note && html`<p class="night-note">${note}</p>`}
+        ${ex.is_organizer && html`<div class="night-links"><${EditExchange} ex=${ex} onEx=${onEx} /></div>`}
+      </div>
+    </div>
   </section>`;
 }

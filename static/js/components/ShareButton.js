@@ -1,5 +1,6 @@
 import { html, useEffect, useMemo, useState } from '../ui.js';
 import { track } from './track.js';
+import { MOUSE } from '../lib/pointer.js';
 
 async function copyText(text) {
   try {
@@ -63,7 +64,7 @@ export function ShareButton({ blob, url, text, filename = 'corgift.jpg', kind = 
       track(kind === 'reveal' ? 'reveal_picture_saved' : 'card_saved');
     } catch (e) {
       if (e && e.name === 'AbortError') return;   // they closed the share sheet
-      setMsg('Sharing didn’t work here. Press and hold the picture below to save it.');
+      setMsg(`Sharing didn’t work here. ${MOUSE ? 'Right-click' : 'Press and hold'} the picture below to save it.`);
     }
   }
 
@@ -80,7 +81,7 @@ export function ShareButton({ blob, url, text, filename = 'corgift.jpg', kind = 
       ${preview
         ? html`<figure class="share__preview">
             <img src=${preview} alt="Your picture, ready to save" />
-            <figcaption>Or press and hold the picture to save it.</figcaption>
+            <figcaption>Or ${MOUSE ? 'right-click' : 'press and hold'} the picture to save it.</figcaption>
           </figure>`
         : null}
     </div>`;
