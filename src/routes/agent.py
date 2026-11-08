@@ -10,10 +10,10 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
-from ..agent import ask, favorites, gifts, quiz
+from ..agent import ask, favorites, gifts, quiz, reuse
 from ..auth import require_user
-from ..schemas import (ErrorEvent, FavoriteIn, QuestionIn, QuestionOut, QuizAnswerIn, QuizOut,
-                       RoundIn, RoundOut)
+from ..schemas import (ErrorEvent, FavoriteIn, MyCardOut, QuestionIn, QuestionOut, QuizAnswerIn,
+                       QuizOut, ReuseCardIn, RoundIn, RoundOut)
 
 log = logging.getLogger("corgift.lofi")
 router = APIRouter(prefix="/api")
@@ -81,3 +81,15 @@ def post_favorite(exchange_id: str, body: FavoriteIn, request: Request,
 @router.get("/exchanges/{exchange_id}/favorites", response_model=list[str])
 def get_favorites(exchange_id: str, request: Request, user=Depends(require_user)):
     return favorites.list_favorites(request.app.state.store, exchange_id, user.uid)
+
+
+@router.get("/me/card", response_model=MyCardOut | None)
+def get_my_card(request: Request, user=Depends(require_user)):
+    return reuse.latest_card(request.app.state.store, user.uid)
+
+
+@router.post("/exchanges/{exchange_id}/quiz/reuse", response_model=QuizOut)
+def post_quiz_reuse(exchange_id: str, body: ReuseCardIn, request: Request,
+                    user=Depends(require_user)):
+    return reuse.reuse_card(request.app.state.store, exchange_id, user.uid,
+                            body.from_exchange_id)
