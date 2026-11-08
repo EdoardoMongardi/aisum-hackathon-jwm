@@ -1,24 +1,31 @@
-/* Questionnaire additions inherit the campfire's shared typography and palette. */
+/* Questionnaire additions, in the campfire's own vocabulary: raised felt buttons, golden
+   when chosen, the gold focus ring from theme.css, and the small print under each box. */
 .questionnaire-ui { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
-.questionnaire-ui .quiz-welcome { margin: 0 0 var(--space-2); font-size: var(--text-lg); }
 .questionnaire-ui .quiz-title { margin: 0 0 var(--space-2); font-size: var(--text-sm); color: var(--ink-soft); }
 .questionnaire-ui .chat-history { display: flex; flex-direction: column; }
 .questionnaire-ui .quiz-input { gap: var(--space-3); }
 .questionnaire-ui .chip { min-height: var(--tap); }
-.questionnaire-ui .quiz-answer-label { font-size: var(--text-sm); font-weight: 700; }
-.questionnaire-ui textarea { resize: vertical; min-height: 112px; }
+.questionnaire-ui .quiz-answer-label { font-size: var(--text-sm); font-weight: 800; }
+.questionnaire-ui textarea { resize: vertical; min-height: 96px; }
+.questionnaire-ui .notice-line { margin: 0; font-size: 11px; line-height: 1.4; }
+.questionnaire-ui .chat-skip { margin-top: -4px; }
+
+/* 1-10 scenarios: the two ends, then ten numbers like the setup steppers' buttons */
 .questionnaire-ui .quiz-scale-ends { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-4); }
 .questionnaire-ui .quiz-scale-ends p { margin: 0; font-size: var(--text-sm); color: var(--ink-soft); }
 .questionnaire-ui .quiz-scale-ends p:last-child { text-align: right; }
 .questionnaire-ui .quiz-rating-group { margin-top: 0; }
-.questionnaire-ui .quiz-rating-group legend { font-size: var(--text-sm); font-weight: 700; }
-.questionnaire-ui .quiz-ratings { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.questionnaire-ui .quiz-ratings { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
 .questionnaire-ui .quiz-rating { position: relative; display: grid; place-items: center; min-height: var(--tap);
-  border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface);
-  color: var(--ink); cursor: pointer; font-variant-numeric: tabular-nums; }
+  border-radius: 16px; background: #FFFFFF; color: var(--ink); cursor: pointer;
+  font: 900 17px/1 var(--font-display); font-variant-numeric: tabular-nums;
+  box-shadow: inset 0 0 0 2px #E6D3BE, 0 3px 0 #E6D3BE; -webkit-tap-highlight-color: transparent; }
 .questionnaire-ui .quiz-rating input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0;
   opacity: 0; cursor: pointer; }
-.questionnaire-ui .quiz-rating.is-selected { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-.questionnaire-ui .quiz-rating:focus-within, .questionnaire-ui button:focus-visible,
-.questionnaire-ui textarea:focus-visible { outline: 3px solid var(--teal); outline-offset: 3px; }
+.questionnaire-ui .quiz-rating:active { transform: translateY(2px); }
+.questionnaire-ui .quiz-rating.is-selected { background: var(--gold-paper);
+  box-shadow: inset 0 0 0 3px var(--gold), 0 3px 0 var(--gold-deep); }
+.questionnaire-ui .quiz-rating:has(input:focus-visible) { outline: 3px solid var(--gold); outline-offset: 2px; }
 .questionnaire-ui .quiz-rating:has(input:disabled) { opacity: .55; cursor: default; }
+.questionnaire-ui .quiz-scale .chip { align-self: flex-start; background: #FFFFFF; }
+.questionnaire-ui .quiz-scale .chip.chip-on { background: var(--gold-paper); }

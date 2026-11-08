@@ -1,4 +1,7 @@
-// The versioned questionnaire shares the current campfire chat and budget handoff.
+// Lofi's questionnaire, face to face by the fire, one question at a time (Q1). The server keeps
+// every answer, so a refresh resumes at its current step without a new model call. The
+// introduction is Lofi's last welcome line by the fire (lib/campfire.js), so his bubble here
+// holds just the question. In Lucky Draw the budget pick comes right before the gift day.
 import { html, useEffect, useRef, useState } from '../ui.js';
 import { track } from '../components/track.js';
 import { api } from '../api.js';
@@ -92,9 +95,6 @@ export function Quiz({ ex, onDone, onEx, onBack }) {
       </div>`}
       ${!question && !busy && !error && html`<${Loading} text="Lofi is getting ready…" />`}
       ${question && html`<div class="chat-q" aria-live="polite">
-        ${question.version === 2 && question.step === 1 && html`<h1 class="quiz-welcome">Let Lofi get to know you.</h1>
-          <p class="chat-q__help">A few little scenarios, and a few details only you can tell us.</p>
-          <p class="chat-q__help">About five minutes. No right answers. Skip anything you like.</p>`}
         ${question.title && html`<p class="quiz-title">${question.title}</p>`}
         <p class="chat-q__text" id="quiz-question">${question.text}</p>
         ${helpFor(question) && html`<p class="chat-q__help">${helpFor(question)}</p>`}

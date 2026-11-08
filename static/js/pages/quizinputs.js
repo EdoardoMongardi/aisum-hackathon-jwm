@@ -16,7 +16,6 @@ function TextBox({ busy, onSend, placeholder = 'Type your answer', label = 'Your
     if (!busy && text.trim()) onSend(text.trim());
   };
   return html`<form class="typing-box typing" onSubmit=${send}>
-    <${NoticeLine} />
     <label class="quiz-answer-label">${label}
       ${multiline
         ? html`<textarea rows="3" maxlength="300" placeholder=${placeholder} value=${text}
@@ -25,6 +24,7 @@ function TextBox({ busy, onSend, placeholder = 'Type your answer', label = 'Your
             disabled=${busy} onInput=${(e) => setText(e.target.value)} />`}
     </label>
     <button class="btn btn-primary" type="submit" disabled=${busy || !text.trim()}>Continue</button>
+    <${NoticeLine} />
   </form>`;
 }
 
@@ -37,7 +37,7 @@ export function ScaleInput({ q, busy, onAnswer }) {
       <p><strong>10</strong> — ${q.high_label}</p>
     </div>
     <fieldset class="quiz-rating-group" aria-describedby=${`scale-ends-${q.step}`}>
-      <legend>Choose a level from 1 to 10</legend>
+      <legend class="sr-only">Choose a level from 1 to 10</legend>
       <div class="quiz-ratings">
         ${levels.map((level) => html`<label key=${level}
             class=${`quiz-rating ${value === level ? 'is-selected' : ''}`}>
@@ -96,11 +96,12 @@ export function MultiInput({ q, busy, onAnswer }) {
     </div>
     ${q.max_choices && html`<p class="hint">${picked.length} of ${q.max_choices} selected</p>`}
     ${q.allow_free_text && html`<div class="typing-box typing">
-      <${NoticeLine} />
-      <label class="quiz-answer-label">${q.version === 2 ? (q.step === 1 ? 'Anything more specific? A few words is plenty.' : 'Anything else to avoid…') : 'Anything else?'}
+      <label class="quiz-answer-label">${q.version !== 2 ? 'Anything else?'
+        : q.exclusive_choice ? 'Anything else to avoid?' : 'Anything more specific? A few words is plenty.'}
         <input type="text" maxlength="300" placeholder=${q.placeholder || 'Add a short note'} value=${extra} disabled=${busy}
           onInput=${changeExtra} />
       </label>
+      <${NoticeLine} />
     </div>`}
     <button class="btn btn-primary" type="button" disabled=${busy || !all.length || needsNote}
       onClick=${() => onAnswer(all, all.join(', '))}>Continue</button>
@@ -127,15 +128,15 @@ function DateStep({ q, ex, busy, onAnswer }) {
         onClick=${() => { setSooner(true); setKeepChosen(false); }}>I need my gift earlier</button>`}
     </div>
     ${sooner && html`<div class="typing-box typing">
-      <${NoticeLine} />
       <label>My gift day
         <input type="date" min=${tomorrow} max=${latest} value=${day} disabled=${busy}
           onInput=${(e) => setDay(e.target.value)} />
       </label>
-      <p class="hint">If you choose an earlier date, your giver will see it.</p>
+      ${!revised && html`<p class="hint">If you choose an earlier date, your giver will see it.</p>`}
       ${!revised && html`<button class="btn btn-primary" disabled=${busy || !ok} onClick=${() => onAnswer(day, formatDay(day))}>
         ${ok ? `Use ${formatDay(day)}` : 'Pick a date'}
       </button>`}
+      <${NoticeLine} />
     </div>`}
     ${revised && html`<button class="btn btn-primary" type="button" disabled=${busy || !(keepChosen || (sooner && ok))}
       onClick=${() => onAnswer(keepChosen ? null : day, keepChosen ? keep : formatDay(day))}>Meet my gift personality</button>`}
@@ -174,10 +175,10 @@ export function QuizInput({ q, ex, busy, onAnswer }) {
   else if (q.kind === 'date') body = html`<${DateStep} q=${q} ex=${ex} busy=${busy} onAnswer=${onAnswer} />`;
   else if (q.kind === 'mbti_zodiac') body = html`<${MbtiZodiac} busy=${busy} onAnswer=${onAnswer} />`;
   else body = html`<${TextBox} busy=${busy} placeholder=${q.placeholder || 'Type your answer'}
-    label=${q.version === 2 ? 'Your answer — one or two sentences is plenty' : 'Your answer'}
+    label="Your answer"
     multiline=${q.version === 2} onSend=${(t) => onAnswer(t, t)} />`;
   return html`<div class="quiz-input stack">
     ${body}
-    ${q.kind !== 'date' && html`<button class="btn-link chat-skip" type="button" disabled=${busy} onClick=${() => onAnswer(null, 'Skip')}>Skip</button>`}
+    ${q.kind !== 'date' && html`<button class="btn-link chat-skip" type="button" disabled=${busy} onClick=${() => onAnswer(null, 'Skip')}>Skip this one</button>`}
   </div>`;
 }

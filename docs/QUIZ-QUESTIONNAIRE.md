@@ -33,6 +33,10 @@ A few little scenarios, and a few details only you can tell us.
 
 About five minutes. No right answers. Skip anything you like.
 
+In the app, Lofi says this introduction himself by the campfire, as the last line of his
+welcome and in his own voice ("…a few things only you can tell me…"), so the chat
+bubbles hold only the questions.
+
 For each scenario, choose one of ten levels:
 
 **1 · 2 · 3 · 4 · 5 · 6 · 7 · 8 · 9 · 10**

@@ -45,7 +45,7 @@ export function BudgetQuestion({ ex, onSaved, inChat = false }) {
 
 // On its own: changing the pick later, or someone who finished the chat without one.
 export function VoteStep({ ex, onSaved, onBack }) {
-  return html`<${ChatShell} step=${8} total=${8} label="Your budget pick" emote="gift" onBack=${onBack} short=${true} talkKey="vote">
+  return html`<${ChatShell} label="Your budget pick" emote="gift" onBack=${onBack} short=${true} talkKey="vote">
     <${BudgetQuestion} ex=${ex} onSaved=${onSaved} />
   </${ChatShell}>`;
 }

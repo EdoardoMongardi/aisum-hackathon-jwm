@@ -28,8 +28,8 @@ export function CardStep({ card, onContinue }) {
   return html`<div class="card-moment stack">
     <${PersonaCard} card=${card} persona=${personaFor(meta, card.type)} />
     <${CardShare} card=${card} />
-    <p class="dialog__small">Friends who open your card can start their own exchange. It shows only your type,
-      MBTI, zodiac and my line; your answers stay private.</p>
+    <p class="dialog__small">Friends who open your card can start their own exchange. It shows your Gift
+      Personality and my line about you, never your answers.</p>
     <${ErrorBox} error=${error} />
     <${Button} busy=${busy} busyText="Heading back to the fire…" onClick=${next}>Back to the fire</${Button}>
   </div>`;
