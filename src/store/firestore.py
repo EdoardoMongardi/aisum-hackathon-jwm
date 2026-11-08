@@ -210,6 +210,9 @@ class FirestoreStore:
         except AlreadyExists:
             return False
 
+    def release_outbox(self, key: str) -> None:
+        self.db.collection("outbox").document(key).delete()   # no error if it's already gone
+
     def get_runtime(self) -> dict:
         snap = self.db.collection("config").document("runtime").get()
         return snap.to_dict() if snap.exists else {"budget_low": False}

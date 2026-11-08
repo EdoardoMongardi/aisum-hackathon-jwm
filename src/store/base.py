@@ -77,6 +77,9 @@ class Store(Protocol):
     def claim_outbox(self, doc: OutboxDoc) -> bool:
         """Record an email as sent. False if this key was already claimed (never send twice)."""
 
+    def release_outbox(self, key: str) -> None:
+        """Undo a claim whose email failed to send, so the next tick tries again."""
+
     def get_runtime(self) -> dict:
         """The `config/runtime` switches, e.g. {"budget_low": False}."""
 
