@@ -33,6 +33,33 @@ SHOWN_TO_MODEL = 30       # latest shown gift names the planner sees, so prompts
 ROUNDS_BUSY = Busy()
 _BAD_REASON = re.compile(r"[$%\d]|\b(sale|deal|discount|off|ships?|shipping|stock|bestsell\w*"
                          r"|rated|ratings?|reviews?|free|cheap|price)\b", re.I)
+_EXCLUDE_FEEDBACK = re.compile(
+    r"(?:^|[;.!]\s*)\s*(?:please\s+)?(?:i\s+)?"
+    r"(?:don['’]t want|do not want|no(?: more)?|avoid|skip|anything but)\s+"
+    r"(.+?)(?=[;.!]|,?\s+(?:but|instead|rather|and\s+(?:try|show|find|recommend))\b|$)",
+    re.I,
+)
+
+
+def feedback_exclusions(feedback: str | None) -> set[str]:
+    """Explicit exclusions, kept as phrases so 'no coffee mugs' still allows coffee gear."""
+    terms = set()
+    for match in _EXCLUDE_FEEDBACK.finditer(feedback or ""):
+        for phrase in re.split(r",|\s+(?:or|and)\s+", match[1], flags=re.I):
+            words = re.findall(r"[^\W_]+", phrase.casefold())
+            while words and words[0] in {"any", "more", "the"}:
+                words.pop(0)
+            while words and words[-1] in {"please", "thanks"}:
+                words.pop()
+            if not words:
+                continue
+            term = " ".join(words)
+            terms.add(term)
+            if term.endswith("ies") and len(words[-1]) > 4:
+                terms.add(term[:-3] + "y")
+            elif term.endswith("s") and not term.endswith("ss") and len(words[-1]) > 3:
+                terms.add(term[:-1])
+    return terms
 
 PLAN_SYSTEM = (
     "You are Lofi, a corgi who finds gifts. Write 3 or 4 short product search queries (2 to 6 "
@@ -201,11 +228,13 @@ def limit_themed(picks: list, candidates: list[Candidate], words: tuple[str, ...
 
 
 def kept_rounds(rounds: list[Round], favorites: list[str]) -> list[Round]:
-    """The newest ROUNDS_KEPT rounds, plus any older round holding a saved gift."""
+    """The newest ROUNDS_KEPT rounds, plus any older round holding a saved gift or feedback
+    that rules something out, so "no candles" still holds many rounds later."""
     if len(rounds) <= ROUNDS_KEPT:
         return rounds
     saved = set(favorites)
-    older = [r for r in rounds[:-ROUNDS_KEPT] if any(p.p_key in saved for p in r.products)]
+    older = [r for r in rounds[:-ROUNDS_KEPT]
+             if any(p.p_key in saved for p in r.products) or feedback_exclusions(r.feedback)]
     return older + rounds[-ROUNDS_KEPT:]
 
 
@@ -229,7 +258,10 @@ async def run_round(ctx: RoundContext) -> AsyncIterator[StepEvent | DoneEvent | 
     number = next_number(giver.rounds)
     depth = search_depth(number)
     window = price_window(ex, giver.amount)
-    avoid = avoid_terms(prof.avoid)
+    avoid = set(avoid_terms(prof.avoid))
+    for feedback in [*(r.feedback for r in giver.rounds), ctx.feedback]:
+        avoid.update(feedback_exclusions(feedback))
+    avoid = sorted(avoid)
     shown = [p for r in giver.rounds for p in r.products]
     seen = {p.p_key for p in shown}
     seen_names = [p.name for p in shown]
