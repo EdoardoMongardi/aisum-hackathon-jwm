@@ -152,11 +152,8 @@ def create_app(store=None, llm=None, mcp=None, clock=None, rng=None) -> FastAPI:
         return {"ok": True}
 
     # Pages: the browser app decides what to show from the path.
-    def shell(noindex: bool = False) -> FileResponse:
-        headers = {"Cache-Control": "no-cache"}
-        if noindex:
-            headers["X-Robots-Tag"] = "noindex"
-        return FileResponse(INDEX, headers=headers)
+    def shell() -> FileResponse:
+        return FileResponse(INDEX, headers={"Cache-Control": "no-cache"})
 
     @app.get("/", include_in_schema=False)
     def landing_page():
@@ -167,9 +164,10 @@ def create_app(store=None, llm=None, mcp=None, clock=None, rng=None) -> FastAPI:
         return shell()
 
     @app.get("/x/{exchange_id}", include_in_schema=False)
-    def exchange_page(exchange_id: str):
-        # The plain shell until D4 merges; Task A9b then adds chat-app link previews.
-        return shell(noindex=True)
+    def exchange_page(exchange_id: str, request: Request):
+        # The same app shell, plus chat-app link previews (exchange name and occasion
+        # only) and a noindex header, from D's cards.invite_page (Task D4).
+        return cards.invite_page(request, exchange_id)
 
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
     return app

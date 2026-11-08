@@ -14,6 +14,7 @@ from src.main import LimitedMcp, create_app
 from src.mcp_client import McpClient
 from src.store.memory import MemoryStore
 from tests.fakes import user_headers
+from tests.helpers import create, join
 
 
 def test_state_is_wired_from_the_fixtures(app, store, llm, mcp, clock):
@@ -31,7 +32,17 @@ def test_pages_serve_the_app_shell(client):
         page = client.get(path)
         assert page.status_code == 200 and "text/html" in page.headers["content-type"]
         assert "Sign in with Google" in page.text
-    assert client.get("/x/abc123defg").headers["x-robots-tag"] == "noindex"
+    assert client.get("/x/abc123defg").headers["x-robots-tag"].startswith("noindex")
+
+
+def test_invite_link_previews_show_the_exchange_name(client):
+    exchange_id = create(client)
+    join(client, exchange_id, "zelda")
+    page = client.get(f"/x/{exchange_id}")
+    assert page.status_code == 200 and "Sign in with Google" in page.text
+    assert 'property="og:title"' in page.text and "4th Floor" in page.text
+    assert "Zelda" not in page.text                      # never member names
+    assert page.headers["x-robots-tag"].startswith("noindex")
 
 
 def test_starter_demo_routes_are_gone(app):
