@@ -6,4 +6,6 @@ export { ProductCard } from './ProductCard.js';
 export { LadderPicker } from './LadderPicker.js';
 export { TicketPile } from './TicketPile.js';
 export { ScratchTicket } from './ScratchTicket.js';
-export { CardShare, ShareButton, RevealComposer } from './pending.js';
+export { CardShare } from './CardShare.js';
+export { ShareButton } from './ShareButton.js';
+export { RevealComposer } from './pending.js';

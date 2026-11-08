@@ -113,6 +113,7 @@ Owners are assigned at kickoff.
 | `src/routes/reveal.py` | The recipient's gift-day reveal: status and the tap | Edoardo (A) |
 | `src/routes/agent.py`, `tests/test_agent_routes.py` | Lofi's signed-in quiz and gift-round endpoints and route tests | B |
 | `src/routes/cards.py` | Public card data and the card share page | D |
+| `static/js/components/cardImage.js`, `canvasKit.js`, `brand.js`, `CardShare.js`, `ShareButton.js` | D3 browser-only image rendering and sharing; integrated through the shared component barrel | D |
 | `static/index.html`, `static/css/layout.css` | Mobile app shell, first-paint notice and page layout | C |
 | `static/js/ui.js`, `static/js/router.js`, `static/js/app.js` | Shared Preact import, routing and lazy page loading | C |
 | `static/js/auth.js`, `static/js/inapp.js`, `static/js/api.js` | Google sign-in, in-app browser guard and authenticated requests/streams | C |
