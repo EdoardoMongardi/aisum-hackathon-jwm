@@ -247,7 +247,7 @@ class FavoriteIn(BaseModel):
 class RevealOut(BaseModel):
     giver_first_name: str
     tier: TierName | None
-    amount: int
+    amount: int | None                       # None: their giver never picked a ticket
     card: CardOut
 
 

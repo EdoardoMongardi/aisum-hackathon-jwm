@@ -104,12 +104,12 @@ Owners are assigned at kickoff.
 | `src/agent/search.py`, `tests/test_gift_search.py` | AISUM gift searches, price windows, and product filtering | B |
 | `src/agent/llm.py`, `tests/test_lofi_llm.py` | Lofi's budgeted model calls, JSON parsing, and fallback checks | B |
 | `tests/test_lofi_safety.py` | Checks Lofi's safety rules and duplicate-work guard | B |
-| `static/` | The page (`index.html`), its logic (`app.js`), sign-in (`auth.js`), styles | — |
 | `src/views.py` | Builds every exchange response and every public card (`card_out`, `shared_card_out`); the privacy rules live here | Edoardo (A) |
 | `src/routes/common.py` | Route helpers: store, clock, random, load exchange or member, new ids | Edoardo (A) |
 | `src/routes/exchanges.py` | Meta, ladders, create, preview, join, view, vote, personal date, remove, draw | Edoardo (A) |
 | `src/routes/tickets.py` | Ticket pile, picking a ticket, the mystery recipient | Edoardo (A) |
 | `src/routes/me.py` | `GET /api/me/exchanges`: the caller's exchanges | Edoardo (A) |
+| `src/routes/reveal.py` | The recipient's gift-day reveal: status and the tap | Edoardo (A) |
 | `src/routes/agent.py`, `tests/test_agent_routes.py` | Lofi's signed-in quiz endpoint and route tests | B |
 | `src/routes/cards.py` | Public card data and the card share page | D |
 | `static/` | The page (`index.html`), sign-in (`auth.js`); the app shell arrives with C | C |

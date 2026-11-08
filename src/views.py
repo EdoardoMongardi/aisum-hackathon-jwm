@@ -149,3 +149,31 @@ def recipient_out(ex: ExchangeDoc, giver: MemberDoc, recipient: MemberDoc,
         persona=persona_face(profile.type), summary=profile.summary, hints=profile.hints,
         avoid=profile.avoid, amount=giver.amount, due_date=due, style=ex.style,
         name=recipient.first_name if now >= reveal_at else None, name_reveal_at=reveal_at)
+
+
+# The recipient's gift-day reveal (Task A11, P1).
+from .schemas import RevealOut, RevealStatusOut  # noqa: E402
+
+
+def own_card_out(me: MemberDoc, card: CardDoc | None) -> CardOut:
+    """The recipient's own card, for the reveal picture. Built from the profile if needed."""
+    if card is not None:
+        return card_out(card)
+    profile = me.profile or _NO_PROFILE
+    name, image = persona_name_and_image(profile.type)
+    return CardOut(type=profile.type, persona_name=name, image_url=image, mbti=profile.mbti,
+                   zodiac=profile.zodiac, personal_line=profile.personal_line)
+
+
+def reveal_status_out(ex: ExchangeDoc, me: MemberDoc, members: list[MemberDoc],
+                      my_card: CardDoc | None) -> RevealStatusOut:
+    """Who gave to `me` and their ticket, only after `me` tapped the reveal."""
+    due = due_date(ex.gift_day, me.personal_date)
+    giver = next((m for m in members if m.recipient_uid == me.uid), None)
+    if me.revealed_at is None or giver is None:
+        return RevealStatusOut(available_from=due, revealed=False, reveal=None)
+    return RevealStatusOut(available_from=due, revealed=True, reveal=RevealOut(
+        giver_first_name=giver.first_name,
+        tier=giver.ticket.tier if giver.ticket else None,
+        amount=giver.amount,
+        card=own_card_out(me, my_card)))
