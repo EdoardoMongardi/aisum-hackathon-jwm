@@ -124,6 +124,7 @@ Owners are assigned at kickoff.
 | `scripts/` | `check.sh`, `scan-secrets.sh`, `deploy.sh` | — |
 | `scripts/smoke_lofi.py` | Manual check of one real personality profile and gift round, requires `--yes` | B |
 | `static/css/theme.css`, `static/img/`, `tests/test_images.py` | D1 theme tokens, locally served Inter font and persona/mascot images | D |
+| `static/js/components/`, `static/css/components.css`, `static/dev.html`, `scripts/preview_components.py` | D2 visual components and isolated preview; production UI module belongs to C | D |
 | `src/notify/email.py`, `tests/test_email.py` | D7 email templates and lazy Gmail sender | D |
 | `src/notify/tick.py`, `tests/test_tick.py` | D8 reveal-email sweep library; production activation pending | D |
 | `src/routes/events.py`, `static/js/components/track.js`, `tests/test_events.py` | D10 allowlisted funnel logs and optional browser helper | D |
