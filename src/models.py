@@ -8,7 +8,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictInt
 
 LadderName = Literal["chill", "spicy", "wild", "classic"]
 TierName = Literal["golden", "silver", "bronze", "puppy"]
@@ -65,10 +65,11 @@ class Vote(BaseModel):
 class QuizTurn(BaseModel):
     step: int
     question: str
-    answer: str | list[str] | None = None   # None = skipped (Q5)
+    answer: StrictInt | str | list[str] | None = None   # None = skipped (Q5)
 
 
 class QuizState(BaseModel):
+    version: Literal[1, 2] = 1              # missing means the legacy eight-step flow
     step: int = 0                           # the next step to show
     turns: list[QuizTurn] = Field(default_factory=list)
     follow_up: str | None = None            # Lofi's adaptive question (Q4)

@@ -1,8 +1,8 @@
 # Corgift questionnaire
 
-Status: approved English copy; implementation pending. The current application
-still uses the eight-step quiz described in [PRODUCT.md](PRODUCT.md#74-personality-quiz-led-by-lofi).
-This document specifies the revised questionnaire, not a shipped behavior change.
+Status: implemented for new frontend sessions. New sessions opt into version two;
+started eight-step quizzes and existing cards keep their saved interpretation.
+[PRODUCT.md](PRODUCT.md#74-personality-quiz-led-by-lofi) records the product requirements.
 Related design proposals are in [improvements.md](improvements.md).
 
 ## Interaction notes

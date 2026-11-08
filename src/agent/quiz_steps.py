@@ -63,6 +63,9 @@ def exchange_today(ex: ExchangeDoc, now: datetime) -> date:
 
 
 def question(step: int, ex: ExchangeDoc, member: MemberDoc) -> QuizQuestion:
+    if member.quiz.version == 2:
+        from .questionnaire import question as revised_question
+        return revised_question(step, ex, member)
     def q(kind, text, choices=(), free=False) -> QuizQuestion:
         return QuizQuestion(step=step, total=TOTAL, kind=kind, text=text,
                             choices=list(choices), allow_free_text=free)

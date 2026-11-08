@@ -34,9 +34,17 @@ def is_excluded(text: str) -> bool:
 AVOID_TRIGGERS = {
     "edible": ("edible", "food", "snack", "nut", "peanut", "gluten", "dairy", "lactose",
                "shellfish", "egg", "soy", "sugar", "chocolate", "candy"),
+    "clothing": ("clothing", "size-dependent"),
+    "maintenance": ("regular maintenance", "regular care"),
+    "decor": ("decorative clutter",),
     "scent": ("scent", "fragrance", "perfume", "candle", "smell"),
 }
 CATEGORY_TERMS = {
+    "clothing": ("shirt", "t-shirt", "hoodie", "sweater", "jacket", "pants", "trousers",
+                 "dress", "skirt", "shoes", "sneakers", "socks", "clothing", "apparel",
+                 "ring", "bracelet", "gloves", "slippers", "hat", "beanie"),
+    "maintenance": ("live plant", "living plant", "succulent", "bonsai", "aquarium", "terrarium"),
+    "decor": ("figurine", "ornament", "statue", "sculpture", "decorative", "wall art", "poster"),
     "edible": ("snack", "candy", "candies", "chocolate", "cookie", "gummy", "gummies",
                "coffee beans", "ground coffee", "tea bags", "loose leaf", "matcha powder",
                "sauce", "spice", "seasoning", "nut", "peanut", "almond", "honey", "jam",
