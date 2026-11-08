@@ -99,6 +99,7 @@ Owners are assigned at kickoff.
 | `src/store/` | `Store` interface; `MemoryStore` (tests, local) and `FirestoreStore` (Cloud Run) | Edoardo (A) |
 | `src/agent/__init__.py`, `src/agent/safety.py`, `src/agent/guard.py` | Lofi package, gift and text safety checks, and protection against duplicate work | B |
 | `src/agent/quiz_steps.py`, `tests/test_quiz_steps.py`, `tests/lofi_support.py` | Lofi's quiz questions, answer rules, and shared test helpers | B |
+| `src/agent/profile.py`, `tests/test_profile.py` | Lofi's Gift Personality card and notes shared with the giver | B |
 | `src/agent/llm.py`, `tests/test_lofi_llm.py` | Lofi's budgeted model calls, JSON parsing, and fallback checks | B |
 | `tests/test_lofi_safety.py` | Checks Lofi's safety rules and duplicate-work guard | B |
 | `static/` | The page (`index.html`), its logic (`app.js`), sign-in (`auth.js`), styles | — |
@@ -116,6 +117,8 @@ Owners are assigned at kickoff.
 | `tests/helpers.py` | API test shortcuts: create, join, vote, finish_quiz, ready_group, draw | Edoardo (A) |
 | `scripts/` | `check.sh`, `scan-secrets.sh`, `deploy.sh` | — |
 | `static/css/theme.css`, `static/img/`, `tests/test_images.py` | D1 theme tokens, locally served Inter font and persona/mascot images | D |
+| `src/notify/email.py`, `tests/test_email.py` | D7 email templates and lazy Gmail sender | D |
+| `src/notify/tick.py`, `tests/test_tick.py` | D8 reveal-email sweep library; production activation pending | D |
 | `src/routes/events.py`, `static/js/components/track.js`, `tests/test_events.py` | D10 allowlisted funnel logs and optional browser helper | D |
 | `docs/` | Product brief, AISUM API notes, the starter kit's guides | — |
 
