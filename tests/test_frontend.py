@@ -187,3 +187,23 @@ def test_dates_never_shift_a_day():
                  'm.todayISO(new Date(2026, 10, 7, 23, 30)), '
                  'm.pastKeysEnd(new Date("2026-12-03T20:59:59Z")), m.pastKeysEnd(new Date("2026-12-03T21:00:00Z"))]')
     assert got == ["Wed, Nov 11", "2027-01-01", 35, "tomorrow", "2026-11-07", False, True]
+
+
+
+# --- occasions (C2) -------------------------------------------------------------------------
+
+OCCASIONS = [
+    {"key": "singles_day", "label": "Singles' Day (11/11)", "suggested_gift_day": "2026-11-11"},
+    {"key": "friendsgiving", "label": "Friendsgiving / Thanksgiving", "suggested_gift_day": "2026-11-26"},
+    {"key": "christmas", "label": "Christmas", "suggested_gift_day": "2026-12-25"},
+    {"key": "custom", "label": "Custom", "suggested_gift_day": None},
+]
+
+
+@needs_node
+def test_next_occasion_skips_today_and_custom():
+    occ = json.dumps(OCCASIONS)
+    got = run_js("lib/occasions.js", f"[m.nextOccasion({occ}, '2026-11-07').key, "
+                 f"m.nextOccasion({occ}, '2026-11-11').key, "
+                 f"m.pickableOccasions({occ}, '2026-11-11').map((o) => o.key)]")
+    assert got == ["singles_day", "friendsgiving", ["friendsgiving", "christmas", "custom"]]
