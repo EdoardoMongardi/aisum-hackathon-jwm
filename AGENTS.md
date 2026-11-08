@@ -104,6 +104,7 @@ Owners are assigned at kickoff.
 | `src/agent/quiz.py`, `tests/test_quiz.py` | Lofi's quiz progress, follow-up question, and card completion | B |
 | `src/agent/search.py`, `tests/test_gift_search.py` | AISUM gift searches, price windows, and product filtering | B |
 | `src/agent/gifts.py`, `tests/test_gift_rounds.py` | Lofi's gift rounds, progress messages, and saved recommendations | B |
+| `src/agent/ask.py`, `tests/test_ask_lofi.py` | Questions about the mystery recipient and the per-giver question limit | B |
 | `src/agent/llm.py`, `tests/test_lofi_llm.py` | Lofi's budgeted model calls, JSON parsing, and fallback checks | B |
 | `tests/test_lofi_safety.py` | Checks Lofi's safety rules and duplicate-work guard | B |
 | `src/views.py` | Builds every exchange response and every public card (`card_out`, `shared_card_out`); the privacy rules live here | Edoardo (A) |
@@ -112,7 +113,7 @@ Owners are assigned at kickoff.
 | `src/routes/tickets.py` | Ticket pile, picking a ticket, the mystery recipient | Edoardo (A) |
 | `src/routes/me.py` | `GET /api/me/exchanges`: the caller's exchanges | Edoardo (A) |
 | `src/routes/reveal.py` | The recipient's gift-day reveal: status and the tap | Edoardo (A) |
-| `src/routes/agent.py`, `tests/test_agent_routes.py` | Lofi's signed-in quiz and gift-round endpoints and route tests | B |
+| `src/routes/agent.py`, `tests/test_agent_routes.py` | Lofi's signed-in quiz, gift-round, and question endpoints and route tests | B |
 | `src/routes/cards.py` | Public card data and the card share page | D |
 | `static/js/components/cardImage.js`, `canvasKit.js`, `brand.js`, `CardShare.js`, `ShareButton.js` | D3 browser-only image rendering and sharing; integrated through the shared component barrel | D |
 | `static/index.html`, `static/css/layout.css` | Mobile app shell, first-paint notice and page layout | C |

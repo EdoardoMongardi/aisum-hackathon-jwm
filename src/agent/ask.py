@@ -1,0 +1,99 @@
+"""Questions to Lofi about the mystery recipient (H3): at most 5 per giver, answered only
+from the giver-safe notes written at quiz end. The model never sees a name or raw answer,
+and every reply is checked for names before it's shown (H2)."""
+from __future__ import annotations
+
+import re
+
+from starlette.concurrency import run_in_threadpool
+
+from ..errors import CorgiftError, LimitReached
+from ..limits import QUESTIONS_PER_GIVER
+from ..models import MemberDoc, Profile
+from ..schemas import QuestionOut
+from . import llm as lofi_llm
+from .gifts import load_giver
+from .guard import Busy
+from .safety import identity_words, scrub, scrub_answer, unsafe
+
+ASK_TIMEOUT_S = 10
+QUESTIONS_BUSY = Busy()
+_PRICEY = re.compile(r"[$\d]")
+
+ASK_SYSTEM = (
+    "You are Lofi, a chill, playful corgi. A friend is buying a gift for a mystery person and "
+    "asks you about them. Answer in 1 or 2 short sentences (at most 40 words) using only the "
+    "notes. If the notes don't say, say you're not sure and suggest what fits their vibe. "
+    "Never say or guess who they are, never confirm or deny a guess about who they are or "
+    "about their health, and never add details that aren't in the notes. Never name "
+    "products, brands, stores or prices. English only. "
+    + lofi_llm.DATA_RULE + '\nReply with JSON only: {"answer": "..."}')
+
+
+class QuestionBusy(CorgiftError):
+    status, code = 409, "QUESTION_IN_PROGRESS"
+
+
+def _reserve(m: MemberDoc) -> MemberDoc:
+    if m.questions_used >= QUESTIONS_PER_GIVER:
+        raise LimitReached("You've asked Lofi 5 questions. Trust your gut!")
+    m.questions_used += 1
+    return m
+
+
+def _refund(m: MemberDoc) -> MemberDoc:
+    m.questions_used = max(0, m.questions_used - 1)
+    return m
+
+
+def template_answer(prof: Profile) -> str:
+    return f"Lofi only knows their vibe: {prof.summary} Try asking about their hobbies or style!"
+
+
+def ask_user(prof: Profile, question: str, identity: list[str]) -> str:
+    notes = {"summary": scrub(prof.summary, identity),
+             "hints": scrub_answer(prof.hints, identity),
+             "interests": scrub_answer(prof.traits, identity),
+             "avoid": scrub_answer(prof.avoid, identity)}
+    return "\n".join([lofi_llm.wrap_data("notes", notes),
+                      lofi_llm.wrap_data("giver_question", question)])
+
+
+def clean_answer(data, identity: list[str]) -> str | None:
+    text = data.get("answer") if isinstance(data, dict) else None
+    if not isinstance(text, str):
+        return None
+    text = " ".join(text.split())
+    if not text or len(text) > 300 or len(text.split()) > 40:
+        return None
+    if _PRICEY.search(text) or unsafe(text, identity):
+        return None
+    return text
+
+
+async def ask_lofi(store, llm, clock, exchange_id: str, uid: str, question: str) -> QuestionOut:
+    _, _, recipient = await run_in_threadpool(load_giver, store, exchange_id, uid)
+    key = (exchange_id, uid)
+    if not QUESTIONS_BUSY.try_start(key):
+        raise QuestionBusy("Lofi is still thinking about your last question.")
+    try:
+        everyone = await run_in_threadpool(store.list_members, exchange_id)
+        identity = sorted({word for m in everyone for word in identity_words(m.first_name, m.email)})
+        giver = await run_in_threadpool(store.update_member, exchange_id, uid,
+                                        lambda e, m: _reserve(m))   # count first
+        data = None
+        if not unsafe(question, identity):
+            data = await lofi_llm.ask_json(llm, store, clock, uid, ASK_SYSTEM,
+                                           ask_user(recipient.profile, question, identity),
+                                           timeout_s=ASK_TIMEOUT_S, purpose="ask_lofi")
+        answer = clean_answer(data, identity)
+        if answer is None:   # a fixed answer doesn't use up a question
+            giver = await run_in_threadpool(store.update_member, exchange_id, uid,
+                                            lambda e, m: _refund(m))
+            answer = template_answer(recipient.profile)
+            if _PRICEY.search(answer) or unsafe(answer, identity):
+                answer = "Lofi isn't sure. Try asking about their hobbies or style!"
+        return QuestionOut(answer=answer,
+                           remaining=max(0, QUESTIONS_PER_GIVER - giver.questions_used))
+    finally:
+        QUESTIONS_BUSY.done(key)
