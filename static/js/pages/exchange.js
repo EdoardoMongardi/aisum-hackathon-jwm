@@ -117,7 +117,10 @@ export function ExchangePage({ id }) {
   const views = {
     vote: () => html`<${VoteStep} ex=${ex} onSaved=${(next) => { accept(next); set({ changingVote: false }); }} />`,
     quiz: () => html`<${QuizOrReuse} ex=${ex} onDone=${(card) => { set({ cardJustMade: card }); reload().catch(() => {}); }} />`,
-    card: () => html`<${CardStep} card=${local.cardJustMade} onContinue=${() => set({ cardJustMade: null })} />`,
+    card: () => html`<${CardStep} card=${local.cardJustMade} onContinue=${async () => {
+      accept(await api.get(`/api/exchanges/${id}`));
+      set({ cardJustMade: null });
+    }} />`,
     waiting: () => html`<${Waiting} ex=${ex} onEx=${accept} onChangeVote=${() => set({ changingVote: true })} />`,
     observer: () => html`<${Observer} ex=${ex} />`,
     pile: () => html`<${Pile} ex=${ex} reload=${reload} />`,
