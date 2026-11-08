@@ -109,7 +109,7 @@ Owners are assigned at kickoff.
 | `src/routes/exchanges.py` | Meta, ladders, create, preview, join, view, vote, personal date, remove, draw | Edoardo (A) |
 | `src/routes/tickets.py` | Ticket pile, picking a ticket, the mystery recipient | Edoardo (A) |
 | `src/routes/me.py` | `GET /api/me/exchanges`: the caller's exchanges | Edoardo (A) |
-| `src/routes/agent.py` | Lofi's endpoints | B |
+| `src/routes/agent.py`, `tests/test_agent_routes.py` | Lofi's signed-in quiz endpoint and route tests | B |
 | `src/routes/cards.py` | Public card data and the card share page | D |
 | `static/` | The page (`index.html`), sign-in (`auth.js`); the app shell arrives with C | C |
 | `tests/` | Quick checks that guard the hard rules | — |
