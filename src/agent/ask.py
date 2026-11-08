@@ -17,7 +17,7 @@ from .gifts import load_giver
 from .guard import Busy
 from .safety import identity_words, scrub, scrub_answer, unsafe
 
-ASK_TIMEOUT_S = 10
+ASK_TIMEOUT_S = 30   # the gateway may hold a call up to about 30 s (docs/aisum-api.md)
 QUESTIONS_BUSY = Busy()
 _PRICEY = re.compile(r"[$\d]")
 _WORDS = re.compile(r"[^\W\d_]+")
