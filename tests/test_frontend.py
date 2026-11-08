@@ -272,3 +272,67 @@ def test_group_lines():
                  f'm.groupResult({json.dumps(classic)})]')
     assert got == ["1 × $100 · 2 × $45 · 4 × $20 · 3 tickets left", "Your group went Spicy",
                    "Your group went Classic: everyone gives $20"]
+
+
+
+# --- the exchange page's steps (C4) -----------------------------------------------------------
+
+TICKED_NONE = {"chill": False, "spicy": False, "wild": False}
+
+
+def exchange(status="open", mode="lucky", ladder=None, **me):
+    """The parts of ExchangeOut that pickStep reads."""
+    mine = {"participates": True, "vote": None, "quiz_done": False, "card": None, "in_draw": False,
+            "ticket": None, "amount": None}
+    mine.update(me)
+    return {"status": status, "ladder": ladder, "budget": {"mode": mode, "floor": 20}, "me": mine}
+
+
+SILVER = {"tier": "silver", "amount": 45}
+STEPS = [
+    ("vote comes first", exchange(), {}, "vote"),
+    ("ticking none counts as a vote", exchange(vote=TICKED_NONE), {}, "quiz"),
+    ("classic has no vote", exchange(mode="classic"), {}, "quiz"),
+    ("the card shows right after the quiz", exchange(vote=TICKED_NONE), {"cardJustMade": {"type": "gym_rat"}}, "card"),
+    ("waiting room", exchange(vote=TICKED_NONE, quiz_done=True), {}, "waiting"),
+    ("changing the vote", exchange(vote=TICKED_NONE, quiz_done=True), {"changingVote": True}, "vote"),
+    ("organizer not taking part", exchange(participates=False), {}, "waiting"),
+    ("not in the draw", exchange(status="drawn", ladder="spicy"), {}, "observer"),
+    ("pick a ticket", exchange(status="drawn", ladder="spicy", in_draw=True), {}, "pile"),
+    ("scratch it", exchange(status="drawn", ladder="spicy", in_draw=True, ticket=SILVER), {}, "scratch"),
+    ("then the recipient", exchange(status="drawn", ladder="spicy", in_draw=True, ticket=SILVER), {"scratched": True}, "recipient"),
+    ("classic skips tickets", exchange(status="drawn", ladder="classic", in_draw=True, amount=20), {}, "recipient"),
+]
+
+
+@needs_node
+@pytest.mark.parametrize("name,ex,local,step", STEPS, ids=[s[0] for s in STEPS])
+def test_pick_step(name, ex, local, step):
+    assert run_js("lib/steps.js", f"m.pickStep({json.dumps(ex)}, {json.dumps(local)})") == step
+
+
+@needs_node
+def test_who_has_finished():
+    members = [
+        {"ref": "a", "first_name": "Lily", "is_me": True, "is_organizer": True, "voted": True, "quiz_done": True},
+        {"ref": "b", "first_name": "Max", "is_me": False, "is_organizer": False, "voted": False, "quiz_done": True},
+        {"ref": "c", "first_name": "lily", "is_me": False, "is_organizer": False, "voted": True, "quiz_done": False},
+    ]
+    ex = {"budget": {"mode": "lucky"}, "members": members, "me": {"participates": True}}
+    got = run_js("lib/steps.js", f"(() => {{ const ex = {json.dumps(ex)}; return ["
+                 "ex.members.map((x) => m.isFinished(ex, x)), ex.members.map((x) => m.missingText(ex, x)), "
+                 "m.duplicateNames(ex.members), "
+                 "m.participants({...ex, me: {participates: false}}).map((x) => x.ref)]; })()")
+    assert got == [[True, False, False], ["ready", "needs vote", "needs quiz"], ["lily"], ["b", "c"]]
+
+
+@needs_node
+def test_invite_and_draw_by():
+    ex = {"name": "4th Floor", "occasion_label": "Singles' Day (11/11)", "gift_day": "2026-12-12", "style": "mailing"}
+    got = run_js("lib/text.js", f"(() => {{ const ex = {json.dumps(ex)}; return [m.inviteText(ex, 'https://x.test/x/abc'), "
+                 "m.drawByDay(ex), m.drawByDay({...ex, gift_day: '2026-11-11', style: 'in_person'}), "
+                 "m.budgetLine({mode: 'lucky', floor: 20}), m.budgetLine({mode: 'classic', classic_amount: 30})]; })()")
+    assert "https://x.test/x/abc" in got[0] and "Safari or Chrome" in got[0] and "Sat, Dec 12" in got[0]
+    assert got[1:] == ["2026-12-02", "2026-11-08",
+                       "The smallest budget is $20. You'll vote privately on how wild it can get.",
+                       "Everyone gives $30."]

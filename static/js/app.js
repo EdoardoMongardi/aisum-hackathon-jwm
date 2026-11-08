@@ -17,6 +17,7 @@ const PAGES = {
 };
 
 function LazyPage({ route }) {
+  const auth = useAuth();
   const [Page, setPage] = useState(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -39,7 +40,7 @@ function LazyPage({ route }) {
     </${Screen}>`;
   }
   if (!Page) return html`<${Loading} />`;
-  return html`<${Page} id=${route.id} />`;
+  return html`<${Page} key=${`${route.id || route.name}:${auth.user ? auth.user.uid : "signed-out"}`} id=${route.id} />`;
 }
 
 function Header({ auth }) {
