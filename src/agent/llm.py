@@ -15,7 +15,7 @@ from typing import Callable
 from starlette.concurrency import run_in_threadpool
 
 from ..errors import LimitReached
-from ..limits import budget_low, charge_llm
+from ..limits import budget_low, charge_llm, lofi_retired
 
 log = logging.getLogger("corgift.lofi")
 
@@ -53,6 +53,9 @@ def parse_json(content) -> dict | None:
 
 async def ask_json(llm, store, clock: Callable, uid: str, system: str, user: str, *,
                    timeout_s: float, purpose: str) -> dict | None:
+    if lofi_retired(clock):   # AISUM's keys have ended: the fixed version, nothing counted
+        log.info("lofi %s: keys ended, fixed version", purpose)
+        return None
     if await run_in_threadpool(budget_low, store):
         log.info("lofi %s: budget low, fixed version", purpose)
         return None
@@ -66,6 +69,8 @@ async def ask_json(llm, store, clock: Callable, uid: str, system: str, user: str
         return None
     messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
     try:
+        if lofi_retired(clock):
+            return None
         choice = await asyncio.wait_for(llm.chat(messages), timeout=timeout_s)
     except Exception as e:   # timeout, gateway error, network
         if "budget_exceeded" in str(e):

@@ -8,9 +8,11 @@ import re
 import weakref
 from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Awaitable, Callable
 
 from ..catalog import Persona
+from ..limits import lofi_retired
 from ..mcp_client import McpError
 from ..models import ExchangeDoc, Profile
 from .safety import fmt_money, hits_avoid, is_excluded, price_cents, safe_url
@@ -160,13 +162,15 @@ Sleep = Callable[[float], Awaitable[None]]
 
 
 async def search_once(mcp, query: str, window: Window, domains: tuple[str, ...],
-                      sleep: Sleep) -> list | None:
+                      sleep: Sleep, *, clock: Callable[[], datetime] | None = None) -> list | None:
     """One text search, with one wait-and-retry on RATE_LIMITED. None means it failed."""
     args = {"query": query, "top_k": TOP_K, "min_price": window.lo / 100,
             "max_price": window.hi / 100, "domain": list(domains)}
     for attempt in (1, 2):
         try:
             async with _slots():
+                if clock is not None and lofi_retired(clock):
+                    return None
                 result = await mcp.call("search_products_by_text", args)
         except McpError as e:
             delay = e.retry_after_s if e.retry_after_s is not None else 2
@@ -184,9 +188,10 @@ async def search_once(mcp, query: str, window: Window, domains: tuple[str, ...],
 
 
 async def search_all(mcp, queries: list[str], window: Window, domains: tuple[str, ...],
-                     sleep: Sleep) -> tuple[list, int]:
+                     sleep: Sleep, *, clock: Callable[[], datetime] | None = None) -> tuple[list, int]:
     """All queries in parallel. Returns every result and how many searches failed."""
-    found = await asyncio.gather(*(search_once(mcp, q, window, domains, sleep) for q in queries))
+    found = await asyncio.gather(*(search_once(mcp, q, window, domains, sleep, clock=clock)
+                                   for q in queries))
     return [item for r in found if r for item in r], sum(1 for r in found if r is None)
 
 

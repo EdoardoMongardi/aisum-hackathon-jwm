@@ -5,6 +5,8 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Callable
 
+from .domain.dates import KEYS_END
+
 from .store.base import Store
 
 LLM_CALLS_PER_DAY = 25      # per person, all exchanges together (overview section 7)
@@ -27,3 +29,11 @@ def budget_low(store: Store) -> bool:
         return bool(store.get_runtime().get("budget_low"))
     except Exception:   # a failed read must not break joining
         return False
+
+
+RETIRED_MESSAGE = "Lofi has retired for the season."
+
+
+def lofi_retired(clock: Callable[[], datetime]) -> bool:
+    """True once AISUM's keys have stopped (Dec 3, 1:00 PM PT): no more model or catalog calls."""
+    return clock() >= KEYS_END
