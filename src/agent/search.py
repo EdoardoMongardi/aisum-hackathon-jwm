@@ -1,0 +1,248 @@
+"""Searching AISUM's catalog for a gift round (G3, G6, G7, G10), all checked in code:
+the price window, the excluded list, the avoid list, links and repeats."""
+from __future__ import annotations
+
+import asyncio
+import logging
+import re
+import weakref
+from dataclasses import dataclass
+from typing import Awaitable, Callable
+
+from ..catalog import Persona
+from ..mcp_client import McpError
+from ..models import ExchangeDoc, Profile
+from .safety import fmt_money, hits_avoid, is_excluded, price_cents, safe_url
+
+log = logging.getLogger("corgift.lofi")
+
+TOP_K = 15
+MAX_QUERIES = 4
+SEARCH_SLOTS = 4          # text searches at once per instance; 2 instances = AISUM's 8
+RETRY_WAIT_CAP_S = 5      # one RATE_LIMITED wait, kept short for G9's 15 seconds
+LUCKY_MIN_PCT, CLASSIC_MIN_PCT, WIDEST_PCT = 85, 70, 50
+NEVER_DOMAINS = {"health"}
+RELATED_DOMAINS = {
+    "kitchen": ("home_living",), "home_living": ("kitchen", "toys"),
+    "toys": ("home_living", "electronics"), "electronics": ("office", "toys"),
+    "office": ("electronics", "home_living"), "sports": ("fashion", "tools"),
+    "fashion": ("jewelry_bags",), "jewelry_bags": ("fashion", "beauty"),
+    "beauty": ("jewelry_bags", "home_living"), "tools": ("sports", "home_living"),
+}
+# A light theme per preset occasion (G4). Custom names go to the model only as quoted data.
+OCCASION_THEMES = {"singles_day": "treat-yourself", "friendsgiving": "cozy fall gathering",
+                   "christmas": "cozy winter holiday", "hanukkah": "festival of lights",
+                   "new_year": "sparkly celebration"}
+# Product-name words that mark a gift as themed, for "at most one themed per round".
+OCCASION_WORDS = {
+    "christmas": ("christmas", "xmas", "santa", "reindeer", "snowman", "ornament"),
+    "hanukkah": ("hanukkah", "chanukah", "menorah", "dreidel"),
+    "friendsgiving": ("thanksgiving", "friendsgiving", "turkey", "pumpkin"),
+    "new_year": ("new year", "countdown"),
+}
+
+
+@dataclass(frozen=True)
+class Window:
+    lo: int   # cents
+    hi: int   # cents
+
+    def has(self, cents: int) -> bool:
+        return self.lo <= cents <= self.hi
+
+    def text(self) -> str:
+        return f"{fmt_money(self.lo)}–{fmt_money(self.hi)}"
+
+
+def is_lucky(ex: ExchangeDoc) -> bool:
+    """Created as Lucky Draw, including one whose draw fell back to Classic (D3), where
+    everyone's amount is the floor. Read from budget_mode, never from the ladder."""
+    return ex.budget_mode == "lucky"
+
+
+def price_window(ex: ExchangeDoc, amount: int) -> Window:
+    """G3: 85-100% of the amount in a Lucky Draw exchange (fallback Classic included),
+    70-100% in an exchange created as Classic."""
+    return Window(lo=amount * (LUCKY_MIN_PCT if is_lucky(ex) else CLASSIC_MIN_PCT),
+                  hi=amount * 100)
+
+
+def widest_min(ex: ExchangeDoc, amount: int) -> int:
+    """G10's lowest price: 50% of the amount. In Lucky Draw never under 85% of the floor."""
+    lo = amount * WIDEST_PCT
+    if is_lucky(ex) and ex.floor:
+        lo = max(lo, ex.floor * LUCKY_MIN_PCT)
+    return lo
+
+
+def widen_domains(domains: tuple[str, ...]) -> tuple[str, ...]:
+    out = [domain for domain in domains if domain not in NEVER_DOMAINS]
+    for d in domains:
+        for extra in RELATED_DOMAINS.get(d, ()):
+            if extra not in out and extra not in NEVER_DOMAINS:
+                out.append(extra)
+    return tuple(out)
+
+
+def occasion_theme(ex: ExchangeDoc) -> str | None:
+    if ex.occasion == "custom":
+        name = (ex.custom_occasion or "").strip()
+        return name[:40] or None
+    return OCCASION_THEMES.get(ex.occasion)
+
+
+def _dedupe(queries: list[str]) -> list[str]:
+    out, seen = [], set()
+    for q in queries:
+        q = " ".join(q.split())[:80]
+        if len(q) >= 3 and q.lower() not in seen:
+            seen.add(q.lower())
+            out.append(q)
+    return out
+
+
+def clean_queries(data, avoid: list[str]) -> list[str]:
+    """The model's search queries, minus anything excluded or on the avoid list."""
+    raw = data.get("queries") if isinstance(data, dict) else None
+    if not isinstance(raw, list):
+        return []
+    usable = [q for q in raw if isinstance(q, str) and not is_excluded(q)
+              and not hits_avoid(q, avoid)]
+    return _dedupe(usable)[:MAX_QUERIES]
+
+
+def fallback_queries(persona: Persona, prof: Profile, ex: ExchangeDoc,
+                     avoid: list[str]) -> list[str]:
+    """Searches without the model: the type's gift category, two interests, one theme."""
+    lane = persona.gift_category.split(":")[-1].replace(",", " ").replace(" and ", " ")
+    queries = [lane]
+    for trait in prof.traits:
+        q = f"{trait} gift"
+        if len(queries) < 3 and not is_excluded(q) and not hits_avoid(q, avoid):
+            queries.append(q)
+    theme = OCCASION_THEMES.get(ex.occasion)   # presets only, never typed text
+    if theme:
+        queries.append(f"{theme} gift")
+    return clean_queries({"queries": queries}, avoid)
+
+
+_SLOTS: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
+
+
+def _slots() -> asyncio.Semaphore:
+    """One semaphore per event loop (tests run several loops)."""
+    loop = asyncio.get_running_loop()
+    if loop not in _SLOTS:
+        _SLOTS[loop] = asyncio.Semaphore(SEARCH_SLOTS)
+    return _SLOTS[loop]
+
+
+Sleep = Callable[[float], Awaitable[None]]
+
+
+async def search_once(mcp, query: str, window: Window, domains: tuple[str, ...],
+                      sleep: Sleep) -> list | None:
+    """One text search, with one wait-and-retry on RATE_LIMITED. None means it failed."""
+    args = {"query": query, "top_k": TOP_K, "min_price": window.lo / 100,
+            "max_price": window.hi / 100, "domain": list(domains)}
+    for attempt in (1, 2):
+        try:
+            async with _slots():
+                result = await mcp.call("search_products_by_text", args)
+        except McpError as e:
+            delay = e.retry_after_s if e.retry_after_s is not None else 2
+            if e.code == "RATE_LIMITED" and attempt == 1 and 0 <= delay <= RETRY_WAIT_CAP_S:
+                await sleep(delay)
+                continue
+            log.warning("lofi search failed (%s)", e.code)
+            return None
+        except Exception as e:   # network errors, timeouts
+            log.warning("lofi search failed (%s)", type(e).__name__)
+            return None
+        items = result.get("results") if isinstance(result, dict) else None
+        return items if isinstance(items, list) else None
+    return None
+
+
+async def search_all(mcp, queries: list[str], window: Window, domains: tuple[str, ...],
+                     sleep: Sleep) -> tuple[list, int]:
+    """All queries in parallel. Returns every result and how many searches failed."""
+    found = await asyncio.gather(*(search_once(mcp, q, window, domains, sleep) for q in queries))
+    return [item for r in found if r for item in r], sum(1 for r in found if r is None)
+
+
+@dataclass(frozen=True)
+class Candidate:
+    p_key: str
+    name: str
+    brand: str | None
+    price: float
+    cents: int
+    image_url: str
+    click_url: str
+    score: float
+
+
+@dataclass
+class Skips:
+    budget: int = 0
+    blocked: int = 0
+    repeat: int = 0
+    broken: int = 0
+
+
+def _norm(name: str) -> str:
+    return " ".join(re.findall(r"[^\W_]+", name.casefold()))
+
+
+def screen(items: list, window: Window, avoid: list[str],
+           seen: set[str]) -> tuple[list[Candidate], Skips]:
+    """Keep only products that pass every code check, as AISUM returned them."""
+    out: list[Candidate] = []
+    keys: set[str] = set()
+    names: set[str] = set()
+    skips = Skips()
+    for it in items:
+        if not isinstance(it, dict):
+            skips.broken += 1
+            continue
+        p_key, name = it.get("p_key"), it.get("product_name")
+        img, url = it.get("img_url"), it.get("click_url")
+        if not (isinstance(p_key, str) and p_key and isinstance(name, str) and name.strip()
+                and safe_url(img) and safe_url(url)):
+            skips.broken += 1
+            continue
+        raw_price = it.get("product_price")
+        cents = price_cents(raw_price)
+        if cents is None or not window.lo / 100 <= float(raw_price) <= window.hi / 100:
+            skips.budget += 1
+            continue
+        brand = it.get("brand") if isinstance(it.get("brand"), str) else None
+        label = f"{name} {brand or ''}"
+        if is_excluded(label) or hits_avoid(label, avoid):
+            skips.blocked += 1
+            continue
+        if p_key in seen or p_key in keys or _norm(name) in names:
+            skips.repeat += 1
+            continue
+        keys.add(p_key)
+        names.add(_norm(name))
+        score = it.get("score")
+        score = float(score) if isinstance(score, (int, float)) and not isinstance(score, bool) else 0.0
+        out.append(Candidate(p_key, name, brand, float(raw_price), cents, img, url, score))
+    return out, skips
+
+
+def rank(candidates: list[Candidate], window: Window) -> list[Candidate]:
+    """Inside the first price window first, then the catalog's own score."""
+    return sorted(candidates, key=lambda c: (not window.has(c.cents), -c.score))
+
+
+def skips_text(total: int, skips: Skips) -> str:
+    """A G8 step in plain words, from counts only (never the raw query)."""
+    parts = []
+    if skips.budget:
+        parts.append(f"{skips.budget} outside your budget")
+    if skips.blocked:
+        parts.append(f"{skips.blocked} on Lofi's no-go list")
+    return f"Checked {total} products" + (f": skipped {' and '.join(parts)}." if parts else ".")
