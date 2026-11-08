@@ -25,9 +25,10 @@ def test_ladder_tops_match_the_prd_example():
     ([{"chill", "wild"}, {"wild"}], "wild"),            # ticks needn't be "in order"
     ([{"chill", "spicy", "wild"}, {"chill", "spicy"}], "spicy"),
     ([{"chill", "spicy", "wild"}, {"chill"}], "chill"),
-    ([{"chill", "spicy", "wild"}, set()], "classic"),  # someone ticked nothing
-    ([{"wild"}, {"chill"}], "classic"),                 # no ladder shared by everyone
-    ([], "classic"),
+    ([{"chill", "spicy", "wild"}, set()], "chill"),    # no tick counts as Chill
+    ([{"wild"}, {"chill"}], "chill"),                   # a vote means "up to" its wildest tick
+    ([{"chill", "wild"}, {"spicy"}], "spicy"),
+    ([], "chill"),
 ])
 def test_choose_ladder(votes, expected):
     assert choose_ladder([frozenset(v) for v in votes]) == expected
