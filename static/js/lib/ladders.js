@@ -28,3 +28,17 @@ export function groupResult(ex) {
   }
   return `Your group went ${LADDER_LABELS[ex.ladder]}`;
 }
+
+// The budget pick (J2): Chill, Spicy or Wild, meaning "up to" that ladder. The server stores
+// ticks, so a pick saves every ladder up to it. A saved vote with no ticks reads as Chill.
+const PICK_ORDER = ['chill', 'spicy', 'wild'];
+
+export function pickToVote(pick) {
+  const upTo = PICK_ORDER.indexOf(pick);
+  return { chill: upTo >= 0, spicy: upTo >= 1, wild: upTo >= 2 };
+}
+
+export function voteToPick(vote) {
+  if (!vote) return null;
+  return vote.wild ? 'wild' : vote.spicy ? 'spicy' : 'chill';
+}
