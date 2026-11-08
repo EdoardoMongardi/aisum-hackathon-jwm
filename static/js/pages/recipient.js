@@ -6,6 +6,7 @@ import { formatDay, formatMoment } from '../lib/dates.js';
 import { PersonaFaceCard } from '../components/index.js';
 import { ErrorBox, Loading } from './shared.js';
 import { Rounds } from './rounds.js';
+import { NameReveal } from './namereveal.js';
 
 export function Recipient({ ex }) {
   const id = ex.exchange_id;
@@ -27,6 +28,7 @@ export function Recipient({ ex }) {
   if (error && !r) return html`<${ErrorBox} error=${error} onRetry=${load} />`;
   if (!r) return html`<${Loading} text="Lofi is fetching your mystery recipient…" />`;
   return html`<section class="recipient stack">
+    <${NameReveal} exchangeId=${id} name=${r.name} />
     <h1>${r.name ? `You're giving to ${r.name}` : 'Meet your mystery recipient'}</h1>
     <${PersonaFaceCard} persona=${r.persona} />
     <div class="card">
