@@ -13,7 +13,6 @@ from datetime import datetime, timezone
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
-from fastapi.staticfiles import StaticFiles
 from google.api_core.exceptions import Aborted
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -24,6 +23,7 @@ from .config import (FIREBASE_API_KEY, FIREBASE_APP_ID, FIREBASE_AUTH_DOMAIN,
 from .errors import CorgiftError
 from .mcp_client import McpClient
 from .routes import agent, cards, events, exchanges, internal, me, reveal, tickets
+from .static_files import FreshStaticFiles
 from .store import get_store
 
 STATIC = ROOT / "static"
@@ -172,7 +172,7 @@ def create_app(store=None, llm=None, mcp=None, clock=None, rng=None) -> FastAPI:
         # only) and a noindex header, from D's cards.invite_page (Task D4).
         return cards.invite_page(request, exchange_id)
 
-    app.mount("/static", StaticFiles(directory=STATIC), name="static")
+    app.mount("/static", FreshStaticFiles(directory=STATIC), name="static")
     return app
 
 
