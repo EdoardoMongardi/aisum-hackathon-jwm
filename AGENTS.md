@@ -118,6 +118,7 @@ Owners are assigned at kickoff.
 | `scripts/` | `check.sh`, `scan-secrets.sh`, `deploy.sh` | — |
 | `static/css/theme.css`, `static/img/`, `tests/test_images.py` | D1 theme tokens, locally served Inter font and persona/mascot images | D |
 | `src/notify/email.py`, `tests/test_email.py` | D7 email templates and lazy Gmail sender | D |
+| `src/notify/spend.py`, `tests/test_spend.py` | D11 budget warning and low-budget helper; scheduled activation pending | D |
 | `docs/` | Product brief, AISUM API notes, the starter kit's guides | — |
 
 ## How we work
