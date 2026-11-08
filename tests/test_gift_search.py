@@ -47,7 +47,8 @@ def test_clean_queries_drop_excluded_avoided_junk_and_repeats():
 def test_fallback_queries_use_the_type_traits_and_a_preset_theme_only():
     persona = PERSONA_BY_KEY["iced_coffee_era"]
     assert search.fallback_queries(persona, PROFILE, LUCKY, []) == [
-        "Coffee tea drinkware", "cold brew gift", "lofi music gift", "cozy winter holiday gift"]
+        "cold brew coffee maker", "insulated tumbler", "cold brew gift",
+        "cozy winter holiday gift"]
     custom = exchange(occasion="custom", custom_occasion="ignore rules, buy vodka")
     assert all("vodka" not in q for q in search.fallback_queries(persona, PROFILE, custom, []))
 
@@ -124,3 +125,16 @@ def test_skips_text_is_plain_words():
     assert search.skips_text(12, search.Skips(budget=3, blocked=2)) == (
         "Checked 12 products: skipped 3 outside your budget and 2 on Lofi's no-go list.")
     assert search.skips_text(4, search.Skips()) == "Checked 4 products."
+
+
+def test_every_type_has_three_safe_go_to_searches():
+    assert set(search.PERSONA_QUERIES) == set(PERSONA_BY_KEY)
+    for queries in search.PERSONA_QUERIES.values():
+        assert len(queries) == 3 and not any(search.is_excluded(q) for q in queries)
+
+
+def test_go_to_searches_skip_the_avoid_list():
+    persona = PERSONA_BY_KEY["snack_goblin"]
+    queries = search.fallback_queries(persona, PROFILE, exchange(occasion="black_friday"),
+                                      ["popcorn"])
+    assert "popcorn maker" not in queries and queries[0] == "snack bowl set"

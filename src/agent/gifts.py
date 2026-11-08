@@ -14,7 +14,7 @@ from starlette.concurrency import run_in_threadpool
 from ..catalog import PERSONA_BY_KEY, Persona
 from ..errors import (CorgiftError, LimitReached, NoAmountYet, NotDrawn, NotFound, NotMember,
                       QuizNotDone)
-from ..limits import ROUNDS_PER_GIVER
+from ..limits import ROUNDS_PER_GIVER, budget_low
 from ..models import ExchangeDoc, MemberDoc, Product, Round
 from ..schemas import DoneEvent, ErrorEvent, RoundOut, StepEvent
 from . import llm as lofi_llm
@@ -218,10 +218,17 @@ async def run_round(ctx: RoundContext) -> AsyncIterator[StepEvent | DoneEvent | 
     identity = identity_words(ctx.recipient.first_name, ctx.recipient.email)
     lane = persona.gift_category.split(":")[0].lower()
 
+    changed: list[str] = []
     yield StepEvent(text=f"Sniffing out ideas for a {persona.name}…")
-    plan = await lofi_llm.ask_json(ctx.llm, ctx.store, ctx.clock, giver.uid, PLAN_SYSTEM,
-                                   plan_user(ctx, persona), timeout_s=LLM_TIMEOUT_S,
-                                   purpose="round_plan")
+    use_fixed = await run_in_threadpool(budget_low, ctx.store)
+    plan = None
+    if use_fixed:
+        changed.append("kept it simple this round")
+        yield StepEvent(text="Lofi is saving energy today, so it's using its go-to searches…")
+    else:
+        plan = await lofi_llm.ask_json(ctx.llm, ctx.store, ctx.clock, giver.uid, PLAN_SYSTEM,
+                                       plan_user(ctx, persona), timeout_s=LLM_TIMEOUT_S,
+                                       purpose="round_plan")
     queries = clean_queries(plan, avoid) or fallback_queries(persona, prof, ex, avoid)
     domains = tuple(d for d in persona.domains if d not in NEVER_DOMAINS)
 
@@ -234,7 +241,6 @@ async def run_round(ctx: RoundContext) -> AsyncIterator[StepEvent | DoneEvent | 
     candidates, skips = screen(items, window, avoid, seen, seen_names=seen_names)
     yield StepEvent(text=skips_text(len(items), skips))
 
-    changed: list[str] = []
     if len(candidates) < 3:   # G10, first: related categories at the same price
         wider = widen_domains(domains)
         if wider != domains:
@@ -261,9 +267,11 @@ async def run_round(ctx: RoundContext) -> AsyncIterator[StepEvent | DoneEvent | 
     candidates = rank(candidates, window)[:MAX_CANDIDATES]
     n = min(3, len(candidates))
     yield StepEvent(text=f"Picking the best {n} for them…")
-    pick = await lofi_llm.ask_json(ctx.llm, ctx.store, ctx.clock, giver.uid, PICK_SYSTEM,
-                                   pick_user(ctx, persona, candidates, n),
-                                   timeout_s=LLM_TIMEOUT_S, purpose="round_pick")
+    pick = None
+    if not use_fixed:
+        pick = await lofi_llm.ask_json(ctx.llm, ctx.store, ctx.clock, giver.uid, PICK_SYSTEM,
+                                       pick_user(ctx, persona, candidates, n),
+                                       timeout_s=LLM_TIMEOUT_S, purpose="round_pick")
     picks = fill_picks(clean_picks(pick, candidates, identity, n), candidates, n)
     picks = limit_themed(picks, candidates, OCCASION_WORDS.get(ex.occasion, ()))
     products = [Product(p_key=c.p_key, name=c.name, brand=c.brand, price=c.price,
