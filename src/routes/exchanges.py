@@ -218,3 +218,53 @@ def draw(exchange_id: str, request: Request, user: User = Depends(require_user))
     except ExchangeDrawn:
         pass    # a double tap or a retry: show the result that is already there
     return exchange_view(st, exchange_id, user.uid)
+
+
+# Organizer edits (Task A10, P1).
+from ..domain.dates import due_date, name_reveal_at  # noqa: E402
+from ..schemas import UpdateExchangeIn  # noqa: E402
+
+
+def names_revealed(ex: ExchangeDoc, members: list[MemberDoc], t: datetime) -> bool:
+    """True once any giver in a drawn exchange has seen their recipient's name."""
+    by_uid = {m.uid: m for m in members}
+    for giver in members:
+        them = by_uid.get(giver.recipient_uid or "")
+        if giver.in_draw and them is not None:
+            due = due_date(ex.gift_day, them.personal_date)
+            if name_reveal_at(due, ex.style, ex.timezone, ex.drawn_at) <= t:
+                return True
+    return False
+
+
+@router.patch("/api/exchanges/{exchange_id}", response_model=ExchangeOut)
+def update_exchange(exchange_id: str, body: UpdateExchangeIn, request: Request,
+                    user: User = Depends(require_user)):
+    """Name and gift day before the draw. After it, only a later gift day, and only
+    while no giver knows their recipient's name yet."""
+    st, t = store(request), now(request)
+    members = st.list_members(exchange_id)
+
+    def change(ex: ExchangeDoc) -> ExchangeDoc:
+        if ex.organizer_uid != user.uid:
+            raise NotOrganizer("Only the organizer can change the exchange.")
+        update: dict = {}
+        if body.name is not None:
+            if ex.status == "drawn":
+                raise ExchangeDrawn("The name is locked after the draw.")
+            name = clean(body.name)
+            if not name:
+                raise Invalid("Give your exchange a name.")
+            update["name"] = name
+        if body.gift_day is not None and body.gift_day != ex.gift_day:
+            check_gift_day(body.gift_day, ex.timezone, t)
+            if ex.status == "drawn":
+                if body.gift_day < ex.gift_day:
+                    raise TooLate("After the draw, the gift day can only move later.")
+                if names_revealed(ex, members, t):
+                    raise TooLate("Some givers already know their recipient's name, "
+                                  "so the gift day can't move now.")
+            update["gift_day"] = body.gift_day
+        return ex.model_copy(update=update)
+    st.update_exchange(exchange_id, change)
+    return exchange_view(st, exchange_id, user.uid)
