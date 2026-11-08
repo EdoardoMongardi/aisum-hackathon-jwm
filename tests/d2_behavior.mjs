@@ -1,0 +1,31 @@
+import {assert,fixture,handlers,content} from './frontend_harness.mjs';
+const f=fixture();
+const {ScratchTicket}=await f.module('static/js/components/ScratchTicket.js');
+let calls=0;
+let node=f.render(ScratchTicket,{tier:'silver',amount:45,onRevealed:()=>calls++});
+const reveal=handlers(node)[0]; reveal();reveal();
+assert.equal(calls,1);
+assert.match(content(f.render(ScratchTicket,{tier:'silver',amount:45})),/You got/);
+f.reset();
+node=f.render(ScratchTicket,{tier:'silver',amount:45,revealed:true,onRevealed:()=>calls++});
+assert.equal(handlers(node).length,0); assert.equal(calls,1);
+f.reset();
+const {ProductCard}=await f.module('static/js/components/ProductCard.js');
+let saved;
+const product={name:'Exact tool name',price:25,click_url:'https://example.test/item?tag=keep&x=1'};
+node=f.render(ProductCard,{product,saved:false,onSave:value=>{saved=value;}});
+handlers(node).at(-1)();assert.equal(saved,true);
+assert.match(content(node),/https:\/\/example.test\/item\?tag=keep&x=1/);
+node=f.render(ProductCard,{product:{...product,click_url:'javascript:alert(1)'}});
+assert.doesNotMatch(content(node),/javascript:/);
+assert.equal(handlers(node).length,0);
+f.reset();
+const {PersonaFaceCard}=await f.module('static/js/components/PersonaFaceCard.js');
+node=f.render(PersonaFaceCard,{persona:{persona_name:'Academic Weapon',image_url:'/static/img/personas/academic_weapon.webp',personal_line:'PRIVATE LINE',mbti:'PRIVATE BADGE',card_id:'PRIVATE ID'}});
+assert.match(content(node),/Academic Weapon/);
+assert.doesNotMatch(content(node),/PRIVATE/);
+f.reset();
+const barrel=await f.module('static/js/components/index.js');
+for(const name of ['PersonaImage','PersonaCard','PersonaFaceCard','ProductCard','LadderPicker','TicketPile','ScratchTicket','CardShare','ShareButton','RevealComposer']) {
+  assert.equal(typeof barrel[name],'function',`${name} must load through the real barrel`);
+}

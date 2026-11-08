@@ -1,4 +1,4 @@
-"""The hourly sweep (P1): sends the emails that are due, each one at most once.
+"""The hourly sweep (P1): claims due messages and reserves shared daily capacity.
 
 GitHub Actions calls POST /internal/tick every hour (src/routes/internal.py). Opening the app
 never sends mail. Which emails are due, and when, is decided only by A's src/domain/reveals.py
@@ -7,22 +7,26 @@ never sends mail. Which emails are due, and when, is decided only by A's src/dom
           Also the Dec 3 early names, because A caps the name reveal at the wrap-up.
   ready   due_gift_day_reveals: to a recipient on their due date, "your reveal is ready" (V1)
   sealed  due_wrap_up: Dec 3, to recipients whose due date is later, the reveal below spoiler space
-Each email uses the outbox key A's item carries, so it goes out once even when runs overlap.
+Each message uses A's outbox key. Atomic daily slot claims enforce the limit across
+instances. An ambiguous SMTP result keeps its claims for manual review, avoiding
+a blind retry that might send a second message.
 """
 from __future__ import annotations
 
 import logging
-from datetime import date, datetime
+from datetime import date, datetime, timezone
+from time import monotonic
 from typing import Callable
 
 from ..domain.reveals import (GiftDayMail, NameRevealMail, SealedRevealMail,
                               due_gift_day_reveals, due_name_reveals, due_wrap_up)
 from ..models import OutboxDoc
-from .email import Mail, render
+from .email import DeliveryUncertain, Mail, render
 
 log = logging.getLogger("corgift.tick")
 
 DAILY_CAP = 450              # Gmail allows about 500 a day; the rest is for the team
+MAX_RUN_SECONDS = 120       # stop starting work; in-flight I/O retains its own timeout
 PER_RUN_CAP = 100            # keeps one run well inside Cloud Run's request time limit
 MAX_FAILURES_IN_A_ROW = 3    # Gmail is down or refusing: stop, the next run tries again
 TIER_LABELS = {"golden": "🏆 Golden Corgi", "silver": "🥈 Silver Corgi",
@@ -84,31 +88,88 @@ def due_mails(store, now: datetime, app_url: str) -> list[Mail]:
             + [sealed_mail(i, app_url) for i in due_wrap_up(store, now)])
 
 
-def run_tick(store, now: datetime, send: Callable[[Mail], None], *, app_url: str) -> dict:
-    """Sends what is due, claiming each email in the outbox first so it goes out once."""
+def _quota_doc(day: str, slot: int, now: datetime) -> OutboxDoc:
+    return OutboxDoc(key=f"mail-quota:{day}:{slot}", to="", kind="quota", sent_at=now)
+
+
+def run_tick(store, now: datetime, send: Callable[[Mail], None], *, app_url: str,
+             timer: Callable[[], float] = monotonic,
+             max_seconds: float = MAX_RUN_SECONDS) -> dict:
+    """Reserve quota before sending; only definite failures give claims back.
+
+    Runtime mail_count is an advisory migration/monitoring value. Quota slots are
+    authoritative, so stale concurrent runtime writes cannot exceed the daily cap.
+    The deadline stops new work, not an in-flight store/SMTP operation.
+    """
+    if now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError("Tick time must include a timezone")
+    deadline = timer() + max(0, max_seconds)
+    def expired() -> bool:
+        return timer() >= deadline
+
+    today = now.astimezone(timezone.utc).date().isoformat()
     runtime = store.get_runtime()
-    today = now.date().isoformat()
-    count = runtime.get("mail_count", 0) if runtime.get("mail_day") == today else 0
+    previous = runtime.get("mail_count", 0) if runtime.get("mail_day") == today else 0
+    count = min(DAILY_CAP, max(0, int(previous)))
     sent = failed = in_a_row = 0
     capped = False
-    for mail in due_mails(store, now, app_url):
-        if count >= DAILY_CAP or sent >= PER_RUN_CAP:
+
+    # Reserve previously counted mail when upgrading from the runtime-only counter.
+    # Repeated claims are harmless; this also conservatively covers in-flight mail.
+    for slot in range(count):
+        if expired():
+            capped = True
+            break
+        store.claim_outbox(_quota_doc(today, slot, now))
+
+    mails = [] if capped or expired() else due_mails(store, now, app_url)
+    if expired():
+        capped = True
+    for mail in mails:
+        if expired() or count >= DAILY_CAP or sent >= PER_RUN_CAP:
             capped = True
             break
         if not store.claim_outbox(OutboxDoc(key=mail.key, to=mail.to, kind=mail.kind, sent_at=now)):
-            continue                      # sent before (or another run is sending it)
+            continue
+        quota = None
+        try:
+            # Start near the runtime hint, then wrap to any reusable failed slot.
+            for offset in range(DAILY_CAP):
+                if expired():
+                    break
+                candidate = _quota_doc(today, (count + offset) % DAILY_CAP, now)
+                if store.claim_outbox(candidate):
+                    quota = candidate
+                    break
+        except Exception:
+            store.release_outbox(mail.key)
+            raise
+        if quota is None or expired():
+            if quota is not None:
+                store.release_outbox(quota.key)
+            store.release_outbox(mail.key)
+            capped = True
+            break
         try:
             send(mail)
-        except Exception as e:            # any failure: give it back, the next run retries
+        except DeliveryUncertain:
+            # The server may have accepted it. Keep both claims; do not auto-retry.
+            log.warning("email %s delivery uncertain; claims retained", mail.kind)
+            failed += 1
+            count += 1
+            in_a_row += 1
+        except Exception as error:
+            # Definite rejection or failure before sending: the next tick can retry.
             store.release_outbox(mail.key)
-            log.warning("email %s not sent: %s", mail.kind, type(e).__name__)
+            store.release_outbox(quota.key)
+            log.warning("email %s not sent: %s", mail.kind, type(error).__name__)
             failed += 1
             in_a_row += 1
-            if in_a_row >= MAX_FAILURES_IN_A_ROW:
-                break
-            continue
-        sent += 1
-        count += 1
-        in_a_row = 0
+        else:
+            sent += 1
+            count += 1
+            in_a_row = 0
+        if in_a_row >= MAX_FAILURES_IN_A_ROW:
+            break
     store.set_runtime({"mail_day": today, "mail_count": count, "last_tick_at": now.isoformat()})
     return {"sent": sent, "failed": failed, "capped": capped}
