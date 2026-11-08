@@ -503,3 +503,32 @@ console.log('card sync passed');
                          cwd=ROOT, capture_output=True, text=True, timeout=15)
     assert out.returncode == 0, out.stderr
     assert 'card sync passed' in out.stdout
+
+
+
+# --- editable ladder tops (C16) ----------------------------------------------------------------
+
+TOPS = {"chill": "60", "spicy": "120", "wild": "400"}
+
+
+@needs_node
+def test_custom_ladder_tops():
+    from src.schemas import TOP_MAX, CreateExchangeIn
+    cases = {
+        "ok": {**FORM, "tops": TOPS},
+        "top_max": {**FORM, "tops": {**TOPS, "wild": "1500"}},
+        "not_rising": {**FORM, "tops": {**TOPS, "spicy": "60"}},
+        "at_floor": {**FORM, "tops": {**TOPS, "chill": "20"}},
+        "too_high": {**FORM, "tops": {**TOPS, "wild": "1501"}},
+        "cents": {**FORM, "tops": {**TOPS, "wild": "400.5"}},
+        "classic": {**FORM, "mode": "classic", "tops": {**TOPS, "spicy": "1"}},
+    }
+    got = run_js("lib/forms.js", f"[m.TOP_MAX, Object.fromEntries(Object.entries({json.dumps(cases)}).map("
+                 f"([k, f]) => [k, Object.keys(m.checkCreate(f, '2026-11-07', {json.dumps(LIMITS)}))])), "
+                 f"m.toCreateBody({json.dumps(cases['ok'])}, 'America/Los_Angeles'), "
+                 f"m.toCreateBody({json.dumps(FORM)}, 'America/Los_Angeles')]")
+    assert got[0] == TOP_MAX == 1500
+    assert got[1] == {"ok": [], "top_max": [], "not_rising": ["tops"], "at_floor": ["tops"],
+                      "too_high": ["tops"], "cents": ["tops"], "classic": []}
+    assert CreateExchangeIn.model_validate(got[2]).tops.model_dump() == {"chill": 60, "spicy": 120, "wild": 400}
+    assert CreateExchangeIn.model_validate(got[3]).tops is None
