@@ -336,3 +336,81 @@ def test_invite_and_draw_by():
     assert got[1:] == ["2026-12-02", "2026-11-08",
                        "The smallest budget is $20. You'll vote privately on how wild it can get.",
                        "Everyone gives $30."]
+
+
+
+# --- errors everywhere (C7) -------------------------------------------------------------------
+
+def test_pages_that_call_the_api_show_errors():
+    for f in sorted((JS / "pages").glob("*.js")):
+        if f.name == "hooks.js":   # hooks hand errors back to the page that uses them
+            continue
+        text = f.read_text()
+        if re.search(r"\bapi\.(get|post|put|patch|del|stream)\(", text):
+            assert "ErrorBox" in text, f"{f.name} calls the API but never shows an error"
+
+
+def test_app_shows_an_offline_banner():
+    assert "<${OfflineBanner} />" in (JS / "app.js").read_text()
+
+
+@needs_node
+def test_api_retries_busy_once_but_never_repeats_model_calls():
+    source = (JS / 'api.js').read_text().replace(
+        "import { getToken } from './auth.js';", "const getToken = async () => 'test-token';"
+    ).replace("'./lib/sse.js'", json.dumps((JS / 'lib/sse.js').as_uri()))
+    code = f"""
+const m = await import('data:text/javascript;base64,' + Buffer.from({json.dumps(source)}).toString('base64'));
+let calls = 0;
+globalThis.fetch = async (_path, init) => {{
+  calls++;
+  if (init.headers.Authorization !== 'Bearer test-token') throw Error('missing token');
+  return new Response(JSON.stringify({{error: {{code: 'BUSY', message: 'Try later'}}}}), {{status: 503}});
+}};
+const result = [];
+for (const path of ['/api/exchanges/a/draw', '/api/exchanges/a/quiz', '/api/exchanges/a/questions']) {{
+  calls = 0;
+  try {{ await m.api.post(path, {{}}); }} catch (e) {{ result.push([calls, e.status, e.code]); }}
+}}
+calls = 0;
+try {{ await m.api.stream('/api/exchanges/a/rounds', {{}}, () => {{}}); }} catch (e) {{ result.push([calls, e.status, e.code]); }}
+console.log(JSON.stringify(result));
+"""
+    out = subprocess.run([NODE, '--input-type=module', '-e', code], capture_output=True,
+                         text=True, timeout=15)
+    assert out.returncode == 0, out.stderr
+    assert json.loads(out.stdout) == [[2, 503, 'BUSY'], [1, 503, 'BUSY'],
+                                    [1, 503, 'BUSY'], [1, 503, 'BUSY']]
+
+
+@needs_node
+def test_api_stream_reads_fragmented_events_and_preserves_server_errors():
+    source = (JS / 'api.js').read_text().replace(
+        "import { getToken } from './auth.js';", "const getToken = async () => null;"
+    ).replace("'./lib/sse.js'", json.dumps((JS / 'lib/sse.js').as_uri()))
+    code = f"""
+const m = await import('data:text/javascript;base64,' + Buffer.from({json.dumps(source)}).toString('base64'));
+const enc = new TextEncoder();
+let calls = 0;
+globalThis.fetch = async () => {{
+  calls++;
+  const data = calls === 1
+    ? 'data: {{"type":"step","text":"Finding gifts"}}\\r\\n\\r\\ndata: {{"type":"done","round":{{"number":1}}}}\\n\\n'
+    : 'data: {{"type":"error","code":"NO_GIFTS_FOUND","message":"No gifts fit"}}\\n\\n';
+  const bytes = enc.encode(data);
+  return new Response(new ReadableStream({{start(c) {{
+    for (let i = 0; i < bytes.length; i += 3) c.enqueue(bytes.slice(i, i + 3));
+    c.close();
+  }}}}), {{headers: {{'Content-Type': 'text/event-stream'}}}});
+}};
+const events = [];
+const round = await m.api.stream('/rounds', {{}}, e => events.push(e.type));
+let failure;
+try {{ await m.api.stream('/rounds', {{}}, () => {{}}); }} catch(e) {{ failure = [e.code, e.message]; }}
+console.log(JSON.stringify({{round, events, failure, calls}}));
+"""
+    out = subprocess.run([NODE, '--input-type=module', '-e', code], capture_output=True,
+                         text=True, timeout=15)
+    assert out.returncode == 0, out.stderr
+    assert json.loads(out.stdout) == {'round': {'number': 1}, 'events': ['step', 'done'],
+                                    'failure': ['NO_GIFTS_FOUND', 'No gifts fit'], 'calls': 2}

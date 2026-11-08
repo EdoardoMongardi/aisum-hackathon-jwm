@@ -8,6 +8,7 @@ import { useAuth } from './pages/hooks.js';
 import { ErrorBoundary, Link, Loading, Screen } from './pages/shared.js';
 import { SignInButton } from './pages/signin.js';
 import { NoticeLine } from './pages/notice.js';
+import { OfflineBanner } from './pages/offline.js';
 
 const PAGES = {
   landing: () => import('./pages/landing.js').then((m) => m.LandingPage),
@@ -73,6 +74,7 @@ function App() {
   useEffect(() => setRobots(route.name !== 'landing'), [route.name]);
   return html`<div class="page">
     <${Header} auth=${auth} />
+    <${OfflineBanner} />
     ${auth.error && html`<p class="error" role="alert">${auth.error}</p>`}
     <main>
       <${ErrorBoundary} key=${path}>
