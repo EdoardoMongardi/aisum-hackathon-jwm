@@ -75,3 +75,43 @@ def test_not_configured_without_both_settings(monkeypatch):
     monkeypatch.setattr(config, "GMAIL_USER", "team@gmail.com", raising=False)
     monkeypatch.setattr(config, "GMAIL_APP_PASSWORD", "", raising=False)
     assert email.is_configured() is False
+
+
+def test_disconnect_during_submission_is_not_blindly_retried(gmail, monkeypatch):
+    def disconnected(self, msg):
+        raise email.smtplib.SMTPServerDisconnected("lost after possible acceptance")
+
+    monkeypatch.setattr(FakeSMTP, "send_message", disconnected)
+    monkeypatch.setattr(FakeSMTP, "close", lambda self: None, raising=False)
+    with email.GmailSender() as sender:
+        with pytest.raises(email.DeliveryUncertain):
+            sender.send(mail())
+    assert len(FakeSMTP.instances) == 1
+
+
+def test_failed_login_closes_the_connection(gmail, monkeypatch):
+    closed = []
+
+    def rejected(self, user, password):
+        raise email.smtplib.SMTPAuthenticationError(535, b"rejected")
+
+    monkeypatch.setattr(FakeSMTP, "login", rejected)
+    monkeypatch.setattr(FakeSMTP, "close", lambda self: closed.append(self), raising=False)
+    with email.GmailSender() as sender:
+        with pytest.raises(email.smtplib.SMTPAuthenticationError):
+            sender.send(mail())
+    assert closed == FakeSMTP.instances
+
+
+def test_failed_close_cannot_turn_uncertain_delivery_into_retry(gmail, monkeypatch):
+    def disconnected(self, msg):
+        raise email.smtplib.SMTPServerDisconnected("lost after possible acceptance")
+
+    def broken_close(self):
+        raise OSError("close failed")
+
+    monkeypatch.setattr(FakeSMTP, "send_message", disconnected)
+    monkeypatch.setattr(FakeSMTP, "close", broken_close, raising=False)
+    with email.GmailSender() as sender:
+        with pytest.raises(email.DeliveryUncertain):
+            sender.send(mail())
