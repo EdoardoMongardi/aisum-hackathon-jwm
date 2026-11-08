@@ -87,21 +87,28 @@
   .gift-row .product-card__name { font-size: 14px; }
 
   /* ---------- home and the welcome page: the words on the left, the campfire on the right ---------- */
+  /* Both columns start right under the header, and the picture stays in full view while a long
+     list of campfires scrolls. */
   .home {
-    margin: 0 auto; max-width: 1280px; min-height: 100svh; overflow: visible;
+    margin: 0 auto; max-width: 1440px; min-height: 100svh; overflow: visible;
     padding: 104px clamp(32px, 5cqw, 80px) 40px;
     display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: clamp(32px, 5cqw, 80px);
-    align-items: center; background: none;
+    align-items: start; background: none;
   }
   .home__bg { display: none; }
   .home .home__head { position: absolute; top: 28px; left: clamp(32px, 5cqw, 80px); right: clamp(32px, 5cqw, 80px); }
   .home__head .brand { font-size: 16px; }
   .home > .home__main { position: static; display: flex; flex-direction: column; gap: 14px; min-width: 0; width: 100%;
     max-width: 560px; justify-self: end; }
-  .home__art { display: block; justify-self: start; position: sticky; top: 104px; align-self: center;
+  .home > .home__art { display: block; justify-self: start; position: sticky; top: 32px; align-self: start;
     width: min(100%, calc((100svh - 144px) * 390 / 414)); aspect-ratio: 390 / 414;
     background: url("/static/img/campfire/scene-wave.jpg") center / cover; }
-  .home__hello { min-height: 0; }
+  .home__hello { min-height: 0; margin-top: 0; }
+  /* With many campfires, the button to light a new one stays near the top, under Lofi's hello. */
+  .home__main > .home__actions { order: 1; margin-top: 4px; }
+  .home__main > h2 { order: 2; margin-top: 10px; }
+  .home__main > .campfire-card, .home__main > .home__empty { order: 3; }
+  .home__main > .home__notice { order: 4; }
 }
 
 /* Mouse pointers: things you can click react when the pointer is on them. */
