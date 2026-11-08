@@ -15,6 +15,7 @@ import { CardStep } from './cardstep.js';
 import { Waiting } from './waiting.js';
 import { GroupResult, Observer, Pile, Scratch } from './drawnight.js';
 import { Recipient } from './recipient.js';
+import { GiftDayReveal } from './reveal.js';
 
 const POLL_MS = 5000;
 
@@ -114,6 +115,7 @@ export function ExchangePage({ id }) {
   return html`<div class="stack">
     <${Head} ex=${ex} />
     ${error && html`<p class="notice-soft" role="status">Reconnecting…</p>`}
+    ${ex.status === 'drawn' && ex.me.in_draw && html`<${GiftDayReveal} ex=${ex} />`}
     ${views[step]()}
   </div>`;
 }
