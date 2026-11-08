@@ -40,13 +40,20 @@ def test_create_lucky_exchange(client, store):
     assert len(ex_id) == 10 and set(ex_id) <= set(ID_ALPHABET)
     assert answer["invite_url"] == f"https://corgift.test/x/{ex_id}"
     assert "Safari or Chrome" in answer["invite_text"]
-    assert "The smallest budget is $20" in answer["invite_text"]
+    assert ("Everyone draws a gift ticket from $20 to $50, or more if everyone's up for it."
+            in answer["invite_text"])
     assert "at least" not in answer["invite_text"]
     ex = store.get_exchange(ex_id)
     assert ex.tops == {"chill": 50, "spicy": 100, "wild": 300} and ex.member_count == 1
     assert ex.organizer_first_name == "Lily" and ex.timezone == "America/New_York"
     assert store.get_member(ex_id, "org").email == "lily@example.com"
     assert [m.role for m in store.list_memberships("org")] == ["organizer"]
+
+
+def test_invite_uses_the_organizers_chill_top(client):
+    body = create_body(tops={"chill": 40, "spicy": 80, "wild": 200})
+    answer = client.post("/api/exchanges", json=body, headers=ORG).json()
+    assert "from $20 to $40, or more" in answer["invite_text"]
 
 
 def test_create_classic_exchange_ignores_the_floor(client, store):
