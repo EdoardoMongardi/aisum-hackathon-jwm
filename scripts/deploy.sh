@@ -1,34 +1,38 @@
 #!/usr/bin/env bash
-# The only way we deploy. Tell the team first: the last deploy wins.
-#
-# Always the same Cloud Run service and region, so the URL and its approval for Google
-# sign-in never change. Deploys exactly what is on origin/main, after the checks pass.
+# Deploy a clean, checked copy of origin/main after the team authorizes deployment.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 SERVICE=app
 REGION=us-central1
 PROJECT=aisum-hackathon-mike
-
-GCLOUD=$(command -v gcloud || echo "$HOME/google-cloud-sdk/bin/gcloud")
-[ -x "$GCLOUD" ] || { echo "gcloud not found. Install it: docs/deploy.md" >&2; exit 1; }
-[ -f .env ] || { echo ".env is missing: the deploy reads its settings from it." >&2; exit 1; }
+APP_URL=https://app-506494140320.us-central1.run.app
+PY="${PYTHON:-.venv/bin/python}"
 
 branch=$(git rev-parse --abbrev-ref HEAD)
 [ "$branch" = main ] || { echo "Deploy from main only (you are on $branch)." >&2; exit 1; }
 [ -z "$(git status --porcelain)" ] || {
-  echo "Commit or remove your local changes first: the deploy uploads this folder as it is." >&2
-  exit 1; }
+  echo "Commit or preserve your local changes before deploying." >&2; exit 1; }
 git fetch -q origin main
 [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || {
-  echo "Your main differs from origin/main. Pull (and push) first." >&2; exit 1; }
+  echo "Local main differs from origin/main. Update it before deploying." >&2; exit 1; }
+[ -f .env ] || { echo ".env is missing." >&2; exit 1; }
+GCLOUD=$(command -v gcloud || echo "$HOME/google-cloud-sdk/bin/gcloud")
+[ -x "$GCLOUD" ] || { echo "gcloud not found. See docs/deploy.md." >&2; exit 1; }
 
-scripts/check.sh
-
-# Cloud Run reads settings from env.yaml (ignored by git, never uploaded with the code).
-command grep -E '^[A-Z_]+=' .env | sed -E 's/^([A-Z_]+)=(.*)$/\1: "\2"/' > env.yaml
+# Secrets stay outside the uploaded source directory and are removed on every exit.
+umask 077
+deploy_env_dir=$(mktemp -d)
+trap 'rm -rf "$deploy_env_dir"' EXIT
+"$PY" scripts/deploy_env.py .env "$deploy_env_dir/env.yaml"
+PYTHON="$PY" scripts/check.sh
 
 "$GCLOUD" run deploy "$SERVICE" --source . --region "$REGION" --project "$PROJECT" \
-  --allow-unauthenticated --env-vars-file env.yaml --quiet
+  --allow-unauthenticated --env-vars-file "$deploy_env_dir/env.yaml" --quiet \
+  --min-instances 1 --max-instances 2 --concurrency 40 --cpu-boost
 
-echo "Deployed $(git rev-parse --short HEAD). Open the URL above, sign in, and try the main flow."
+if ! curl -fsS -o /dev/null --max-time 10 --retry 3 --retry-delay 5 "$APP_URL/healthz"; then
+  echo "Health check failed: $APP_URL/healthz. Inspect the revision before announcing success." >&2
+  exit 1
+fi
+echo "Deployed $(git rev-parse --short HEAD) to $APP_URL. Verify sign-in and the main flow."

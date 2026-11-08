@@ -121,7 +121,7 @@ Owners are assigned at kickoff.
 | `tests/conftest.py` | Stand-in settings; `app`, `client`, `store`, `llm`, `mcp`, `clock` fixtures | Edoardo (A) |
 | `tests/fakes.py` | Test sign-in header, fake LLM, fake MCP | Edoardo (A) |
 | `tests/helpers.py` | API test shortcuts: create, join, vote, finish_quiz, ready_group, draw | Edoardo (A) |
-| `scripts/` | `check.sh`, `scan-secrets.sh`, `deploy.sh` | — |
+| `scripts/` | `check.sh`, `scan-secrets.sh`, guarded `deploy.sh`, `deploy_env.py` serializer | Shared; D owns deploy |
 | `scripts/smoke_lofi.py` | Manual check of one real personality profile and gift round, requires `--yes` | B |
 | `static/css/theme.css`, `static/img/`, `tests/test_images.py` | D1 theme tokens, locally served Inter font and persona/mascot images | D |
 | `src/notify/email.py`, `tests/test_email.py` | D7 email templates and lazy Gmail sender | D |
