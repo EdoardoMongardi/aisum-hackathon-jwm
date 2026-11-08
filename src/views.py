@@ -1,0 +1,121 @@
+"""Turns stored documents into API responses.
+
+Every response about an exchange is built here, so the privacy rules (plan overview,
+section 6.2) live in one place: other people's votes, tickets, recipients, emails, uids
+and quiz answers never reach these models.
+"""
+from __future__ import annotations
+
+from .catalog import PERSONA_BY_KEY, occasion_label
+from .domain.dates import due_date
+from .domain.draw import MAX_PARTICIPANTS
+from .errors import NotMember
+from .models import CardDoc, ExchangeDoc, MemberDoc, TicketDoc
+from .routes.common import load_exchange
+from .schemas import (BudgetOut, CardOut, ExchangeOut, MemberSummary, MyState, PersonaFace,
+                      PreviewOut, SharedCardOut, member_ref)
+from .store.base import Store
+
+
+def participants(members: list[MemberDoc]) -> list[MemberDoc]:
+    """Everyone taking part: all members except an organizer who opted out (C6)."""
+    return [m for m in members if m.participates]
+
+
+# For a card whose type isn't in the catalog (say, a persona renamed after it was saved):
+# a generic name and the broad Golden Retriever image, so a shared link never breaks.
+UNKNOWN_PERSONA_NAME = "Gift Personality"
+UNKNOWN_PERSONA_IMAGE = PERSONA_BY_KEY["golden_retriever"].image_url
+
+
+def persona_name_and_image(type_key: str) -> tuple[str, str]:
+    p = PERSONA_BY_KEY.get(type_key)
+    return (p.name, p.image_url) if p else (UNKNOWN_PERSONA_NAME, UNKNOWN_PERSONA_IMAGE)
+
+
+def persona_face(type_key: str) -> PersonaFace:
+    name, image = persona_name_and_image(type_key)
+    return PersonaFace(type=type_key, persona_name=name, image_url=image)
+
+
+def card_out(card: CardDoc) -> CardOut:
+    """A card's public fields. The only card builder: B (QuizOut.card) and D (the public
+    card page, GET /api/cards/{card_id}) import this and shared_card_out from here."""
+    name, image = persona_name_and_image(card.type)
+    return CardOut(type=card.type, persona_name=name, image_url=image, mbti=card.mbti,
+                   zodiac=card.zodiac, personal_line=card.personal_line)
+
+
+def shared_card_out(card: CardDoc) -> SharedCardOut:
+    """card_out plus the card id, for share links."""
+    return SharedCardOut(card_id=card.card_id, **card_out(card).model_dump())
+
+
+def budget_out(ex: ExchangeDoc) -> BudgetOut:
+    return BudgetOut(mode=ex.budget_mode, floor=ex.floor, ladders=ex.tops,
+                     classic_amount=ex.classic_amount)
+
+
+def status_of(ex: ExchangeDoc) -> str:
+    if ex.status == "drawn":
+        return "drawn"
+    return "full" if ex.member_count >= MAX_PARTICIPANTS else "open"
+
+
+def preview_fields(ex: ExchangeDoc, members: list[MemberDoc]) -> dict:
+    people = participants(members)
+    return dict(exchange_id=ex.id, name=ex.name,
+                occasion_label=occasion_label(ex.occasion, ex.custom_occasion),
+                gift_day=ex.gift_day, style=ex.style, budget=budget_out(ex),
+                organizer_first_name=ex.organizer_first_name,
+                member_first_names=[m.first_name for m in people],
+                member_count=len(people), max_members=MAX_PARTICIPANTS, status=status_of(ex))
+
+
+def preview_out(ex: ExchangeDoc, members: list[MemberDoc]) -> PreviewOut:
+    """What anyone with the link sees (J1). Public: first names only."""
+    return PreviewOut(**preview_fields(ex, members))
+
+
+def exchange_out(ex: ExchangeDoc, members: list[MemberDoc], tickets: list[TicketDoc],
+                 me: MemberDoc, my_card: CardDoc | None) -> ExchangeOut:
+    """A member's view of the exchange. Others appear only as first name, ref and flags."""
+    people = participants(members)
+    lucky_drawn = ex.status == "drawn" and bool(ex.tiers)
+    summaries = [MemberSummary(
+        ref=member_ref(ex.id, m.uid), first_name=m.first_name, is_me=m.uid == me.uid,
+        is_organizer=m.uid == ex.organizer_uid, voted=m.vote is not None,
+        quiz_done=m.quiz.done, in_draw=m.in_draw) for m in people]
+    my_state = MyState(
+        participates=me.participates,
+        vote=me.vote.model_dump() if me.vote else None,
+        quiz_done=me.quiz.done,
+        card=shared_card_out(my_card) if my_card else None,
+        personal_date=me.personal_date,
+        in_draw=me.in_draw,
+        ticket=me.ticket,
+        amount=me.amount,
+        due_date=due_date(ex.gift_day, me.personal_date))
+    return ExchangeOut(
+        **preview_fields(ex, members),
+        is_organizer=me.uid == ex.organizer_uid,
+        members=summaries,
+        voted_count=sum(1 for m in people if m.vote is not None),
+        quiz_done_count=sum(1 for m in people if m.quiz.done),
+        ladder=ex.ladder,
+        tiers=ex.tiers,
+        tickets_left=sum(1 for t in tickets if t.holder_uid is None) if lucky_drawn else None,
+        draw_amount=ex.draw_amount,
+        me=my_state)
+
+
+def exchange_view(st: Store, exchange_id: str, uid: str) -> ExchangeOut:
+    """Load everything a member's view needs and build it. NotMember for anyone else."""
+    ex = load_exchange(st, exchange_id)
+    members = st.list_members(exchange_id)
+    me = next((m for m in members if m.uid == uid), None)
+    if me is None:
+        raise NotMember("Join this exchange first.")
+    tickets = st.list_tickets(exchange_id) if ex.status == "drawn" and ex.tiers else []
+    my_card = st.get_card(me.card_id) if me.card_id else None
+    return exchange_out(ex, members, tickets, me, my_card)
