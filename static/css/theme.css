@@ -1,0 +1,99 @@
+@font-face {
+  font-family: "Inter";
+  src: url("/static/img/fonts/inter-variable.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+/* Corgift theme: warm corgi colors, one place for every color, font and size.
+   Light only. "only light" also stops Chrome's automatic dark theme. */
+:root {
+  color-scheme: only light;
+
+  /* colors */
+  --bg: #FAF8F5;            /* cream */
+  --surface: #FFFFFF;
+  --surface-2: #F2EFEB;     /* light biscuit */
+  --ink: #242423;           /* cocoa, main text */
+  --ink-soft: #5F5E59;
+  --ink-faint: #65635F;     /* still 5:1 on --bg */
+  --corgi: #E8893A;         /* Lofi's coat */
+  --corgi-soft: #F9D9B8;
+  --accent: #B94735;        /* buttons; white text on it passes 4.5:1 */
+  --accent-ink: #FFFFFF;
+  --teal: #2F7F75;          /* supporting accent */
+  --pink: #F4B6A6;
+  --line: #E5E2DC;
+  --ok: #2F7F75;
+  --err: #B3261E;
+  --err-bg: #FDECEA;
+  --overlay: rgba(59, 42, 32, .55);
+
+  /* ticket tiers */
+  --tier-golden-bg: #F6D77A;  --tier-golden-ink: #5A3D00;
+  --tier-silver-bg: #DCE3EA;  --tier-silver-ink: #2E3A46;
+  --tier-bronze-bg: #E7B58A;  --tier-bronze-ink: #4A2A10;
+  --tier-puppy-bg: #F8D3C5;   --tier-puppy-ink: #5A2E22;
+  --tier-classic-bg: #F9D9B8; --tier-classic-ink: #242423;
+
+  /* scratch foil (ScratchTicket reads these) */
+  --foil-1: #C9C2B8;
+  --foil-2: #F1ECE4;
+  --foil-ink: #6F655A;
+
+  /* One local font family for a clear, consistent interface. */
+  --font-display: "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  /* sizes */
+  --text-sm: 14px;
+  --text-md: 16px;
+  --text-lg: 20px;
+  --text-xl: 28px;
+  --text-2xl: 36px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --radius-sm: 10px;
+  --radius: 16px;
+  --radius-lg: 24px;
+  --radius-pill: 999px;
+  --tap: 48px;              /* smallest touch target */
+  --maxw: 520px;            /* page column on phones and desktop */
+  --shadow: 0 2px 10px rgba(59, 42, 32, .10);
+  --shadow-lift: 0 8px 24px rgba(59, 42, 32, .16);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html, body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+body {
+  font: 400 var(--text-md)/1.5 var(--font-body);
+  -webkit-text-size-adjust: 100%;
+  overflow-x: hidden;
+}
+
+h1, h2, h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+a { color: var(--accent); }
+
+:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
