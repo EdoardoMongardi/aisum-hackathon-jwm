@@ -1,5 +1,6 @@
 // "/new": the organizer sets up an exchange (C1-C6 in the PRD), then gets the invite (C7).
 import { html, useEffect, useState } from '../ui.js';
+import { track } from '../components/track.js';
 import { api } from '../api.js';
 import { addDays, todayISO } from '../lib/dates.js';
 import { checkCreate, createWarnings, limitsFrom, toCreateBody } from '../lib/forms.js';
@@ -69,7 +70,9 @@ export function CreatePage() {
     setBusy(true);
     setError(null);
     try {
-      setCreated(await api.post('/api/exchanges', toCreateBody(f, zone())));
+      const out = await api.post('/api/exchanges', toCreateBody(f, zone()));
+      track('exchange_created', out.exchange_id);
+      setCreated(out);
     } catch (err) {
       setError(err);
     } finally {

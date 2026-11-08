@@ -1,6 +1,7 @@
 // Organizer tools before the draw: who isn't ready, remove someone (D5), and Draw (D1, D2).
 // The draw waits for everyone (team decision); the server checks it again.
 import { html, useState } from '../ui.js';
+import { track } from '../components/track.js';
 import { api } from '../api.js';
 import { daysBetween, formatDay, todayISO } from '../lib/dates.js';
 import { duplicateNames, isFinished, missingText, participants } from '../lib/steps.js';
@@ -36,7 +37,11 @@ export function OrganizerPanel({ ex, onEx }) {
     if (!window.confirm(`Remove ${m.first_name}? They can't rejoin with this Google account.`)) return;
     run(m.ref, () => api.del(`/api/exchanges/${ex.exchange_id}/members/${m.ref}`));
   };
-  const draw = () => run('draw', () => api.post(`/api/exchanges/${ex.exchange_id}/draw`));
+  const draw = () => run('draw', async () => {
+    const next = await api.post(`/api/exchanges/${ex.exchange_id}/draw`);
+    track('draw', ex.exchange_id);
+    return next;
+  });
 
   return html`<div class="card stack organizer">
     <h2>Organizer tools</h2>

@@ -2,6 +2,7 @@
 // answer, so a refresh resumes at the server's current step without a new model call.
 // Step 0 means "give me the current question"; real questions count from 1.
 import { html, useEffect, useRef, useState } from '../ui.js';
+import { track } from '../components/track.js';
 import { api } from '../api.js';
 import { ErrorBox, Loading } from './shared.js';
 import { QuizInput } from './quizinputs.js';
@@ -37,7 +38,9 @@ export function Quiz({ ex, onDone }) {
     setChat((c) => [...c, { who: 'lofi', text: asked.text }, { who: 'me', text: shown }]);
     setQuestion(null);
     try {
-      apply(await api.post(path, { step: asked.step, answer: value }));
+      const out = await api.post(path, { step: asked.step, answer: value });
+      if (out.card) track('quiz_finished', ex.exchange_id);
+      apply(out);
     } catch (e) {
       setChat((c) => c.slice(0, -2));   // put the question back so they can answer again
       setQuestion(asked);

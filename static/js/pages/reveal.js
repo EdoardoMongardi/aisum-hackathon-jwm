@@ -1,6 +1,7 @@
 // The gift-day reveal (V1): on or after their due date, the recipient taps to see who gave,
 // then makes the reveal picture with D's RevealComposer (V2). Nothing opens by itself.
 import { html, useEffect, useState } from '../ui.js';
+import { track } from '../components/track.js';
 import { api } from '../api.js';
 import { formatDay, todayISO } from '../lib/dates.js';
 import { RevealComposer } from '../components/index.js';
@@ -22,7 +23,9 @@ export function GiftDayReveal({ ex }) {
     setBusy(true);
     setError(null);
     try {
-      setStatus(await api.post(path));
+      const next = await api.post(path);
+      track('reveal_opened', ex.exchange_id);
+      setStatus(next);
     } catch (e) {
       setError(e);
     } finally {

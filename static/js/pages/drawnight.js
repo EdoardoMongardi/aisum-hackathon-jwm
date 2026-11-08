@@ -1,5 +1,6 @@
 // Draw night: the group's result (D3, T5), the ticket pile (T3) and the scratch (T4).
 import { html, useEffect, useState } from '../ui.js';
+import { track } from '../components/track.js';
 import { api } from '../api.js';
 import { groupResult, tiersLine } from '../lib/ladders.js';
 import { ScratchTicket, TicketPile } from '../components/index.js';
@@ -63,7 +64,10 @@ export function Scratch({ ex, onDone }) {
   const ticket = ex.me.ticket;
   return html`<section class="stack">
     <h2>Scratch your ticket</h2>
-    <${ScratchTicket} tier=${ticket.tier} amount=${ticket.amount} onRevealed=${() => setRevealed(true)} />
+    <${ScratchTicket} tier=${ticket.tier} amount=${ticket.amount} onRevealed=${() => {
+      setRevealed(true);
+      track('ticket_scratched', ex.exchange_id);
+    }} />
     ${revealed && html`<button class="btn btn-primary" onClick=${onDone}>Meet your mystery recipient</button>`}
   </section>`;
 }
