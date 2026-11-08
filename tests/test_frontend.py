@@ -464,3 +464,42 @@ def test_funnel_events_are_sent_from_the_pages():
     for f in sorted((JS / "pages").glob("*.js")):
         for event in ("card_shared", "card_saved", "buy_link_clicked", "reveal_picture_saved"):
             assert event not in f.read_text(), f"{f.name} sends {event}; D's components already do"
+
+
+@needs_node
+def test_card_continue_waits_for_sync_and_recovers_from_failure():
+    """An in-flight Continue cannot be sent twice; a failed sync leaves it retryable."""
+    program = """
+import {assert, fixture, handlers} from './tests/frontend_harness.mjs';
+const f = fixture();
+const {CardStep} = await f.module('static/js/pages/cardstep.js', {
+  '../components/index.js': {PersonaCard() {}, CardShare() {}},
+  './hooks.js': {personaFor: () => null, useMeta: () => ({meta: null})},
+  './shared.js': {Button() {}, ErrorBox() {}},
+});
+const prop = (node, name) => node.values[node.strings.findIndex(s => s.trimEnd().endsWith(name + '='))];
+let release, calls = 0;
+const props = {card: {type: 'golden_retriever'}, onContinue: () => {
+  calls++; return new Promise(resolve => {release = resolve;});
+}};
+let node = f.render(CardStep, props);
+const next = handlers(node)[0];
+const first = next();
+await next();
+assert.equal(calls, 1);
+assert.equal(prop(f.render(CardStep, props), 'busy'), true);
+release(); await first;
+assert.equal(prop(f.render(CardStep, props), 'busy'), false);
+f.reset();
+const failure = new Error('network');
+const failedProps = {card: props.card, onContinue: async () => {throw failure;}};
+await handlers(f.render(CardStep, failedProps))[0]();
+node = f.render(CardStep, failedProps);
+assert.equal(prop(node, 'error'), failure);
+assert.equal(prop(node, 'busy'), false);
+console.log('card sync passed');
+"""
+    out = subprocess.run([NODE, '--experimental-vm-modules', '--input-type=module', '-e', program],
+                         cwd=ROOT, capture_output=True, text=True, timeout=15)
+    assert out.returncode == 0, out.stderr
+    assert 'card sync passed' in out.stdout
