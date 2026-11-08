@@ -146,6 +146,9 @@ def create_app(store=None, llm=None, mcp=None, clock=None, rng=None) -> FastAPI:
             "appId": FIREBASE_APP_ID,
         }
 
+    # Check /health from outside: Cloud Run's run.app addresses keep paths ending in "z"
+    # (like /healthz) for Google, so those answer Google's 404 and never reach the app.
+    @app.get("/health")
     @app.get("/healthz")
     def healthz():
         app.state.store.get_runtime()     # one real read: fails if the database is down

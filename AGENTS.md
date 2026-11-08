@@ -84,7 +84,7 @@ Owners are assigned at kickoff.
 
 | Path | What it does | Owner |
 |---|---|---|
-| `src/main.py` | `create_app()`: app state, routers, the one error shape (busy Firestore is 503 `BUSY`), pages, `/healthz` | Edoardo (A) |
+| `src/main.py` | `create_app()`: app state, routers, the one error shape (busy Firestore is 503 `BUSY`), pages, `/health` | Edoardo (A) |
 | `src/auth.py` | `require_user` returns `User(uid, email, first_name, last_initial)` from the Google sign-in token | Edoardo (A) |
 | `src/mcp_client.py` | Talks to AISUM's MCP server (handshake, session, errors) | — |
 | `src/llm_client.py` | One `/chat/completions` call to the AISUM gateway | — |

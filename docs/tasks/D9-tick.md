@@ -24,7 +24,7 @@ No credentials were generated, copied or changed for this task.
 3. Set repository variable `APP_URL` to
    `https://app-506494140320.us-central1.run.app`.
 4. Keep `TICK_ENABLED` unset or `false` until the new revision is deployed using
-   `scripts/deploy.sh`, `/healthz` succeeds and due production mail is reviewed.
+   `scripts/deploy.sh`, `/health` succeeds and due production mail is reviewed.
 5. Set repository variable `TICK_ENABLED=true`, manually dispatch `tick`, and
    inspect its result and Cloud Run logs. This can send real due emails.
 6. Confirm a later scheduled run and persisted Firestore outbox state. To pause
