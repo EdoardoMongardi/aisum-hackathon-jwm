@@ -1,0 +1,281 @@
+"""Gift rounds (G1-G10): one model call plans searches, the server searches and filters,
+one model call picks 3 with reasons, the server checks the picks and widens once if needed.
+Steps stream as plain words (G8). The round is saved only when it's done."""
+from __future__ import annotations
+
+import asyncio
+import re
+from dataclasses import dataclass
+from datetime import datetime
+from typing import AsyncIterator, Callable
+
+from starlette.concurrency import run_in_threadpool
+
+from ..catalog import PERSONA_BY_KEY, Persona
+from ..errors import (CorgiftError, LimitReached, NoAmountYet, NotDrawn, NotFound, NotMember,
+                      QuizNotDone)
+from ..limits import ROUNDS_PER_GIVER
+from ..models import ExchangeDoc, MemberDoc, Product, Round
+from ..schemas import DoneEvent, ErrorEvent, RoundOut, StepEvent
+from . import llm as lofi_llm
+from .guard import Busy
+from .safety import avoid_terms, identity_words, scrub, unsafe
+from .search import (NEVER_DOMAINS, OCCASION_WORDS, Candidate, Sleep, Window,
+                     clean_queries, fallback_queries, occasion_theme, price_window, rank, screen,
+                     search_all, skips_text, widen_domains, widest_min)
+
+LLM_TIMEOUT_S = 10
+MAX_CANDIDATES = 12       # products the model sees
+ROUNDS_BUSY = Busy()
+_BAD_REASON = re.compile(r"[$%\d]|\b(sale|deal|discount|off|ships?|shipping|stock|bestsell\w*"
+                         r"|rated|ratings?|reviews?|free|cheap|price)\b", re.I)
+
+PLAN_SYSTEM = (
+    "You are Lofi, a corgi who finds gifts. Write 3 or 4 short product search queries (2 to 6 "
+    "words each) for one gift for the person described. Aim each query at a different kind of "
+    "product, based mainly on their Gift Personality and interests. At most one query may "
+    "follow the occasion theme. Follow the giver's feedback when it is about taste or style. "
+    "Never search for alcohol, tobacco, vapes, weapons, adult items, medicine or supplements, "
+    "or anything on their avoid list. No prices. "
+    + lofi_llm.DATA_RULE + '\nReply with JSON only: {"queries": ["...", "..."]}')
+
+PICK_SYSTEM = (
+    "You are Lofi, a chill corgi helping a friend choose a gift. From the products, pick the "
+    "number asked for: the best fits for the person, each a different kind of product, at most "
+    "one themed for the occasion. For each, write one reason (at most 20 words) tied to their "
+    "personality or interests. Use only facts in the product name. Never mention prices, deals, "
+    "shipping, ratings, stock or stores, and never name the person. "
+    + lofi_llm.DATA_RULE
+    + '\nReply with JSON only: {"picks": [{"p_key": "...", "reason": "..."}]}')
+
+
+class RoundBusy(CorgiftError):
+    status, code = 409, "ROUND_IN_PROGRESS"
+
+
+@dataclass
+class RoundContext:
+    store: object
+    llm: object
+    mcp: object
+    clock: Callable[[], datetime]
+    exchange: ExchangeDoc
+    giver: MemberDoc
+    recipient: MemberDoc
+    feedback: str | None = None
+    sleep: Sleep = asyncio.sleep
+
+
+def load_giver(store, exchange_id: str, uid: str) -> tuple[ExchangeDoc, MemberDoc, MemberDoc]:
+    ex = store.get_exchange(exchange_id)
+    if ex is None:
+        raise NotFound("We couldn't find that exchange. Check the link?")
+    if ex.status != "drawn":
+        raise NotDrawn("The organizer hasn't drawn yet.")
+    giver = store.get_member(exchange_id, uid)
+    if giver is None or not giver.in_draw or not giver.recipient_uid:
+        raise NotMember("You're not in this draw.")
+    recipient = store.get_member(exchange_id, giver.recipient_uid)
+    if recipient is None or recipient.profile is None:
+        raise QuizNotDone("Lofi is still getting to know your recipient.")
+    return ex, giver, recipient
+
+
+def start_round(store, llm, mcp, clock, exchange_id: str, uid: str, feedback: str | None = None,
+                sleep: Sleep = asyncio.sleep) -> RoundContext:
+    """Every check that needs no model call, so refusals cost nothing."""
+    ex, giver, recipient = load_giver(store, exchange_id, uid)
+    if giver.amount is None:
+        raise NoAmountYet("Pick and scratch your ticket first!")
+    if len(giver.rounds) >= ROUNDS_PER_GIVER:
+        raise LimitReached("You've seen all 3 rounds. Time to pick a favorite!")
+    note = " ".join(feedback.split())[:200] if feedback else None
+    return RoundContext(store, llm, mcp, clock, ex, giver, recipient, note or None, sleep)
+
+
+def round_out(r: Round, used: int) -> RoundOut:
+    return RoundOut(number=r.number, products=r.products, changed=r.changed,
+                    rounds_left=max(0, ROUNDS_PER_GIVER - used))
+
+
+def list_rounds(store, exchange_id: str, uid: str) -> list[RoundOut]:
+    if store.get_exchange(exchange_id) is None:
+        raise NotFound("We couldn't find that exchange. Check the link?")
+    giver = store.get_member(exchange_id, uid)
+    if giver is None:
+        raise NotMember("Join this exchange first.")
+    return [round_out(r, len(giver.rounds)) for r in giver.rounds]
+
+
+def _about(ctx: RoundContext, persona: Persona) -> list[str]:
+    """What giver-facing prompts may hold: the giver-safe profile and nothing else."""
+    prof = ctx.recipient.profile
+    parts = [f"Gift Personality: {persona.name} ({persona.vibe}). "
+             f"Gift category: {persona.gift_category}.",
+             lofi_llm.wrap_data("about_them", {"summary": prof.summary, "interests": prof.traits}),
+             lofi_llm.wrap_data("avoid", prof.avoid)]
+    theme = occasion_theme(ctx.exchange)
+    if theme:
+        parts.append(lofi_llm.wrap_data("occasion_theme", theme))
+    if ctx.feedback:
+        identity = identity_words(ctx.giver.first_name, ctx.giver.email)
+        identity += identity_words(ctx.recipient.first_name, ctx.recipient.email)
+        parts.append(lofi_llm.wrap_data("giver_feedback", scrub(ctx.feedback, identity)))
+    return parts
+
+
+def plan_user(ctx: RoundContext, persona: Persona) -> str:
+    parts = _about(ctx, persona)
+    shown = [p.name[:80] for r in ctx.giver.rounds for p in r.products]
+    if shown:
+        parts.append(lofi_llm.wrap_data("already_shown", shown))
+    return "\n".join(parts)
+
+
+def pick_user(ctx: RoundContext, persona: Persona, candidates: list[Candidate], n: int) -> str:
+    lines = [f"{c.p_key} | {c.name[:100]}" + (f" | {c.brand}" if c.brand else "")
+             for c in candidates]
+    return "\n".join([f"Pick exactly {n}.", *_about(ctx, persona),
+                      lofi_llm.wrap_data("products", lines)])
+
+
+def template_reason(persona: Persona) -> str:
+    return f"Lofi's {persona.name} pick: right in their {persona.gift_category.split(':')[0].lower()} lane."
+
+
+def clean_picks(data, candidates: list[Candidate], identity: list[str],
+                n: int) -> list[tuple[Candidate, str | None]]:
+    """Keep only p_keys that were in the candidates (G7). A bad reason becomes None."""
+    by_key = {c.p_key: c for c in candidates}
+    picks = data.get("picks") if isinstance(data, dict) else None
+    out: list[tuple[Candidate, str | None]] = []
+    for item in picks if isinstance(picks, list) else []:
+        key = item.get("p_key") if isinstance(item, dict) else None
+        if not isinstance(key, str) or key not in by_key or key in {c.p_key for c, _ in out}:
+            continue
+        reason = item.get("reason")
+        reason = " ".join(reason.split()) if isinstance(reason, str) else ""
+        if (not reason or len(reason) > 160 or len(reason.split()) > 20
+                or _BAD_REASON.search(reason) or unsafe(reason, identity)):
+            reason = None
+        out.append((by_key[key], reason))
+        if len(out) == n:
+            break
+    return out
+
+
+def fill_picks(picks: list, candidates: list[Candidate], n: int) -> list:
+    used = {c.p_key for c, _ in picks}
+    for c in candidates:
+        if len(picks) >= n:
+            break
+        if c.p_key not in used:
+            picks.append((c, None))
+            used.add(c.p_key)
+    return picks
+
+
+def limit_themed(picks: list, candidates: list[Candidate], words: tuple[str, ...]) -> list:
+    """G4: at most one product per round clearly themed for the occasion."""
+    if not words:
+        return picks
+
+    def themed(c: Candidate) -> bool:
+        return any(w in c.name.lower() for w in words)
+
+    used = {c.p_key for c, _ in picks}
+    spare = [c for c in candidates if c.p_key not in used and not themed(c)]
+    out, count = [], 0
+    for c, reason in picks:
+        if themed(c):
+            count += 1
+            if count > 1:
+                if spare:
+                    out.append((spare.pop(0), None))
+                continue
+        out.append((c, reason))
+    return out
+
+
+def _add_round(m: MemberDoc, new: Round) -> MemberDoc:
+    if any(r.number == new.number for r in m.rounds):
+        return m   # a double tap finished first: keep that round
+    if len(m.rounds) >= ROUNDS_PER_GIVER:
+        raise LimitReached("You've seen all 3 rounds. Time to pick a favorite!")
+    m.rounds.append(new)
+    return m
+
+
+async def run_round(ctx: RoundContext) -> AsyncIterator[StepEvent | DoneEvent | ErrorEvent]:
+    ex, giver, prof = ctx.exchange, ctx.giver, ctx.recipient.profile
+    persona = PERSONA_BY_KEY.get(prof.type, PERSONA_BY_KEY["golden_retriever"])
+    number = len(giver.rounds) + 1
+    window = price_window(ex, giver.amount)
+    avoid = avoid_terms(prof.avoid)
+    shown = [p for r in giver.rounds for p in r.products]
+    seen = {p.p_key for p in shown}
+    seen_names = [p.name for p in shown]
+    identity = identity_words(ctx.recipient.first_name, ctx.recipient.email)
+    lane = persona.gift_category.split(":")[0].lower()
+
+    yield StepEvent(text=f"Sniffing out ideas for a {persona.name}…")
+    plan = await lofi_llm.ask_json(ctx.llm, ctx.store, ctx.clock, giver.uid, PLAN_SYSTEM,
+                                   plan_user(ctx, persona), timeout_s=LLM_TIMEOUT_S,
+                                   purpose="round_plan")
+    queries = clean_queries(plan, avoid) or fallback_queries(persona, prof, ex, avoid)
+    domains = tuple(d for d in persona.domains if d not in NEVER_DOMAINS)
+
+    yield StepEvent(text=f"Looking for {lane} at {window.text()}…")
+    items, failed = await search_all(ctx.mcp, queries, window, domains, ctx.sleep)
+    if failed == len(queries):
+        yield ErrorEvent(code="LOFI_UNAVAILABLE", message="Lofi's nose is busy right now. "
+                         "Try again in a minute: this didn't use up a round.")
+        return
+    candidates, skips = screen(items, window, avoid, seen, seen_names=seen_names)
+    yield StepEvent(text=skips_text(len(items), skips))
+
+    changed: list[str] = []
+    if len(candidates) < 3:   # G10, first: related categories at the same price
+        wider = widen_domains(domains)
+        if wider != domains:
+            yield StepEvent(text="Not enough yet. Checking related categories…")
+            more, _ = await search_all(ctx.mcp, queries, window, wider, ctx.sleep)
+            items, domains = items + more, wider
+            candidates, _ = screen(items, window, avoid, seen, seen_names=seen_names)
+            changed.append("looked in related categories")
+    if len(candidates) < 3:   # G10, then: a lower minimum, never over the amount
+        lowest = widest_min(ex, giver.amount)
+        if lowest < window.lo:
+            lower = Window(lowest, window.hi)
+            yield StepEvent(text=f"Still thin. Trying {lower.text()}…")
+            more, _ = await search_all(ctx.mcp, queries, lower, domains, ctx.sleep)
+            items = items + more
+            candidates, _ = screen(items, lower, avoid, seen, seen_names=seen_names)
+            changed.append(f"went down to {lower.text()}")
+    if not candidates:
+        yield ErrorEvent(code="NO_GIFTS_FOUND", message=f"Lofi couldn't find gifts at "
+                         f"{window.text()} right now. Try different feedback: this didn't use "
+                         "up a round.")
+        return
+
+    candidates = rank(candidates, window)[:MAX_CANDIDATES]
+    n = min(3, len(candidates))
+    yield StepEvent(text=f"Picking the best {n} for them…")
+    pick = await lofi_llm.ask_json(ctx.llm, ctx.store, ctx.clock, giver.uid, PICK_SYSTEM,
+                                   pick_user(ctx, persona, candidates, n),
+                                   timeout_s=LLM_TIMEOUT_S, purpose="round_pick")
+    picks = fill_picks(clean_picks(pick, candidates, identity, n), candidates, n)
+    picks = limit_themed(picks, candidates, OCCASION_WORDS.get(ex.occasion, ()))
+    products = [Product(p_key=c.p_key, name=c.name, brand=c.brand, price=c.price,
+                        image_url=c.image_url, click_url=c.click_url,
+                        reason=reason or template_reason(persona)) for c, reason in picks]
+    note = ("Lofi " + " and ".join(changed) + ".") if changed else None
+    if len(products) < 3:
+        note = f"{note} " if note else ""
+        note += f"Only {len(products)} fit right now."
+    new = Round(number=number, feedback=ctx.feedback, products=products, changed=note,
+                created_at=ctx.clock())
+    saved = await run_in_threadpool(ctx.store.update_member, ex.id, giver.uid,
+                                    lambda e, m: _add_round(m, new))
+    stored = next(r for r in saved.rounds if r.number == number)
+    yield DoneEvent(round=round_out(stored, len(saved.rounds)))
