@@ -6,7 +6,7 @@ and quiz answers never reach these models.
 """
 from __future__ import annotations
 
-from .catalog import PERSONA_BY_KEY, occasion_label
+from .catalog import BROAD_KEYS, PERSONA_BY_KEY, occasion_label
 from .domain.dates import due_date
 from .domain.draw import MAX_PARTICIPANTS
 from .errors import NotMember
@@ -77,6 +77,20 @@ def preview_out(ex: ExchangeDoc, members: list[MemberDoc]) -> PreviewOut:
     return PreviewOut(**preview_fields(ex, members))
 
 
+def quiz_started(m: MemberDoc) -> bool:
+    """Answered (or skipped) at least one quiz question, or reused a card."""
+    return m.quiz.done or bool(m.quiz.turns) or m.quiz.step > 1
+
+
+def circle_out(ex: ExchangeDoc, people: list[MemberDoc]) -> list[PersonaFace] | None:
+    """Everyone in the draw, as types only and sorted, so the list is tied to no one.
+    None before the draw: until then nobody sees anyone else's Gift Personality."""
+    if ex.status != "drawn":
+        return None
+    types = [m.profile.type if m.profile else BROAD_KEYS[0] for m in people if m.in_draw]
+    return [persona_face(t) for t in sorted(types)]
+
+
 def exchange_out(ex: ExchangeDoc, members: list[MemberDoc], tickets: list[TicketDoc],
                  me: MemberDoc, my_card: CardDoc | None) -> ExchangeOut:
     """A member's view of the exchange. Others appear only as first name, ref and flags."""
@@ -85,7 +99,7 @@ def exchange_out(ex: ExchangeDoc, members: list[MemberDoc], tickets: list[Ticket
     summaries = [MemberSummary(
         ref=member_ref(ex.id, m.uid), first_name=m.first_name, is_me=m.uid == me.uid,
         is_organizer=m.uid == ex.organizer_uid, voted=m.vote is not None,
-        quiz_done=m.quiz.done, in_draw=m.in_draw) for m in people]
+        quiz_started=quiz_started(m), quiz_done=m.quiz.done, in_draw=m.in_draw) for m in people]
     my_state = MyState(
         participates=me.participates,
         vote=me.vote.model_dump() if me.vote else None,
@@ -106,6 +120,7 @@ def exchange_out(ex: ExchangeDoc, members: list[MemberDoc], tickets: list[Ticket
         tiers=ex.tiers,
         tickets_left=sum(1 for t in tickets if t.holder_uid is None) if lucky_drawn else None,
         draw_amount=ex.draw_amount,
+        circle=circle_out(ex, people),
         me=my_state)
 
 
@@ -124,7 +139,6 @@ def exchange_view(st: Store, exchange_id: str, uid: str) -> ExchangeOut:
 # The giver's view of their mystery recipient (Task A7).
 from datetime import datetime  # noqa: E402
 
-from .catalog import BROAD_KEYS  # noqa: E402
 from .domain.dates import name_reveal_at  # noqa: E402
 from .models import Profile  # noqa: E402
 from .schemas import RecipientOut  # noqa: E402

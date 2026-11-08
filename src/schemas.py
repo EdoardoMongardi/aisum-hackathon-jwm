@@ -122,6 +122,7 @@ class MemberSummary(BaseModel):
     is_me: bool
     is_organizer: bool
     voted: bool
+    quiz_started: bool                       # answered at least one of Lofi's questions
     quiz_done: bool
     in_draw: bool
 
@@ -147,6 +148,9 @@ class ExchangeOut(PreviewOut):
     tiers: list[TierView] | None
     tickets_left: int | None
     draw_amount: int | None
+    # After the draw only: every participant's Gift Personality, sorted by type and tied to
+    # no one, so the campfire can show everyone hatched without a giver matching a face to a name.
+    circle: list[PersonaFace] | None
     me: MyState
 
 

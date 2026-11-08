@@ -245,3 +245,22 @@ def test_cards_with_an_unknown_persona_still_show():
 def test_gift_day_is_a_plain_date_everywhere(client):
     ex_id = create(client, timezone="Asia/Shanghai")
     assert client.get(f"/api/exchanges/{ex_id}/preview").json()["gift_day"] == "2026-11-20"
+
+
+def test_each_member_shows_whether_they_started_the_chat(client, store):
+    """The campfire egg gets a hairline crack once someone answers Lofi's first question."""
+    ex_id = create(client)
+    join(client, ex_id, "amy")
+    join(client, ex_id, "ben")
+
+    def started() -> dict:
+        view = client.get(f"/api/exchanges/{ex_id}", headers=ORG).json()
+        return {m["ref"]: m["quiz_started"] for m in view["members"]}
+
+    assert set(started().values()) == {False}
+    answer = client.post(f"/api/exchanges/{ex_id}/quiz", json={"step": 1, "answer": ["INTJ", "Leo"]},
+                         headers=user_headers("amy"))
+    assert answer.status_code == 200, answer.text
+    finish_quiz(store, ex_id, "ben")
+    assert started() == {member_ref(ex_id, "org"): False, member_ref(ex_id, "amy"): True,
+                         member_ref(ex_id, "ben"): True}
