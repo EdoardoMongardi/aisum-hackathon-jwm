@@ -67,3 +67,12 @@ def test_questions_route(app, client, llm):
                       headers=user_headers("org"))
     assert res.status_code == 200 and res.json() == {
         "answer": "They'd love a cozy desk upgrade.", "remaining": 4}
+
+
+def test_a_clue_is_shared_only_when_a_real_word_of_the_question_matches():
+    """Filler words like "who", "good" or "for" never make a note look relevant."""
+    store, llm = drawn_exchange(), FakeLLM([])
+    store.set_runtime({"budget_low": True})
+    vague = asked(store, llm, text="Who would they share a good gift with?")
+    assert "doesn't have a clue" in vague.answer
+    assert asked(store, llm, text="Are they into slow mornings?").answer.startswith("One clue Lofi has:")

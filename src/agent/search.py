@@ -209,7 +209,10 @@ async def search_all(mcp, queries: list[str], window: Window, domains: tuple[str
     """All queries in parallel. Returns every result and how many searches failed."""
     found = await asyncio.gather(*(search_once(mcp, q, window, domains, sleep, clock=clock, top_k=top_k)
                                    for q in queries))
-    return [item for r in found if r for item in r], sum(1 for r in found if r is None)
+    # Each result remembers which search found it, so the shortlist can take turns (spread).
+    items = [{**item, "_search": i} if isinstance(item, dict) else item
+             for i, r in enumerate(found) if r for item in r]
+    return items, sum(1 for r in found if r is None)
 
 
 @dataclass(frozen=True)
@@ -222,6 +225,7 @@ class Candidate:
     image_url: str
     click_url: str
     score: float
+    search: int = 0          # which of the round's searches found it (first one wins)
 
 
 @dataclass
@@ -270,13 +274,34 @@ def screen(items: list, window: Window, avoid: list[str],
         names.add(_norm(name))
         score = it.get("score")
         score = float(score) if isinstance(score, (int, float)) and not isinstance(score, bool) else 0.0
-        out.append(Candidate(p_key, name, brand, float(raw_price), cents, img, url, score))
+        found_by = it.get("_search") if isinstance(it.get("_search"), int) else 0
+        out.append(Candidate(p_key, name, brand, float(raw_price), cents, img, url, score, found_by))
     return out, skips
 
 
 def rank(candidates: list[Candidate], window: Window) -> list[Candidate]:
     """Inside the first price window first, then the catalog's own score."""
     return sorted(candidates, key=lambda c: (not window.has(c.cents), -c.score))
+
+
+def _taking_turns(ranked: list[Candidate]) -> list[Candidate]:
+    queues: dict[int, list[Candidate]] = {}
+    for c in ranked:
+        queues.setdefault(c.search, []).append(c)
+    out: list[Candidate] = []
+    while any(queues.values()):
+        for queue in queues.values():
+            if queue:
+                out.append(queue.pop(0))
+    return out
+
+
+def spread(ranked: list[Candidate], window: Window, n: int) -> list[Candidate]:
+    """The picker's shortlist: up to n, taking turns between the round's searches so one
+    search can't fill it (each keeps its own order). Inside the price window still comes first."""
+    inside = [c for c in ranked if window.has(c.cents)]
+    outside = [c for c in ranked if not window.has(c.cents)]
+    return (_taking_turns(inside) + _taking_turns(outside))[:n]
 
 
 def skips_text(total: int, skips: Skips) -> str:

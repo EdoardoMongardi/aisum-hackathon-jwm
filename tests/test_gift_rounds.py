@@ -283,3 +283,43 @@ def test_refusals_happen_before_any_model_call():
     with pytest.raises(NotMember):
         run(drawn_exchange(amount=60), llm, mcp, uid="zed")
     assert llm.calls == [] and mcp.calls == []
+
+
+def test_the_planner_and_picker_see_the_concrete_clues():
+    llm = FakeLLM([PLAN, picks()])
+    done(run(drawn_exchange(amount=60), llm, FakeMCP(COFFEE)))
+    plan_prompt, pick_prompt = (c["messages"][1]["content"] for c in llm.calls)
+    for prompt in (plan_prompt, pick_prompt):
+        assert '"clues"' in prompt and "Into cozy desk setups" in prompt
+
+
+class BySearch:
+    """Each search finds its own products, like AISUM does."""
+
+    def __init__(self, results: dict[str, list[dict]]):
+        self.results, self.calls = results, []
+
+    async def call(self, name, arguments):
+        self.calls.append((name, arguments))
+        return {"results": self.results.get(arguments["query"], [])}
+
+
+def test_one_search_cannot_fill_the_picker_shortlist():
+    """improvements.md point 3: the picker sees candidates from every search."""
+    brew = [dict(product(f"b{i}", f"Cold Brew Bottle {i}", 55, "kitchen"), score=0.9) for i in range(14)]
+    mug = [dict(product("m1", "Speckled Stoneware Mug", 55, "kitchen"), score=0.3)]
+    frother = [dict(product("f1", "Handheld Milk Frother", 55, "kitchen"), score=0.2)]
+    mcp = BySearch({"cold brew gear": brew, "coffee mug": mug, "milk frother": frother})
+    llm = FakeLLM([PLAN, picks()])
+    done(run(drawn_exchange(amount=60), llm, mcp))
+    shortlist = llm.calls[1]["messages"][1]["content"]
+    assert "Speckled Stoneware Mug" in shortlist and "Handheld Milk Frother" in shortlist
+    assert shortlist.count("Cold Brew Bottle") == gifts.MAX_CANDIDATES - 2
+
+
+def test_feedback_saying_they_already_own_something_rules_it_out():
+    assert gifts.feedback_exclusions("They already own a dripper, so try something else.") >= {"dripper"}
+    assert gifts.feedback_exclusions("She already has wireless headphones and a speaker") >= {
+        "wireless headphones", "speaker"}
+    assert gifts.feedback_exclusions("they already have one") == set()
+    assert gifts.feedback_exclusions("more practical please") == set()

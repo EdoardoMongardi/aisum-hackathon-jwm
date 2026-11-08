@@ -48,6 +48,15 @@ Code references: [current ladder and ticket rules](../src/domain/draw.py), [draw
 
 Code references: [search planning and ranking flow](../src/agent/gifts.py), [catalog filters and preset queries](../src/agent/search.py), [AISUM result fields](aisum-api.md#the-product-object-identical-in-every-tool).
 
+**Status (Nov 8).** Done:
+- The adaptive question and the short answers collect concrete clues (#81).
+- Explicit "no …" feedback stays out of later rounds (#78).
+- The planner and picker see the giver-safe clues, and each reason is tied to one of them.
+- The picker's shortlist takes turns between the round's searches, so one search can't fill it.
+- "They already own …" feedback rules that item out.
+
+Still open: quick feedback choices in the chat, catalog categories chosen from the clues, showing fewer than three when only one or two fit, and the side-by-side test with real model calls.
+
 ## Suggested order
 
 1. Build the fictional quiz and gift cases to reproduce the issues.

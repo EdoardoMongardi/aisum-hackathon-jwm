@@ -25,7 +25,7 @@ from .guard import Busy
 from .safety import avoid_terms, identity_words, scrub, unsafe
 from .search import (NEVER_DOMAINS, OCCASION_WORDS, Candidate, Sleep, Window,
                      clean_queries, fallback_queries, occasion_theme, price_window, rank, screen,
-                     search_all, search_depth, skips_text, widen_domains, widest_min)
+                     search_all, search_depth, skips_text, spread, widen_domains, widest_min)
 
 LLM_TIMEOUT_S = 10
 MAX_CANDIDATES = 12       # products the model sees
@@ -41,9 +41,29 @@ _EXCLUDE_FEEDBACK = re.compile(
 )
 
 
+_ALREADY_OWN = re.compile(
+    r"(?:^|[;.!,]\s*)\s*(?:(?:they|she|he|we|i)\s+)?already\s+(?:owns?|has|have|got)\s+"
+    r"(.+?)(?=[;.!]|,?\s+(?:but|so|instead)\b|$)",
+    re.I,
+)
+_NOTHING_NAMED = {"one", "it", "this", "that", "these", "those", "them", "plenty", "lots", "everything"}
+
+
 def feedback_exclusions(feedback: str | None) -> set[str]:
-    """Explicit exclusions, kept as phrases so 'no coffee mugs' still allows coffee gear."""
+    """Explicit exclusions, kept as phrases so 'no coffee mugs' still allows coffee gear.
+    'They already own a dripper' counts too; 'they already have one' names nothing."""
     terms = set()
+    for match in _ALREADY_OWN.finditer(feedback or ""):
+        for phrase in re.split(r",|\s+(?:or|and)\s+", match[1], flags=re.I):
+            words = re.findall(r"[^\W_]+", phrase.casefold())
+            while words and words[0] in {"a", "an", "the", "some", "any"}:
+                words.pop(0)
+            term = " ".join(words)
+            if not term or term in _NOTHING_NAMED:
+                continue
+            terms.add(term)
+            if term.endswith("s") and not term.endswith("ss") and len(words[-1]) > 3:
+                terms.add(term[:-1])
     for match in _EXCLUDE_FEEDBACK.finditer(feedback or ""):
         for phrase in re.split(r",|\s+(?:or|and)\s+", match[1], flags=re.I):
             words = re.findall(r"[^\W_]+", phrase.casefold())
@@ -64,7 +84,8 @@ def feedback_exclusions(feedback: str | None) -> set[str]:
 PLAN_SYSTEM = (
     "You are Lofi, a corgi who finds gifts. Write 3 or 4 short product search queries (2 to 6 "
     "words each) for one gift for the person described. Aim each query at a different kind of "
-    "product, based on their concrete safe interests, usage context and preferences. Use the "
+    "product, based on their concrete safe clues, interests, usage context and preferences, and "
+    "tie each query to one specific clue when you can. Use the "
     "Gift Personality as a fallback when details are sparse; an interest does not imply they "
     "need its most obvious product. Do not invent details. At most one query may "
     "follow the occasion theme. Follow the giver's feedback when it is about taste or style. "
@@ -75,8 +96,8 @@ PLAN_SYSTEM = (
 PICK_SYSTEM = (
     "You are Lofi, a chill corgi helping a friend choose a gift. From the products, pick the "
     "number asked for: the best fits for the person, each a different kind of product, at most "
-    "one themed for the occasion. For each, write one reason (at most 20 words) tied to their "
-    "personality or interests. Use only facts in the product name. Never mention prices, deals, "
+    "one themed for the occasion. For each, write one reason (at most 20 words) tied to one "
+    "specific clue or interest about them. Use only facts in the product name. Never mention prices, deals, "
     "shipping, ratings, stock or stores, and never name the person. "
     + lofi_llm.DATA_RULE
     + '\nReply with JSON only: {"picks": [{"p_key": "...", "reason": "..."}]}')
@@ -144,7 +165,8 @@ def _about(ctx: RoundContext, persona: Persona) -> list[str]:
     prof = ctx.recipient.profile
     parts = [f"Gift Personality: {persona.name} ({persona.vibe}). "
              f"Gift category: {persona.gift_category}.",
-             lofi_llm.wrap_data("about_them", {"summary": prof.summary, "interests": prof.traits}),
+             lofi_llm.wrap_data("about_them", {"summary": prof.summary, "clues": prof.hints,
+                                               "interests": prof.traits}),
              lofi_llm.wrap_data("avoid", prof.avoid)]
     theme = occasion_theme(ctx.exchange)
     if theme:
@@ -322,7 +344,7 @@ async def run_round(ctx: RoundContext) -> AsyncIterator[StepEvent | DoneEvent | 
                          "up a round.")
         return
 
-    candidates = rank(candidates, window)[:MAX_CANDIDATES]
+    candidates = spread(rank(candidates, window), window, MAX_CANDIDATES)
     n = min(3, len(candidates))
     yield StepEvent(text=f"Picking the best {n} for them…")
     pick = None
