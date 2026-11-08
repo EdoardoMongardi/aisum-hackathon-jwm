@@ -101,7 +101,7 @@ Owners are assigned at kickoff.
 | `src/store/` | `Store` interface; `MemoryStore` (tests, local) and `FirestoreStore` (Cloud Run) | Edoardo (A) |
 | `src/agent/__init__.py`, `src/agent/safety.py`, `src/agent/guard.py` | Lofi package, gift and text safety checks, and protection against duplicate work | B |
 | `src/agent/questionnaire.py`, `tests/test_questionnaire.py` | Version two question copy, strict scale validation, preferences, migration and privacy regressions | B/D |
-| `static/css/quiz.css`, `tests/questionnaire_ui.mjs`, `tests/test_questionnaire_frontend.py` | Campfire-compatible rating and text controls with interaction regressions | C/D |
+| `static/css/quiz.css`, `tests/questionnaire_ui.mjs`, `tests/questionnaire_flow.mjs`, `tests/test_questionnaire_frontend.py` | Campfire-compatible controls, retry and budget handoff regressions | C/D |
 | `src/agent/quiz_steps.py`, `tests/test_quiz_steps.py`, `tests/lofi_support.py` | Lofi's quiz questions, answer rules, and shared test helpers | B |
 | `src/agent/profile.py`, `tests/test_profile.py` | Lofi's Gift Personality card and notes shared with the giver | B |
 | `src/agent/quiz.py`, `tests/test_quiz.py` | Lofi's quiz progress, follow-up question, and card completion | B |

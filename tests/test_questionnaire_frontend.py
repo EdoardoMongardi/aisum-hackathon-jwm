@@ -10,12 +10,13 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_questionnaire_controls():
+@pytest.mark.parametrize("script", ["tests/questionnaire_ui.mjs", "tests/questionnaire_flow.mjs"])
+def test_questionnaire_frontend(script):
     node = shutil.which("node")
     if not node:
         pytest.skip("Node is required for frontend control tests")
     result = subprocess.run(
-        [node, "--experimental-vm-modules", "tests/questionnaire_ui.mjs"],
+        [node, "--experimental-vm-modules", script],
         cwd=ROOT,
         capture_output=True,
         text=True,

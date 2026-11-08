@@ -1,6 +1,6 @@
 # Questionnaire integration
 
-Implemented on `wayne/quiz-questionnaire-ui`, based on `main` at `cf99614`.
+Implemented on `wayne/quiz-questionnaire-ui`, updated from `main` at `e456c97`.
 The branch is for review; it has not been merged or deployed.
 
 ## Behavior
@@ -12,6 +12,8 @@ The branch is for review; it has not been merged or deployed.
   Interests do not determine a product or a personality score on their own.
 - Explicit exclusion chips remain effective even if the model omits them.
 - Existing eight-step sessions resume unchanged. Stored cards can still be reused.
+- Saving keeps input controls mounted; a failed request preserves the typed answer.
+  Only one answer can be submitted at a time.
 - The current campfire chat, Nunito typography, theme tokens, Lofi animation,
   budget vote and gift-day confirmation remain the presentation framework.
   Additional styles are scoped to `.questionnaire-ui` in `quiz.css`.
@@ -23,7 +25,8 @@ The branch is for review; it has not been merged or deployed.
   legacy resume, reused cards, privacy filtering, fallback behavior, exclusion
   enforcement and bounded follow-up/finalization calls.
 - JavaScript interaction checks: empty selection, levels 1 and 10, Depends,
-  two-interest limit and mutually exclusive No restrictions.
+  two-interest limit, mutually exclusive No restrictions, request failures,
+  duplicate taps, budget handoff, card completion and legacy answer versions.
 - Local browser fixture: completed the questionnaire through budget selection,
   gift-day confirmation and card completion; checked refresh resume, free-text
   typing and selected states. All backend work used in-memory test doubles.

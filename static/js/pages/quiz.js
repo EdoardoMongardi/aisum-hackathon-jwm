@@ -55,7 +55,7 @@ export function Quiz({ ex, onDone, onEx, onBack }) {
     setError(null);
     setChat((c) => [...c, { who: 'lofi', text: asked.text, final: asked.step === asked.total },
       { who: 'me', text: shown }]);
-    setQuestion(null);
+    // Keep the controls mounted while saving so a failed request preserves typed text.
     try {
       const out = await api.post(path, { step: asked.step, answer: value, version: asked.version || 1 });
       if (id !== requestId.current) return;
@@ -80,9 +80,10 @@ export function Quiz({ ex, onDone, onEx, onBack }) {
   }
   const recent = chat.slice(-2);
   const finalizing = busy && chat[chat.length - 2]?.final;
-  const label = question
-    ? `Question ${question.step} of ${question.total} · about ${question.estimated_minutes || 2} minutes`
-    : finalizing ? "Lofi's putting the little details together…" : 'Lofi is listening…';
+  const label = busy
+    ? finalizing ? "Lofi's putting the little details together…" : 'Lofi is listening…'
+    : question ? `Question ${question.step} of ${question.total} · about ${question.estimated_minutes || 2} minutes`
+      : 'Lofi is listening…';
   return html`<${ChatShell} step=${question ? question.step : 1} total=${question ? question.total : 15}
     label=${label} onBack=${onBack} short=${question?.kind === 'scale'} talkKey=${question ? question.step : 'wait'}>
     <div class="questionnaire-ui">
