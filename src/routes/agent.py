@@ -10,10 +10,10 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
-from ..agent import ask, gifts, quiz
+from ..agent import ask, favorites, gifts, quiz
 from ..auth import require_user
-from ..schemas import (ErrorEvent, QuestionIn, QuestionOut, QuizAnswerIn, QuizOut, RoundIn,
-                       RoundOut)
+from ..schemas import (ErrorEvent, FavoriteIn, QuestionIn, QuestionOut, QuizAnswerIn, QuizOut,
+                       RoundIn, RoundOut)
 
 log = logging.getLogger("corgift.lofi")
 router = APIRouter(prefix="/api")
@@ -69,3 +69,15 @@ async def post_question(exchange_id: str, body: QuestionIn, request: Request,
                         user=Depends(require_user)):
     s = request.app.state
     return await ask.ask_lofi(s.store, s.llm, s.clock, exchange_id, user.uid, body.question)
+
+
+@router.post("/exchanges/{exchange_id}/favorites", response_model=list[str])
+def post_favorite(exchange_id: str, body: FavoriteIn, request: Request,
+                  user=Depends(require_user)):
+    return favorites.set_favorite(request.app.state.store, exchange_id, user.uid, body.p_key,
+                                  body.saved)
+
+
+@router.get("/exchanges/{exchange_id}/favorites", response_model=list[str])
+def get_favorites(exchange_id: str, request: Request, user=Depends(require_user)):
+    return favorites.list_favorites(request.app.state.store, exchange_id, user.uid)
