@@ -12,9 +12,9 @@ from typing import AsyncIterator, Callable
 from starlette.concurrency import run_in_threadpool
 
 from ..catalog import PERSONA_BY_KEY, Persona
-from ..errors import (CorgiftError, LimitReached, NoAmountYet, NotDrawn, NotFound, NotMember,
-                      QuizNotDone)
-from ..limits import ROUNDS_PER_GIVER, budget_low
+from ..errors import (CorgiftError, LimitReached, LofiUnavailable, NoAmountYet, NotDrawn,
+                      NotFound, NotMember, QuizNotDone)
+from ..limits import RETIRED_MESSAGE, ROUNDS_PER_GIVER, budget_low, lofi_retired
 from ..models import ExchangeDoc, MemberDoc, Product, Round
 from ..schemas import DoneEvent, ErrorEvent, RoundOut, StepEvent
 from . import llm as lofi_llm
@@ -84,6 +84,8 @@ def load_giver(store, exchange_id: str, uid: str) -> tuple[ExchangeDoc, MemberDo
 def start_round(store, llm, mcp, clock, exchange_id: str, uid: str, feedback: str | None = None,
                 sleep: Sleep = asyncio.sleep) -> RoundContext:
     """Every check that needs no model call, so refusals cost nothing."""
+    if lofi_retired(clock):   # AISUM's keys have ended: no model or catalog calls
+        raise LofiUnavailable(RETIRED_MESSAGE)
     ex, giver, recipient = load_giver(store, exchange_id, uid)
     if giver.amount is None:
         raise NoAmountYet("Pick and scratch your ticket first!")
@@ -207,6 +209,9 @@ def _add_round(m: MemberDoc, new: Round) -> MemberDoc:
 
 
 async def run_round(ctx: RoundContext) -> AsyncIterator[StepEvent | DoneEvent | ErrorEvent]:
+    if lofi_retired(ctx.clock):
+        yield ErrorEvent(code="LOFI_UNAVAILABLE", message=RETIRED_MESSAGE)
+        return
     ex, giver, prof = ctx.exchange, ctx.giver, ctx.recipient.profile
     persona = PERSONA_BY_KEY.get(prof.type, PERSONA_BY_KEY["golden_retriever"])
     number = len(giver.rounds) + 1
@@ -233,8 +238,11 @@ async def run_round(ctx: RoundContext) -> AsyncIterator[StepEvent | DoneEvent | 
     domains = tuple(d for d in persona.domains if d not in NEVER_DOMAINS)
 
     yield StepEvent(text=f"Looking for {lane} at {window.text()}…")
-    items, failed = await search_all(ctx.mcp, queries, window, domains, ctx.sleep)
+    items, failed = await search_all(ctx.mcp, queries, window, domains, ctx.sleep, clock=ctx.clock)
     if failed == len(queries):
+        if lofi_retired(ctx.clock):
+            yield ErrorEvent(code="LOFI_UNAVAILABLE", message=RETIRED_MESSAGE)
+            return
         yield ErrorEvent(code="LOFI_UNAVAILABLE", message="Lofi's nose is busy right now. "
                          "Try again in a minute: this didn't use up a round.")
         return
@@ -245,7 +253,7 @@ async def run_round(ctx: RoundContext) -> AsyncIterator[StepEvent | DoneEvent | 
         wider = widen_domains(domains)
         if wider != domains:
             yield StepEvent(text="Not enough yet. Checking related categories…")
-            more, _ = await search_all(ctx.mcp, queries, window, wider, ctx.sleep)
+            more, _ = await search_all(ctx.mcp, queries, window, wider, ctx.sleep, clock=ctx.clock)
             items, domains = items + more, wider
             candidates, _ = screen(items, window, avoid, seen, seen_names=seen_names)
             changed.append("looked in related categories")
@@ -254,7 +262,7 @@ async def run_round(ctx: RoundContext) -> AsyncIterator[StepEvent | DoneEvent | 
         if lowest < window.lo:
             lower = Window(lowest, window.hi)
             yield StepEvent(text=f"Still thin. Trying {lower.text()}…")
-            more, _ = await search_all(ctx.mcp, queries, lower, domains, ctx.sleep)
+            more, _ = await search_all(ctx.mcp, queries, lower, domains, ctx.sleep, clock=ctx.clock)
             items = items + more
             candidates, _ = screen(items, lower, avoid, seen, seen_names=seen_names)
             changed.append(f"went down to {lower.text()}")

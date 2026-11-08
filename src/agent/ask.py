@@ -7,8 +7,8 @@ import re
 
 from starlette.concurrency import run_in_threadpool
 
-from ..errors import CorgiftError, LimitReached
-from ..limits import QUESTIONS_PER_GIVER
+from ..errors import CorgiftError, LimitReached, LofiUnavailable
+from ..limits import QUESTIONS_PER_GIVER, RETIRED_MESSAGE, lofi_retired
 from ..models import MemberDoc, Profile
 from ..schemas import QuestionOut
 from . import llm as lofi_llm
@@ -72,6 +72,8 @@ def clean_answer(data, identity: list[str]) -> str | None:
 
 
 async def ask_lofi(store, llm, clock, exchange_id: str, uid: str, question: str) -> QuestionOut:
+    if lofi_retired(clock):   # AISUM's keys have ended: no model call, no question counted
+        raise LofiUnavailable(RETIRED_MESSAGE)
     _, _, recipient = await run_in_threadpool(load_giver, store, exchange_id, uid)
     key = (exchange_id, uid)
     if not QUESTIONS_BUSY.try_start(key):

@@ -107,6 +107,7 @@ Owners are assigned at kickoff.
 | `src/agent/ask.py`, `tests/test_ask_lofi.py` | Questions about the mystery recipient and the per-giver question limit | B |
 | `src/agent/favorites.py`, `tests/test_favorites.py` | Save, remove, and list gifts previously shown to a giver | B |
 | `src/agent/reuse.py`, `tests/test_quiz_reuse.py` | Reuse a participant's own personality card across exchanges | B |
+| `tests/test_lofi_retired.py` | Checks Lofi's seasonal cutoff for model and catalog calls | B |
 | `src/agent/llm.py`, `tests/test_lofi_llm.py` | Lofi's budgeted model calls, JSON parsing, and fallback checks | B |
 | `tests/test_lofi_safety.py` | Checks Lofi's safety rules and duplicate-work guard | B |
 | `src/views.py` | Builds every exchange response and every public card (`card_out`, `shared_card_out`); the privacy rules live here | Edoardo (A) |
