@@ -4,12 +4,17 @@ Routes that wait on Lofi are async and reach the store through run_in_threadpool
 with nothing to wait on are plain def, so FastAPI runs them in its thread pool."""
 from __future__ import annotations
 
+import logging
+
 from fastapi import APIRouter, Depends, Request
+from fastapi.responses import StreamingResponse
+from starlette.concurrency import run_in_threadpool
 
-from ..agent import quiz
+from ..agent import gifts, quiz
 from ..auth import require_user
-from ..schemas import QuizAnswerIn, QuizOut
+from ..schemas import ErrorEvent, QuizAnswerIn, QuizOut, RoundIn, RoundOut
 
+log = logging.getLogger("corgift.lofi")
 router = APIRouter(prefix="/api")
 
 
@@ -19,3 +24,40 @@ async def post_quiz(exchange_id: str, body: QuizAnswerIn, request: Request,
     """Step 0 loads or resumes the quiz (there is no GET quiz route); steps 1-8 answer."""
     s = request.app.state
     return await quiz.answer(s.store, s.llm, s.clock, exchange_id, user.uid, body)
+
+
+@router.get("/exchanges/{exchange_id}/rounds", response_model=list[RoundOut])
+def get_rounds(exchange_id: str, request: Request, user=Depends(require_user)):
+    return gifts.list_rounds(request.app.state.store, exchange_id, user.uid)
+
+
+@router.post("/exchanges/{exchange_id}/rounds")
+async def post_round(exchange_id: str, request: Request, body: RoundIn | None = None,
+                     user=Depends(require_user)):
+    """An event stream: StepEvents, then one DoneEvent or ErrorEvent, one JSON per data line.
+    Refusals (no ticket yet, 3 rounds used, a round already running) are normal JSON errors."""
+    s = request.app.state
+    key = (exchange_id, user.uid)
+    if not gifts.ROUNDS_BUSY.try_start(key):
+        raise gifts.RoundBusy("Lofi is still searching. Hang on a few seconds!")
+    try:
+        ctx = await run_in_threadpool(gifts.start_round, s.store, s.llm, s.mcp, s.clock,
+                                      exchange_id, user.uid, body.feedback if body else None)
+    except BaseException:
+        gifts.ROUNDS_BUSY.done(key)
+        raise
+    return StreamingResponse(_events(ctx, key), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+async def _events(ctx: gifts.RoundContext, key: tuple):
+    try:
+        async for event in gifts.run_round(ctx):
+            yield f"data: {event.model_dump_json()}\n\n"
+    except Exception as e:
+        log.warning("lofi round failed (%s)", type(e).__name__)
+        error = ErrorEvent(code="LOFI_UNAVAILABLE", message="Something went wrong on Lofi's "
+                           "side. Try again: this didn't use up a round.")
+        yield f"data: {error.model_dump_json()}\n\n"
+    finally:
+        gifts.ROUNDS_BUSY.done(key)
