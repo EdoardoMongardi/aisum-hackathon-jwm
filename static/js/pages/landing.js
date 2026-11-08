@@ -105,9 +105,13 @@ function SignedOut({ meta }) {
 export function LandingPage() {
   const auth = useAuth();
   const { meta } = useMeta();
+  // home__art is the campfire picture beside the words on a laptop (laptop.css); phones hide it.
   return html`<section class="home">
     <${Backdrop} />
-    ${auth.user ? html`<${SignedIn} auth=${auth} meta=${meta} />` : html`<${SignedOut} meta=${meta} />`}
-    ${auth.user && html`<div class="home__notice"><${NoticeLine} /></div>`}
+    <div class="home__main">
+      ${auth.user ? html`<${SignedIn} auth=${auth} meta=${meta} />` : html`<${SignedOut} meta=${meta} />`}
+      ${auth.user && html`<div class="home__notice"><${NoticeLine} /></div>`}
+    </div>
+    <div class="home__art" aria-hidden="true"></div>
   </section>`;
 }

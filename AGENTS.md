@@ -136,6 +136,7 @@ Owners are assigned at kickoff.
 | `static/js/components/`, `static/css/components.css`, `static/dev.html`, `scripts/preview_components.py` | D2 visual components and isolated preview; production UI module belongs to C | D |
 | `static/css/campfire.css`, `static/img/campfire/`, `static/img/lofi-sitting.jpg`, `static/js/components/CampfireScene.js`, `static/js/lib/campfire.js` | The campfire redesign: the night scene with 16 grass seats (eggs that crack before the draw, everyone's faces after), Lofi's expressions, and the words for each seat | Edoardo (A) |
 | `static/js/pages/campfire.js`, `intro.js`, `chat.js`, `roster.js`, `homeart.js`, `createsteps.js` | Campfire pages: the HUD and Lofi's dialog, the welcome, the face-to-face chat, who's here and invites, Home's drawings, the 3 setup steps | Edoardo (A) |
+| `static/css/laptop.css`, `static/js/lib/pointer.js` | The laptop and desktop layout (900px and wider): the scene or Lofi beside the dialog, gift ideas beside the friend and Ask Lofi, hover effects; `MOUSE` switches "tap" and "finger" wording to click and mouse | Edoardo (A) |
 | `src/notify/email.py`, `tests/test_email.py` | D7 email templates and lazy Gmail sender | D |
 | `src/routes/internal.py`, `.github/workflows/tick.yml`, `scripts/run_tick.py` | D9 secret-authenticated tick and opt-in hourly scheduler | D |
 | `src/notify/tick.py`, `tests/test_tick.py` | D8 reveal-email sweep, atomic daily slots and bounded work; activation pending | D |

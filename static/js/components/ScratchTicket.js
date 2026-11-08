@@ -1,5 +1,6 @@
 import { html, useCallback, useEffect, useRef, useState } from '../ui.js';
 import { TIERS, money } from './tiers.js';
+import { MOUSE } from '../lib/pointer.js';
 
 const BRUSH = 24;            // brush radius, CSS px
 const GRID_X = 24;
@@ -133,6 +134,6 @@ export function ScratchTicket({ tier, amount, onRevealed, revealed: startReveale
       <p class="sr-only" aria-live="polite">${revealed ? `You got ${label}: ${money(amount)}` : ''}</p>
       ${revealed
         ? null
-        : html`<button type="button" class="btn btn--ghost scratch__tap" onClick=${reveal}>Tap to reveal</button>`}
+        : html`<button type="button" class="btn btn--ghost scratch__tap" onClick=${reveal}>${MOUSE ? 'Click' : 'Tap'} to reveal</button>`}
     </div>`;
 }

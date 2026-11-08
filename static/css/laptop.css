@@ -1,0 +1,116 @@
+/* Laptops and desktops: the same campfire night, laid out for a wide screen. The layout rules
+   sit inside min-width: 900px, so phones keep the layout in the other files. Hover effects
+   are for mouse pointers only. */
+@media (min-width: 900px) {
+  /* The campfire pages use the whole window; the rest get a roomier column. */
+  .page { max-width: 640px; }
+  .page--bare { max-width: none; padding: 0; }
+
+  /* The scene's own colors, blurred, fill the window behind every campfire page. */
+  .scene-page, .chat-page, .night-page, .home { isolation: isolate; }
+  .scene-page::before, .chat-page::before, .night-page::before, .home::before {
+    content: ""; position: fixed; inset: -60px; height: auto; z-index: -1; pointer-events: none;
+    background: url("/static/img/campfire/scene-smile.jpg") center / cover;
+    filter: blur(44px) saturate(1.15) brightness(.42);
+  }
+  .home::before { background-image: url("/static/img/campfire/scene-wave.jpg"); }
+
+  /* A framed picture: the campfire scene, Lofi up close, or the welcome picture. */
+  .scene-page__scene, .chat-hero, .home__art {
+    border-radius: 36px; overflow: hidden; background: var(--moss);
+    box-shadow: 0 0 0 3px rgba(244, 217, 168, .32), 0 26px 60px rgba(0, 0, 0, .5);
+  }
+
+  /* ---------- a campfire: the scene on the left, Lofi's dialog on the right ---------- */
+  /* Widths are worked out once on the page (cqw there is the window's width); the pictures
+     fill their column. */
+  .scene-page {
+    --dlg: clamp(360px, 34cqw, 500px);
+    --gap: clamp(28px, 3cqw, 48px);
+    --scene-w: min(calc((100svh - 48px) * 390 / 414), calc(100cqw - 64px - var(--dlg) - var(--gap)), 900px);
+    margin: 0; min-height: 100svh; padding: 24px 32px;
+    display: grid; grid-template-columns: var(--scene-w) var(--dlg); grid-template-areas: "scene dialog";
+    justify-content: center; align-content: center; column-gap: var(--gap);
+    background: var(--night-deep);
+  }
+  .scene-page__hills { display: none; }
+  .scene-page__scene {
+    grid-area: scene; align-self: start; position: sticky; top: 24px; width: 100%;
+  }
+  .scene-page > .hud { grid-area: scene; align-self: start; position: sticky; top: 38px; margin: 14px 14px 0; }
+  .scene-page__dialog { grid-area: dialog; align-self: center; margin: 0; padding: 18px 0 8px; gap: 16px; }
+
+  /* ---------- Lofi's chat: Lofi up close on the left, the questions on the right ---------- */
+  .chat-page {
+    --col: clamp(400px, 38cqw, 560px);
+    --gap: clamp(28px, 3cqw, 48px);
+    --hero-w: min(calc((100svh - 48px) * .8), calc(100cqw - 64px - var(--col) - var(--gap)), 700px);
+    margin: 0; min-height: 100svh; padding: 24px 32px;
+    display: grid; grid-template-columns: var(--hero-w) var(--col); grid-template-areas: "hero col";
+    justify-content: center; align-content: center; column-gap: var(--gap);
+    background: var(--night-deep);
+  }
+  .chat-hero, .chat-page--short .chat-hero {
+    grid-area: hero; align-self: start; position: sticky; top: 24px; margin: 0;
+    width: 100%; height: calc(100svh - 48px); -webkit-mask-image: none; mask-image: none;
+  }
+  .chat-hero img, .chat-page--short .chat-hero img {
+    left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; object-position: 64% 58%;
+  }
+  .chat-hud { grid-area: hero; align-self: start; position: sticky; top: 38px; left: auto; right: auto; margin: 14px 14px 0; }
+  /* the square picture fills the frame's height, so Lofi's ear sits at a fixed share of it */
+  .chat-emote { grid-area: hero; left: calc(64% - (100svh - 48px) * .14); top: calc((100svh - 48px) * .35); }
+  .chat-col { grid-area: col; align-self: center; margin: 0; padding: 8px 0; gap: 12px; }
+  .chat-q::before { top: 24px; left: -7px; }   /* the bubble points at Lofi, on its left */
+
+  /* ---------- the night pages: your ticket, setup, invites ---------- */
+  .night-page { margin: 0 auto; width: min(600px, 100%); min-height: 100svh; padding: 40px 0 48px; background: none; }
+  .night-page--scratch > .btn-primary, .setup-nav { margin-top: 6px; }
+  .night-page--scratch > .ticket-card { max-width: 400px; }
+
+  /* Your mystery friend: the gift ideas in the main column; who they are and Ask Lofi beside them,
+     so More ideas and Ask Lofi both show without scrolling. */
+  .recipient { width: min(1160px, 100% - 64px); }
+  .recipient__cols { display: grid; grid-template-columns: minmax(0, 1fr) clamp(320px, 31%, 380px);
+    grid-template-areas: "main about" "main side"; grid-template-rows: auto 1fr; gap: 16px 28px; align-items: start; }
+  .recipient__about, .recipient__main, .recipient__side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .recipient__about { grid-area: about; }
+  .recipient__main { grid-area: main; }
+  .recipient__side { grid-area: side; position: sticky; top: 24px; }
+  .hint-chips--row { flex-wrap: wrap; margin: 0; padding: 0; overflow: visible; }
+  .hint-chips--row li { white-space: normal; }
+  /* every idea in a round sits side by side, no sideways scrolling */
+  .gift-row { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; padding: 2px 0 6px;
+    overflow: visible; scroll-snap-type: none; }
+  .fold > .gift-row { padding: 2px 12px 12px; }
+  .gift-row .product-card__img { height: 150px; }
+  .gift-row .product-card__name { font-size: 14px; }
+
+  /* ---------- home and the welcome page: the words on the left, the campfire on the right ---------- */
+  .home {
+    margin: 0 auto; max-width: 1280px; min-height: 100svh; overflow: visible;
+    padding: 104px clamp(32px, 5cqw, 80px) 40px;
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: clamp(32px, 5cqw, 80px);
+    align-items: center; background: none;
+  }
+  .home__bg { display: none; }
+  .home .home__head { position: absolute; top: 28px; left: clamp(32px, 5cqw, 80px); right: clamp(32px, 5cqw, 80px); }
+  .home__head .brand { font-size: 16px; }
+  .home > .home__main { position: static; display: flex; flex-direction: column; gap: 14px; min-width: 0; width: 100%;
+    max-width: 560px; justify-self: end; }
+  .home__art { display: block; justify-self: start; position: sticky; top: 104px; align-self: center;
+    width: min(100%, calc((100svh - 144px) * 390 / 414)); aspect-ratio: 390 / 414;
+    background: url("/static/img/campfire/scene-wave.jpg") center / cover; }
+  .home__hello { min-height: 0; }
+}
+
+/* Mouse pointers: things you can click react when the pointer is on them. */
+@media (hover: hover) and (pointer: fine) {
+  .btn, .chip, .option-card, .campfire-card, .stepper__btn, .product-card, .fold > summary, .hud__home,
+  .night-head__back { transition: transform .12s ease, filter .12s ease, background-color .12s ease; }
+  .btn:hover:not(:disabled), .chip:hover, .option-card:hover, .stepper__btn:hover, .hud__home:hover,
+  .night-head__back:hover { transform: translateY(-1px); filter: brightness(1.04); }
+  .campfire-card:hover, .product-card:hover { transform: translateY(-2px); }
+  .fold > summary:hover { background: rgba(255, 248, 240, .06); }
+  .btn:active:not(:disabled), .stepper__btn:active { transform: translateY(2px); }
+}
