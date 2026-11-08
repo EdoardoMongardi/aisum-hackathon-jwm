@@ -2,10 +2,10 @@ import asyncio
 
 import pytest
 
-from src.agent import gifts
-from src.errors import LimitReached, NoAmountYet, NotMember
+from src.agent import gifts, search
+from src.errors import NoAmountYet, NotMember
 from src.mcp_client import McpError
-from src.models import QuizTurn
+from src.models import Product, QuizTurn, Round
 from src.schemas import DoneEvent, ErrorEvent, StepEvent
 from tests.fakes import FakeLLM, FakeMCP, product, reply
 from tests.lofi_support import clock, drawn_exchange
@@ -53,7 +53,7 @@ def test_round_one_shows_three_catalog_products_in_the_window():
     assert rnd.products[2].reason.startswith("Lofi's Iced Coffee Era pick")
     assert rnd.products[0].click_url == "https://shop.example/k1?tag=aff"
     assert rnd.products[0].name == "Glass Cold Brew Coffee Maker" and rnd.products[0].price == 58
-    assert rnd.number == 1 and rnd.rounds_left == 2 and rnd.changed is None
+    assert rnd.number == 1 and rnd.changed is None
     assert [c[1]["query"] for c in mcp.calls] == ["cold brew gear", "coffee mug", "milk frother"]
     assert all(c[1]["min_price"] == 51.0 and c[1]["max_price"] == 60.0 for c in mcp.calls)
     assert all(c[1]["domain"] == ["kitchen"] for c in mcp.calls)
@@ -99,7 +99,7 @@ def test_later_rounds_skip_shown_products_and_follow_feedback():
     mcp.products = [dict(COFFEE[0], p_key="new-listing"), *COFFEE]
     llm = FakeLLM([PLAN, picks()])
     rnd = done(run(store, llm, mcp, feedback="more fun, less practical")).round
-    assert rnd.number == 2 and rnd.rounds_left == 1
+    assert rnd.number == 2
     assert {p.p_key for p in rnd.products} == {"k4", "k5", "k6"}
     plan_prompt = llm.calls[0]["messages"][1]["content"]
     assert '<data name="giver_feedback">\nmore fun, less practical' in plan_prompt
@@ -107,13 +107,51 @@ def test_later_rounds_skip_shown_products_and_follow_feedback():
     assert store.get_member("ex1", "org").rounds[1].feedback == "more fun, less practical"
 
 
-def test_three_rounds_is_the_limit():
+def test_rounds_never_run_out():
     store, mcp = drawn_exchange(amount=60), FakeMCP(COFFEE + HOME)
     for _ in range(3):
         done(run(store, FakeLLM([reply("junk"), reply("junk")]), mcp))
     assert store.get_member("ex1", "org").rounds[2].changed == "Lofi looked in related categories."
-    with pytest.raises(LimitReached):
-        run(store, FakeLLM([]), mcp)
+    fresh = [product(f"n{i}", f"New Kitchen Find {i}", 55, "kitchen") for i in range(3)]
+    later = FakeMCP(COFFEE + HOME + fresh)
+    rnd = done(run(store, FakeLLM([reply("junk"), reply("junk")]), later)).round
+    assert rnd.number == 4 and {p.p_key for p in rnd.products} == {"n0", "n1", "n2"}
+    assert all(c[1]["top_k"] == 20 for c in later.calls)     # round 4 digs deeper
+
+
+def old_round(number: int, names: list[str]) -> Round:
+    return Round(number=number, created_at=clock(), products=[
+        Product(p_key=f"old-{n}", name=n, price=55, image_url="https://img.example/old.jpg",
+                click_url="https://shop.example/old", reason="An earlier idea.") for n in names])
+
+
+def test_the_planner_sees_only_the_latest_shown_gifts():
+    store = drawn_exchange(amount=60)
+    rounds = [old_round(i + 1, [f"Gift A{3 * i + j:02}" for j in range(3)]) for i in range(12)]
+    store.update_member("ex1", "org", lambda ex, m: m.model_copy(update={"rounds": rounds}))
+    llm = FakeLLM([PLAN, picks()])
+    rnd = done(run(store, llm, FakeMCP(COFFEE))).round
+    prompt = llm.calls[0]["messages"][1]["content"]
+    assert "Gift A35" in prompt and "Gift A06" in prompt and "Gift A05" not in prompt
+    assert rnd.number == 13
+
+
+def test_old_rounds_leave_storage_but_saved_gifts_stay():
+    rounds = [old_round(i + 1, [f"Gift A{3 * i + j:02}" for j in range(3)]) for i in range(31)]
+    assert [r.number for r in gifts.kept_rounds(rounds, [])] == list(range(2, 32))
+    assert [r.number for r in gifts.kept_rounds(rounds, ["old-Gift A01"])] == list(range(1, 32))
+    assert gifts.next_number([old_round(5, []), old_round(9, [])]) == 10   # never reused
+
+
+def test_later_rounds_dig_deeper_and_rotate_go_to_searches():
+    assert [search.search_depth(n) for n in (1, 3, 4, 5, 10, 40)] == [15, 15, 20, 25, 50, 50]
+    store = drawn_exchange(amount=60)
+    store.set_runtime({"budget_low": True})        # Lofi's go-to searches only
+    first, second = FakeMCP(COFFEE), FakeMCP(COFFEE)
+    done(run(store, FakeLLM([]), first))
+    done(run(store, FakeLLM([]), second))
+    q1, q2 = [c[1]["query"] for c in first.calls], [c[1]["query"] for c in second.calls]
+    assert q1[0] == "cold brew coffee maker" and q2 != q1
 
 
 def test_widening_tries_related_categories_then_a_lower_price_never_more():

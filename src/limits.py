@@ -1,5 +1,6 @@
-"""Spending limits: per-person daily model calls, round and question caps, and the
-low-budget switch that sends Lofi to its fixed versions (Q7, G12)."""
+"""Spending limits: per-person daily model calls, the question cap, how many gift rounds
+are stored, and the low-budget switch that sends Lofi to its fixed versions (Q7, G12).
+Gift rounds never run out: past the daily model calls they use Lofi's go-to searches."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -10,7 +11,7 @@ from .domain.dates import KEYS_END
 from .store.base import Store
 
 LLM_CALLS_PER_DAY = 25      # per person, all exchanges together (overview section 7)
-ROUNDS_PER_GIVER = 3        # G2
+ROUNDS_KEPT = 30            # gift rounds stored per giver; rounds with a saved gift stay too
 QUESTIONS_PER_GIVER = 5     # H3
 
 

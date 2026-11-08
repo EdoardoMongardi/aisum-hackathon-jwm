@@ -66,7 +66,7 @@ export function Recipient({ ex, onEx, onBack }) {
     <${NameReveal} exchangeId=${id} name=${r.name} />
     <${Friend} r=${r} ticket=${ex.me.ticket} />
     <${LofiSays} size="small">${r.summary}</${LofiSays}>
-    ${r.hints.length > 0 && html`<ul class="hint-chips">${r.hints.map((hint, i) => html`<li key=${i}>${hint}</li>`)}</ul>`}
+    ${r.hints.length > 0 && html`<ul class="hint-chips hint-chips--row" aria-label="What they might like">${r.hints.map((hint, i) => html`<li key=${i}>${hint}</li>`)}</ul>`}
     ${r.avoid.length > 0 && html`<p class="avoid-line"><${ShieldIcon} /> Please avoid: ${r.avoid.join(', ')}</p>`}
     <${Rounds} ex=${ex} />
     <${AskLofi} ex=${ex} />
