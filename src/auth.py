@@ -30,11 +30,11 @@ class User:
     last_initial: str = ""     # "R" for "Sam Rivera"; tells two Sams apart in one exchange
 
 
-def first_name_from(name: str | None, email: str | None) -> str:
-    """The first word of the Google name, else the start of the email, at most 20 characters."""
+def first_name_from(name: str | None) -> str:
+    """The first word of the Google name, at most 20 characters, else "Friend". Never the
+    email: other members and the public invite preview see this name."""
     words = (name or "").split()
-    first = words[0] if words else (email or "").split("@")[0]
-    return (first or "Friend")[:20]
+    return (words[0] if words else "Friend")[:20]
 
 
 def last_initial_from(name: str | None) -> str:
@@ -62,5 +62,5 @@ def require_user(authorization: str = Header(default="")) -> User:
     if (claims.get("firebase") or {}).get("sign_in_provider") != "google.com":
         raise HTTPException(401, "Please sign in with Google.")
     return User(uid=claims["sub"], email=claims.get("email", ""),
-                first_name=first_name_from(claims.get("name"), claims.get("email")),
+                first_name=first_name_from(claims.get("name")),
                 last_initial=last_initial_from(claims.get("name")))

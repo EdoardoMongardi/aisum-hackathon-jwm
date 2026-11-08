@@ -106,10 +106,9 @@ def test_a_busy_database_asks_to_try_again(llm, mcp, clock, error):
 
 
 def test_first_name_from_google_profile():
-    assert auth.first_name_from("Lily Chen", "lily@nyu.edu") == "Lily"
-    assert auth.first_name_from(None, "mia.w@nyu.edu") == "mia.w"
-    assert auth.first_name_from("", "") == "Friend"
-    assert len(auth.first_name_from("A" * 50, None)) == 20
+    assert auth.first_name_from("Lily Chen") == "Lily"
+    assert auth.first_name_from(None) == auth.first_name_from("  ") == "Friend"
+    assert len(auth.first_name_from("A" * 50)) == 20
     assert auth.last_initial_from("Sam van Rivera") == "R"
     assert auth.last_initial_from("Sam") == auth.last_initial_from(None) == ""
 
@@ -122,6 +121,8 @@ def test_only_google_sign_in_is_accepted(monkeypatch):
               "firebase": {"sign_in_provider": "google.com"}}
     monkeypatch.setattr(auth.jwt, "decode", lambda *a, **k: dict(claims))
     assert auth.require_user("Bearer t") == auth.User("u1", "lily@nyu.edu", "Lily", "C")
+    del claims["name"]                   # others see this name: never the email's start
+    assert auth.require_user("Bearer t").first_name == "Friend"
     claims["firebase"] = {"sign_in_provider": "anonymous"}
     try:
         auth.require_user("Bearer t")
