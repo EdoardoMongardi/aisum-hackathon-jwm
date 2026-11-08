@@ -119,3 +119,33 @@ def exchange_view(st: Store, exchange_id: str, uid: str) -> ExchangeOut:
     tickets = st.list_tickets(exchange_id) if ex.status == "drawn" and ex.tiers else []
     my_card = st.get_card(me.card_id) if me.card_id else None
     return exchange_out(ex, members, tickets, me, my_card)
+
+
+# The giver's view of their mystery recipient (Task A7).
+from datetime import datetime  # noqa: E402
+
+from .catalog import BROAD_KEYS  # noqa: E402
+from .domain.dates import name_reveal_at  # noqa: E402
+from .models import Profile  # noqa: E402
+from .schemas import RecipientOut  # noqa: E402
+
+# Only used if a recipient somehow has no profile: the draw waits for every quiz.
+_NO_PROFILE = Profile(
+    type=BROAD_KEYS[0], personal_line="",
+    summary="Sunny and easy to please: think fun, cozy crowd-pleasers.",
+    hints=["Loves a good hangout", "Into cozy things", "Happy with something fun"],
+    traits=[], avoid=[])
+
+
+def recipient_out(ex: ExchangeDoc, giver: MemberDoc, recipient: MemberDoc,
+                  now: datetime) -> RecipientOut:
+    """Persona type, Lofi's summary, hints and avoid line, the amount and the due date.
+    Never the recipient's uid, personal line, MBTI, zodiac or card. The name only once
+    the name reveal time has passed (H4)."""
+    profile = recipient.profile or _NO_PROFILE
+    due = due_date(ex.gift_day, recipient.personal_date)
+    reveal_at = name_reveal_at(due, ex.style, ex.timezone, ex.drawn_at)
+    return RecipientOut(
+        persona=persona_face(profile.type), summary=profile.summary, hints=profile.hints,
+        avoid=profile.avoid, amount=giver.amount, due_date=due, style=ex.style,
+        name=recipient.first_name if now >= reveal_at else None, name_reveal_at=reveal_at)
