@@ -7,9 +7,11 @@ Layout (plan overview, section 6.1):
 """
 from __future__ import annotations
 
+import random
+import time
 from datetime import datetime
 
-from google.api_core.exceptions import AlreadyExists
+from google.api_core.exceptions import Aborted, AlreadyExists
 from google.cloud import firestore
 from google.cloud.firestore_v1.base_query import FieldFilter
 
@@ -22,6 +24,21 @@ from .base import DrawPlan, DrawResult, ExchangeChange, MemberChange
 
 def _dump(model) -> dict:
     return model.model_dump(mode="json")
+
+
+# Firestore tries a transaction up to 5 times, straight away. When many people change the
+# same document at once (a group tapping Join on the invite together), those tries collide
+# again and most people get BUSY. So a busy transaction is run again here, each time after a
+# short random wait that doubles, which spreads the group out.
+BUSY_TRIES = 8              # runs in all; each one is up to 5 quick tries by Firestore
+BUSY_FIRST_WAIT_S = 0.1     # the wait before the second run is at most this; it then doubles
+
+
+def _is_busy(error: Exception) -> bool:
+    """Firestore gave up because of contention: Aborted, or after its last try a ValueError
+    caused by Aborted. Nothing was saved, so running the transaction again is safe."""
+    return isinstance(error, Aborted) or (
+        isinstance(error, ValueError) and isinstance(error.__cause__, Aborted))
 
 
 class FirestoreStore:
@@ -46,6 +63,17 @@ class FirestoreStore:
         if not snap.exists:
             raise NotFound("We couldn't find that exchange. Check the link?")
         return ExchangeDoc.model_validate(snap.to_dict())
+
+    def _transact(self, run):
+        """Run a @firestore.transactional function in a new transaction. When Firestore is
+        busy, run it again after a short random wait (BUSY_TRIES). Other errors come out at once."""
+        for attempt in range(BUSY_TRIES):
+            try:
+                return run(self.db.transaction())
+            except (Aborted, ValueError) as error:
+                if not _is_busy(error) or attempt == BUSY_TRIES - 1:
+                    raise
+            time.sleep(random.uniform(0, BUSY_FIRST_WAIT_S * 2 ** attempt))
 
     # exchanges and members
     def create_exchange(self, exchange: ExchangeDoc, organizer: MemberDoc) -> None:
@@ -89,7 +117,7 @@ class FirestoreStore:
             tx.set(self._membership(member.uid, exchange_id), _dump(MembershipDoc(
                 exchange_id=exchange_id, name=ex.name, role="member", joined_at=member.joined_at)))
             return ex, member
-        return run(self.db.transaction())
+        return self._transact(run)
 
     def update_member(self, exchange_id: str, uid: str, change: MemberChange) -> MemberDoc:
         @firestore.transactional
@@ -102,7 +130,7 @@ class FirestoreStore:
             updated = change(ex, MemberDoc.model_validate(snap.to_dict()))
             tx.set(ref, _dump(updated))
             return updated
-        return run(self.db.transaction())
+        return self._transact(run)
 
     def remove_member(self, exchange_id: str, uid: str) -> ExchangeDoc:
         @firestore.transactional
@@ -121,7 +149,7 @@ class FirestoreStore:
             tx.delete(self._membership(uid, exchange_id))
             tx.set(self._ex(exchange_id), _dump(ex))
             return ex
-        return run(self.db.transaction())
+        return self._transact(run)
 
     def update_exchange(self, exchange_id: str, change: ExchangeChange) -> ExchangeDoc:
         @firestore.transactional
@@ -130,14 +158,15 @@ class FirestoreStore:
             updated = change(ex)
             tx.set(self._ex(exchange_id), _dump(updated))
             return updated
-        return run(self.db.transaction())
+        return self._transact(run)
 
     def draw(self, exchange_id: str, plan: DrawPlan) -> DrawResult:
         @firestore.transactional
         def run(tx):
             ex = self._exchange_from(self._ex(exchange_id).get(transaction=tx))
-            members = [MemberDoc.model_validate(s.to_dict())
-                       for s in self._members(exchange_id).stream(transaction=tx)]
+            members = sorted((MemberDoc.model_validate(s.to_dict())
+                              for s in self._members(exchange_id).stream(transaction=tx)),
+                             key=lambda m: m.joined_at)     # join order, like MemoryStore
             result = plan(ex, members)
             tx.set(self._ex(exchange_id), _dump(result.exchange))
             for m in result.members:
@@ -145,7 +174,7 @@ class FirestoreStore:
             for t in result.tickets:
                 tx.set(self._tickets(exchange_id).document(str(t.index)), _dump(t))
             return result
-        return run(self.db.transaction())
+        return self._transact(run)
 
     # tickets
     def list_tickets(self, exchange_id: str) -> list[TicketDoc]:
@@ -183,7 +212,7 @@ class FirestoreStore:
             tx.set(t_ref, _dump(ticket))
             tx.set(m_ref, _dump(member))
             return ticket
-        return run(self.db.transaction())
+        return self._transact(run)
 
     # cards and memberships
     def save_card(self, card: CardDoc) -> None:
@@ -215,7 +244,7 @@ class FirestoreStore:
 
     def get_runtime(self) -> dict:
         snap = self.db.collection("config").document("runtime").get()
-        return snap.to_dict() if snap.exists else {"budget_low": False}
+        return {"budget_low": False, **(snap.to_dict() if snap.exists else {})}
 
     def set_runtime(self, patch: dict) -> None:
         self.db.collection("config").document("runtime").set(patch, merge=True)
@@ -230,9 +259,9 @@ class FirestoreStore:
             if user.counters.get(key, 0) >= limit:
                 raise LimitReached("You've hit today's limit. Try again tomorrow!")
             # keep only today's counters so the document stays small
-            day = key.split(":", 1)[-1]
+            day = key.rsplit(":", 1)[-1]      # the date is always the last part
             user.counters = {k: v for k, v in user.counters.items() if k.endswith(day)}
             user.counters[key] = user.counters.get(key, 0) + 1
             tx.set(ref, _dump(user))
             return user.counters[key]
-        return run(self.db.transaction())
+        return self._transact(run)
