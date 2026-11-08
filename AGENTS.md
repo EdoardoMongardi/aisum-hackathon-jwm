@@ -94,6 +94,7 @@ Owners are assigned at kickoff.
 | `src/domain/draw.py` | Ladder choice, tiers, ticket pile, gift loop | Edoardo (A) |
 | `src/domain/dates.py` | Due dates, name reveal and gift-day reveal times, the Dec 2/Dec 3 wrap-up times | Edoardo (A) |
 | `src/domain/draw_plan.py` | The draw as one atomic plan: rules, ladder, tiers, pile, loop | Edoardo (A) |
+| `src/domain/reveals.py` | Which name-reveal, gift-day and Dec 3 wrap-up emails are due (D sends them) | Edoardo (A) |
 | `src/store/` | `Store` interface; `MemoryStore` (tests, local) and `FirestoreStore` (Cloud Run) | Edoardo (A) |
 | `src/agent/__init__.py`, `src/agent/safety.py`, `src/agent/guard.py` | Lofi package, gift and text safety checks, and protection against duplicate work | B |
 | `tests/test_lofi_safety.py` | Checks Lofi's safety rules and duplicate-work guard | B |
