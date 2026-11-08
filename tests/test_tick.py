@@ -172,3 +172,79 @@ def test_repeated_delivery_failures_stop_and_release_claims():
     assert tick_at(store, now, out) == {"sent": 0, "failed": 3, "capped": False}
     assert tick_at(store, now + timedelta(hours=1), out)["sent"] == 6
     assert len({mail.key for mail in out.sent}) == 6
+
+
+def test_overlapping_runs_share_atomic_daily_quota(monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    monkeypatch.setattr(tick, "DAILY_CAP", 2)
+    store, out = make_store(), []
+    original = store.get_runtime
+    reads = Barrier(2)
+    sends = Barrier(2)
+
+    def concurrent_runtime():
+        snapshot = original()
+        reads.wait(timeout=5)
+        return snapshot
+
+    monkeypatch.setattr(store, "get_runtime", concurrent_runtime)
+
+    def send(mail):
+        out.append(mail)
+        if len(out) <= 2:
+            sends.wait(timeout=5)
+
+    now = morning(date(2026, 11, 20))
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        jobs = [pool.submit(tick_at, store, now, send) for _ in range(2)]
+        results = [job.result(timeout=10) for job in jobs]
+    assert sum(result["sent"] for result in results) == 2
+    assert len({mail.key for mail in out}) == 2
+
+
+def test_deadline_stops_before_another_send_and_leaves_it_retryable():
+    store, out = make_store(), []
+    elapsed = [0.0]
+
+    def send(mail):
+        out.append(mail)
+        elapsed[0] += 11
+
+    now = morning(date(2026, 11, 20))
+    result = run_tick(store, now, send, app_url="https://corgift.test",
+                      timer=lambda: elapsed[0], max_seconds=10)
+    assert result == {"sent": 1, "failed": 0, "capped": True}
+    assert tick_at(store, now, out.append)["sent"] == 5
+
+
+def test_uncertain_submission_keeps_claims_instead_of_sending_twice():
+    from src.notify.email import DeliveryUncertain
+
+    store, out = make_store(), []
+
+    def uncertain(mail):
+        out.append(mail)
+        raise DeliveryUncertain("connection lost after possible acceptance")
+
+    now = morning(date(2026, 11, 20))
+    assert tick_at(store, now, uncertain)["failed"] == 3
+    assert tick_at(store, now, out.append)["sent"] == 3
+    assert len(out) == len({mail.key for mail in out}) == 6
+
+
+def test_runtime_counter_migration_reserves_old_sends(monkeypatch):
+    monkeypatch.setattr(tick, "DAILY_CAP", 3)
+    store, out = make_store(), Outbox()
+    now = morning(date(2026, 11, 20))
+    store.set_runtime({"mail_day": now.date().isoformat(), "mail_count": 2})
+    assert tick_at(store, now, out)["sent"] == 1
+
+
+def test_zero_time_budget_does_not_claim_or_send():
+    store, out = make_store(), Outbox()
+    now = morning(date(2026, 11, 20))
+    assert run_tick(store, now, out, app_url="https://corgift.test", max_seconds=0) == {
+        "sent": 0, "failed": 0, "capped": True}
+    assert tick_at(store, now, out)["sent"] == 6

@@ -113,6 +113,7 @@ Owners are assigned at kickoff.
 | `src/routes/reveal.py` | The recipient's gift-day reveal: status and the tap | Edoardo (A) |
 | `src/routes/agent.py`, `tests/test_agent_routes.py` | Lofi's signed-in quiz and gift-round endpoints and route tests | B |
 | `src/routes/cards.py` | Public card data and the card share page | D |
+| `static/js/components/cardImage.js`, `canvasKit.js`, `brand.js`, `CardShare.js`, `ShareButton.js` | D3 browser-only image rendering and sharing; integrated through the shared component barrel | D |
 | `static/index.html`, `static/css/layout.css` | Mobile app shell, first-paint notice and page layout | C |
 | `static/js/ui.js`, `static/js/router.js`, `static/js/app.js` | Shared Preact import, routing and lazy page loading | C |
 | `static/js/auth.js`, `static/js/inapp.js`, `static/js/api.js` | Google sign-in, in-app browser guard and authenticated requests/streams | C |
@@ -121,13 +122,14 @@ Owners are assigned at kickoff.
 | `tests/conftest.py` | Stand-in settings; `app`, `client`, `store`, `llm`, `mcp`, `clock` fixtures | Edoardo (A) |
 | `tests/fakes.py` | Test sign-in header, fake LLM, fake MCP | Edoardo (A) |
 | `tests/helpers.py` | API test shortcuts: create, join, vote, finish_quiz, ready_group, draw | Edoardo (A) |
-| `scripts/` | `check.sh`, `scan-secrets.sh`, `deploy.sh` | — |
+| `scripts/` | `check.sh`, `scan-secrets.sh`, guarded `deploy.sh`, `deploy_env.py` serializer | Shared; D owns deploy |
 | `scripts/smoke_lofi.py` | Manual check of one real personality profile and gift round, requires `--yes` | B |
 | `static/css/theme.css`, `static/img/`, `tests/test_images.py` | D1 theme tokens, locally served Inter font and persona/mascot images | D |
+| `static/js/components/`, `static/css/components.css`, `static/dev.html`, `scripts/preview_components.py` | D2 visual components and isolated preview; production UI module belongs to C | D |
 | `src/notify/email.py`, `tests/test_email.py` | D7 email templates and lazy Gmail sender | D |
-| `src/notify/tick.py`, `tests/test_tick.py` | D8 reveal-email sweep library; production activation pending | D |
-| `static/js/components/RevealComposer.js`, `static/reveal-dev.html` | D6 local photo composer and fixture page; D2/D3/C dependencies pending | D |
+| `src/notify/tick.py`, `tests/test_tick.py` | D8 reveal-email sweep, atomic daily slots and bounded work; activation pending | D |
 | `src/routes/events.py`, `static/js/components/track.js`, `tests/test_events.py` | D10 allowlisted funnel logs and optional browser helper | D |
+| `static/js/components/RevealComposer.js`, `static/reveal-dev.html` | D6 local photo composer and fixture page; mobile acceptance pending | D |
 | `src/notify/spend.py`, `tests/test_spend.py` | D11 budget warning and low-budget helper; scheduled activation pending | D |
 | `docs/` | Product brief, AISUM API notes, the starter kit's guides | — |
 

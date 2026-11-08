@@ -65,6 +65,10 @@ def build_message(mail: Mail) -> EmailMessage:
     return msg
 
 
+class DeliveryUncertain(RuntimeError):
+    """SMTP disconnected during submission; delivery may already have happened."""
+
+
 class GmailSender:
     """One SMTP connection for a whole tick, opened only when the first email goes out."""
 
@@ -84,8 +88,15 @@ class GmailSender:
 
     def _connect(self) -> smtplib.SMTP_SSL:
         context = ssl.create_default_context(cafile=certifi.where())
-        smtp = smtplib.SMTP_SSL("smtp.gmail.com", 465, context=context, timeout=20)
-        smtp.login(config.GMAIL_USER, config.GMAIL_APP_PASSWORD)
+        smtp = smtplib.SMTP_SSL("smtp.gmail.com", 465, context=context, timeout=10)
+        try:
+            smtp.login(config.GMAIL_USER, config.GMAIL_APP_PASSWORD)
+        except Exception:
+            try:
+                smtp.close()
+            except (smtplib.SMTPException, OSError):
+                pass
+            raise
         return smtp
 
     def send(self, mail: Mail) -> None:
@@ -96,6 +107,10 @@ class GmailSender:
             self._smtp = self._connect()
         try:
             self._smtp.send_message(message)
-        except smtplib.SMTPServerDisconnected:
-            self._smtp = self._connect()
-            self._smtp.send_message(message)
+        except (smtplib.SMTPServerDisconnected, OSError) as error:
+            try:
+                self._smtp.close()
+            except (smtplib.SMTPException, OSError):
+                pass
+            self._smtp = None
+            raise DeliveryUncertain("SMTP submission interrupted; manual review required") from error
