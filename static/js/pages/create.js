@@ -28,7 +28,7 @@ function Field({ label, error, children }) {
 }
 
 const START = { name: '', occasion: '', custom: '', gift_day: '', style: 'in_person', mode: 'lucky',
-  floor: '20', classic: '30', takesPart: true };
+  floor: '20', classic: '30', takesPart: true, tops: null };   // tops null: the suggested ones
 
 export function CreatePage() {
   const auth = useAuth();
@@ -101,7 +101,8 @@ export function CreatePage() {
           <span class="money">$<input type="number" inputmode="numeric" step="1" min=${limits.floorMin}
             max=${limits.floorMax} value=${f.floor} onInput=${value('floor')} />USD</span>
         </${Field}>
-        <${LadderPreview} floor=${f.floor} meta=${meta} />`
+        <${LadderPreview} floor=${f.floor} meta=${meta} tops=${f.tops} error=${errors.tops}
+          onTops=${(tops) => set({ tops })} />`
       : html`<${Field} label="Everyone gives" error=${show('classic')}>
           <span class="money">$<input type="number" inputmode="numeric" step="1" min=${limits.classicMin}
             max=${limits.classicMax} value=${f.classic} onInput=${value('classic')} />USD</span>

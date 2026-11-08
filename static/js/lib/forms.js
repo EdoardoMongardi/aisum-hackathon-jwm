@@ -3,6 +3,8 @@
 import { addDays, daysBetween } from './dates.js';
 
 export const WRAP_UP_DAY = '2026-12-03';
+export const TOP_MAX = 1500;   // the highest ladder top, the same as TOP_MAX in src/schemas.py
+const LADDERS = ['chill', 'spicy', 'wild'];
 
 export function limitsFrom(meta) {
   return { floorMin: meta.floor_min, floorMax: meta.floor_max,
@@ -12,6 +14,19 @@ export function limitsFrom(meta) {
 function wholeIn(value, min, max) {
   const text = String(value).trim();
   return /^\d+$/.test(text) && Number(text) >= min && Number(text) <= max;
+}
+
+// The organizer's own ladder tops (PRD C4): whole dollars, floor < chill < spicy < wild <= TOP_MAX.
+export function checkTops(floor, tops) {
+  let below = Number(floor);
+  for (const name of LADDERS) {
+    const text = String(tops[name] ?? '').trim();
+    if (!/^\d+$/.test(text) || Number(text) <= below || Number(text) > TOP_MAX) {
+      return `Each top is a whole-dollar amount above the one before it (the floor is $${floor}), up to $${TOP_MAX}.`;
+    }
+    below = Number(text);
+  }
+  return null;
 }
 
 // Returns {field: message} for each problem; empty when the form is fine.
@@ -26,6 +41,10 @@ export function checkCreate(f, today, limits) {
   else if (f.gift_day < addDays(today, 1)) errors.gift_day = 'Pick a gift day from tomorrow on.';
   if (f.mode === 'lucky' && !wholeIn(f.floor, limits.floorMin, limits.floorMax)) {
     errors.floor = `Pick a whole-dollar floor from $${limits.floorMin} to $${limits.floorMax}.`;
+  }
+  if (f.mode === 'lucky' && f.tops && !errors.floor) {
+    const problem = checkTops(f.floor, f.tops);
+    if (problem) errors.tops = problem;
   }
   if (f.mode === 'classic' && !wholeIn(f.classic, limits.classicMin, limits.classicMax)) {
     errors.classic = `Pick a whole-dollar amount from $${limits.classicMin} to $${limits.classicMax}.`;
@@ -56,6 +75,8 @@ export function toCreateBody(f, timezone) {
     budget_mode: f.mode,
     floor: lucky ? Number(f.floor) : null,
     classic_amount: lucky ? null : Number(f.classic),
+    // null: the suggested tops for this floor, worked out by the server
+    tops: lucky && f.tops ? Object.fromEntries(LADDERS.map((k) => [k, Number(f.tops[k])])) : null,
     organizer_participates: f.takesPart,
   };
 }

@@ -122,7 +122,7 @@ Owners are assigned at kickoff.
 | `static/index.html`, `static/css/layout.css` | Mobile app shell, first-paint notice and page layout | C |
 | `static/js/ui.js`, `static/js/router.js`, `static/js/app.js` | Shared Preact import, routing and lazy page loading | C |
 | `static/js/auth.js`, `static/js/inapp.js`, `static/js/api.js` | Google sign-in, in-app browser guard and authenticated requests/streams | C |
-| `static/js/pages/`, `static/js/lib/`, `tests/test_frontend.py` | Frontend flows, pure helpers and checks | C |
+| `static/js/pages/`, `static/js/lib/`, `tests/test_frontend.py`, `docs/tasks/C-acceptance.md` | C1–C16 exchange flows, reveals, questions, favorites, reuse, organizer edits, tracking, form rules and acceptance checks | C |
 | `tests/` | Quick checks that guard the hard rules | — |
 | `tests/conftest.py` | Stand-in settings; `app`, `client`, `store`, `llm`, `mcp`, `clock` fixtures | Edoardo (A) |
 | `tests/fakes.py` | Test sign-in header, fake LLM, fake MCP | Edoardo (A) |
