@@ -44,8 +44,8 @@ export function BudgetStep({ f, set, meta, limits, errors, show }) {
       ${f.mode === 'lucky'
         ? html`<${Stepper} id="floor" label="Smallest budget" what="the smallest budget" value=${f.floor}
             min=${limits.floorMin} max=${limits.floorMax} error=${show('floor')} onChange=${(floor) => set({ floor })} />
-          <p class="setup-box__help">Anywhere from $${limits.floorMin} to $${limits.floorMax}. Friends vote privately
-            on how high the tickets can go:</p>
+          <p class="setup-box__help">Anywhere from $${limits.floorMin} to $${limits.floorMax}. Friends pick privately
+            how high the tickets can go:</p>
           <${LadderPreview} floor=${f.floor} meta=${meta} tops=${f.tops} error=${errors.tops} onTops=${(tops) => set({ tops })} />`
         : html`<${Stepper} id="classic" label="Everyone gives" what="the amount" value=${f.classic}
             min=${limits.classicMin} max=${limits.classicMax} error=${show('classic')} onChange=${(classic) => set({ classic })} />

@@ -234,10 +234,10 @@ class RoundIn(BaseModel):
 
 
 class RoundOut(BaseModel):
+    """One round of gift ideas. Rounds never run out (no rounds_left)."""
     number: int
     products: list[Product]
     changed: str | None
-    rounds_left: int
 
 
 class StepEvent(BaseModel):

@@ -77,6 +77,10 @@ input, select, textarea {
   color: var(--ink, #4A3426); background: #ffffff;
   border: 2px solid #E6D3BE; border-radius: 15px;
 }
+/* iPhone Safari draws date boxes at their own width, centered: fit them like the other boxes. */
+input[type="date"] { -webkit-appearance: none; appearance: none; display: block; min-width: 0;
+  max-width: 100%; min-height: 46px; text-align: left; }
+input[type="date"]::-webkit-date-and-time-value { margin: 0; text-align: left; }
 label { display: block; font-weight: 800; }
 label > input, label > select, label > textarea { margin-top: 6px; }
 .field { margin-top: 16px; }

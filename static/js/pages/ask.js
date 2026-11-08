@@ -36,21 +36,21 @@ export function AskLofi({ ex }) {
   return html`<section class="card stack ask">
     <h2>Ask Lofi about them</h2>
     <p class="hint">Lofi answers from what it knows, without giving away who it is. ${count}</p>
-    <div class="chat">
+    ${(answers.length > 0 || busy) && html`<div class="chat">
       ${answers.map((a, i) => html`<div key=${i} class="chat">
         <p class="bubble bubble-me">${a.question}</p>
         <p class="bubble bubble-lofi">${a.answer}</p>
       </div>`)}
       ${busy && html`<p class="bubble bubble-lofi typing">Lofi is thinking…</p>`}
-    </div>
+    </div>`}
     <${ErrorBox} error=${error} />
     ${left !== 0 && !lofiRetired(error) && html`<form class="typing" onSubmit=${ask}>
-      <${NoticeLine} />
       <div class="typing-row">
         <input type="text" maxlength="200" placeholder="Would they like something for their desk?"
           value=${text} disabled=${busy} onInput=${(e) => setText(e.target.value)} />
         <button class="btn btn-primary" type="submit" disabled=${busy || !text.trim()}>Ask</button>
       </div>
+      <${NoticeLine} />
     </form>`}
   </section>`;
 }

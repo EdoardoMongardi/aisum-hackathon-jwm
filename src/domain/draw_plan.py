@@ -48,16 +48,13 @@ def plan_draw(ex: ExchangeDoc, members: list[MemberDoc], caller_uid: str, now: d
 
     tiers: list[TierView] | None = None
     tickets: list[TicketDoc] = []
-    amount: int | None = None            # what everyone spends when there are no tickets
+    amount: int | None = None            # Classic only: what everyone spends
     if lucky:
-        ladder = choose_ladder([m.vote.ticked() for m in people])
-        if ladder == "classic":
-            amount = ex.floor            # D3: Classic at the floor everyone accepted
-        else:
-            built = build_tiers(len(people), ex.floor, ex.tops[ladder])
-            tiers = [TierView(name=t.name, amount=t.amount, count=t.count) for t in built]
-            tickets = [TicketDoc(index=t.index, tier=t.tier, amount=t.amount)
-                       for t in build_pile(built, rng)]
+        ladder = choose_ladder([m.vote.ticked() for m in people])   # never Classic (D3)
+        built = build_tiers(len(people), ex.floor, ex.tops[ladder])
+        tiers = [TierView(name=t.name, amount=t.amount, count=t.count) for t in built]
+        tickets = [TicketDoc(index=t.index, tier=t.tier, amount=t.amount)
+                   for t in build_pile(built, rng)]
     else:
         ladder, amount = "classic", ex.classic_amount
 

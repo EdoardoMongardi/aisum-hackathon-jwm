@@ -166,8 +166,6 @@
 .chat-col .quiz-input { display: flex; flex-direction: column; gap: 10px; }
 .chat-col .quiz-input > .btn-primary { margin-top: 2px; }
 .mbti-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.ladder__text { display: flex; flex-direction: column; gap: 2px; text-align: left; }
-.chat-col .ladders { gap: 8px; }
 .mbti-row label { color: var(--ink); }
 
 /* ---------- night pages: scratch, mystery friend, setup, home ---------- */
@@ -253,6 +251,49 @@
 .night-links { display: flex; justify-content: center; }
 .night-links .btn-link { color: var(--on-dark-soft); }
 .round__changed { margin: 0; font-size: 13px; line-height: 1.4; font-weight: 700; color: var(--on-dark-soft); }
+
+/* Gift ideas: each round is one swipeable row; saved gifts and earlier rounds fold away,
+   so "More ideas" and "Ask Lofi" stay close to the newest ideas. */
+.rounds { display: flex; flex-direction: column; gap: 10px; }
+.gift-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(152px, 46%); gap: 10px; margin: 0 -14px;
+  padding: 2px 14px 6px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory;
+  scroll-padding: 0 14px; scrollbar-width: none; }
+.gift-row::-webkit-scrollbar { display: none; }
+.gift-row > .product-card { min-width: 0; scroll-snap-align: start; }
+.gift-row .product-card__img { height: 84px; object-fit: contain; background: #FFFFFF; }
+.gift-row .product-card__body { padding: 7px 9px 9px; }
+.gift-row .product-card__brand, .gift-row .product-card__reason { font-size: 11.5px; }
+.gift-row .product-card__name, .gift-row .product-card__reason { display: -webkit-box; -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2; overflow: hidden; }
+.gift-row .product-card__name { font-size: 13px; line-height: 1.25; }
+.gift-row .product-card__brand { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.gift-row .product-card__price { font-size: 15px; }
+.gift-row .product-card__reason { line-height: 1.3; }
+.gift-row .product-card__actions { flex-wrap: nowrap; gap: 6px; }
+.gift-row .product-card__actions { padding-top: 6px; }
+.gift-row .product-card__actions .btn { flex: 1 1 0; min-width: 0; min-height: 34px; padding: 0 4px; font-size: 13px;
+  white-space: nowrap; }
+.rounds__more { padding: 9px 11px 10px; }
+.rounds__more .notice-line, .night-page .ask .notice-line { margin: 0; font-size: 10.5px; line-height: 1.35; }
+.hint-chips--row { flex-wrap: nowrap; margin: 0 -14px; padding: 0 14px 2px; overflow-x: auto;
+  scrollbar-width: none; overscroll-behavior-x: contain; }
+.hint-chips--row::-webkit-scrollbar { display: none; }
+.hint-chips--row li { flex: none; white-space: nowrap; }
+.folds { display: flex; flex-direction: column; border-radius: 18px; background: rgba(255, 248, 240, .07);
+  box-shadow: inset 0 0 0 2px rgba(234, 217, 198, .22); }
+.fold + .fold { border-top: 2px solid rgba(234, 217, 198, .16); }
+.fold > summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 42px;
+  padding: 0 14px; list-style: none; cursor: pointer; color: var(--on-dark); font-size: 15px; font-weight: 900; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary svg { flex: none; transition: transform .2s ease; }
+.fold[open] > summary svg { transform: rotate(90deg); }
+.fold > .gift-row { margin: 0; padding: 2px 12px 12px; scroll-padding: 0 12px; }
+.fold > .round__changed { padding: 0 14px 6px; }
+.folds__more { align-self: center; min-height: 40px; color: var(--on-dark-soft); font-size: 13px; }
+.night-page .ask { gap: 8px; padding: 12px 14px; }
+.night-page .ask .typing { gap: 6px; }
+.night-page .ask h2 { margin: 0; font-size: 17px; }
+.night-page .ask > .hint { margin: 0; font-size: 13px; }
 .rounds__thinking { display: flex; flex-direction: column; gap: 6px; }
 .rounds__thinking .step-line { margin: 0; font-size: 13px; font-weight: 700; }
 .rounds__more label { display: block; font-size: 13px; line-height: 1.2; font-weight: 800; color: var(--ink-soft); }

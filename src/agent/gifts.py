@@ -1,6 +1,9 @@
 """Gift rounds (G1-G10): one model call plans searches, the server searches and filters,
 one model call picks 3 with reasons, the server checks the picks and widens once if needed.
-Steps stream as plain words (G8). The round is saved only when it's done."""
+Steps stream as plain words (G8). The round is saved only when it's done.
+Rounds never run out. Spending stays bounded by each person's daily model calls: past
+them a round uses Lofi's go-to searches. Prompts hold only the latest shown gifts, and
+the oldest rounds are dropped from storage unless they hold a saved gift."""
 from __future__ import annotations
 
 import asyncio
@@ -12,9 +15,9 @@ from typing import AsyncIterator, Callable
 from starlette.concurrency import run_in_threadpool
 
 from ..catalog import PERSONA_BY_KEY, Persona
-from ..errors import (CorgiftError, LimitReached, LofiUnavailable, NoAmountYet, NotDrawn,
+from ..errors import (CorgiftError, LofiUnavailable, NoAmountYet, NotDrawn,
                       NotFound, NotMember, QuizNotDone)
-from ..limits import RETIRED_MESSAGE, ROUNDS_PER_GIVER, budget_low, lofi_retired
+from ..limits import RETIRED_MESSAGE, ROUNDS_KEPT, budget_low, lofi_retired
 from ..models import ExchangeDoc, MemberDoc, Product, Round
 from ..schemas import DoneEvent, ErrorEvent, RoundOut, StepEvent
 from . import llm as lofi_llm
@@ -22,10 +25,11 @@ from .guard import Busy
 from .safety import avoid_terms, identity_words, scrub, unsafe
 from .search import (NEVER_DOMAINS, OCCASION_WORDS, Candidate, Sleep, Window,
                      clean_queries, fallback_queries, occasion_theme, price_window, rank, screen,
-                     search_all, skips_text, widen_domains, widest_min)
+                     search_all, search_depth, skips_text, widen_domains, widest_min)
 
 LLM_TIMEOUT_S = 10
 MAX_CANDIDATES = 12       # products the model sees
+SHOWN_TO_MODEL = 30       # latest shown gift names the planner sees, so prompts stay small
 ROUNDS_BUSY = Busy()
 _BAD_REASON = re.compile(r"[$%\d]|\b(sale|deal|discount|off|ships?|shipping|stock|bestsell\w*"
                          r"|rated|ratings?|reviews?|free|cheap|price)\b", re.I)
@@ -118,15 +122,12 @@ def start_round(store, llm, mcp, clock, exchange_id: str, uid: str, feedback: st
     ex, giver, recipient = load_giver(store, exchange_id, uid)
     if giver.amount is None:
         raise NoAmountYet("Pick and scratch your ticket first!")
-    if len(giver.rounds) >= ROUNDS_PER_GIVER:
-        raise LimitReached("You've seen all 3 rounds. Time to pick a favorite!")
     note = " ".join(feedback.split())[:200] if feedback else None
     return RoundContext(store, llm, mcp, clock, ex, giver, recipient, note or None, sleep)
 
 
-def round_out(r: Round, used: int) -> RoundOut:
-    return RoundOut(number=r.number, products=r.products, changed=r.changed,
-                    rounds_left=max(0, ROUNDS_PER_GIVER - used))
+def round_out(r: Round) -> RoundOut:
+    return RoundOut(number=r.number, products=r.products, changed=r.changed)
 
 
 def list_rounds(store, exchange_id: str, uid: str) -> list[RoundOut]:
@@ -135,7 +136,7 @@ def list_rounds(store, exchange_id: str, uid: str) -> list[RoundOut]:
     giver = store.get_member(exchange_id, uid)
     if giver is None:
         raise NotMember("Join this exchange first.")
-    return [round_out(r, len(giver.rounds)) for r in giver.rounds]
+    return [round_out(r) for r in giver.rounds]
 
 
 def _about(ctx: RoundContext, persona: Persona) -> list[str]:
@@ -157,7 +158,7 @@ def _about(ctx: RoundContext, persona: Persona) -> list[str]:
 
 def plan_user(ctx: RoundContext, persona: Persona) -> str:
     parts = _about(ctx, persona)
-    shown = [p.name[:80] for r in ctx.giver.rounds for p in r.products]
+    shown = [p.name[:80] for r in ctx.giver.rounds for p in r.products][-SHOWN_TO_MODEL:]
     if shown:
         parts.append(lofi_llm.wrap_data("already_shown", shown))
     return "\n".join(parts)
@@ -228,12 +229,25 @@ def limit_themed(picks: list, candidates: list[Candidate], words: tuple[str, ...
     return out
 
 
+def kept_rounds(rounds: list[Round], favorites: list[str]) -> list[Round]:
+    """The newest ROUNDS_KEPT rounds, plus any older round holding a saved gift or feedback
+    that rules something out, so "no candles" still holds many rounds later."""
+    if len(rounds) <= ROUNDS_KEPT:
+        return rounds
+    saved = set(favorites)
+    older = [r for r in rounds[:-ROUNDS_KEPT]
+             if any(p.p_key in saved for p in r.products) or feedback_exclusions(r.feedback)]
+    return older + rounds[-ROUNDS_KEPT:]
+
+
+def next_number(rounds: list[Round]) -> int:
+    return max((r.number for r in rounds), default=0) + 1
+
+
 def _add_round(m: MemberDoc, new: Round) -> MemberDoc:
     if any(r.number == new.number for r in m.rounds):
         return m   # a double tap finished first: keep that round
-    if len(m.rounds) >= ROUNDS_PER_GIVER:
-        raise LimitReached("You've seen all 3 rounds. Time to pick a favorite!")
-    m.rounds.append(new)
+    m.rounds = kept_rounds([*m.rounds, new], m.favorites)
     return m
 
 
@@ -243,7 +257,8 @@ async def run_round(ctx: RoundContext) -> AsyncIterator[StepEvent | DoneEvent | 
         return
     ex, giver, prof = ctx.exchange, ctx.giver, ctx.recipient.profile
     persona = PERSONA_BY_KEY.get(prof.type, PERSONA_BY_KEY["golden_retriever"])
-    number = len(giver.rounds) + 1
+    number = next_number(giver.rounds)
+    depth = search_depth(number)
     window = price_window(ex, giver.amount)
     avoid = set(avoid_terms(prof.avoid))
     for feedback in [*(r.feedback for r in giver.rounds), ctx.feedback]:
@@ -266,11 +281,12 @@ async def run_round(ctx: RoundContext) -> AsyncIterator[StepEvent | DoneEvent | 
         plan = await lofi_llm.ask_json(ctx.llm, ctx.store, ctx.clock, giver.uid, PLAN_SYSTEM,
                                        plan_user(ctx, persona), timeout_s=LLM_TIMEOUT_S,
                                        purpose="round_plan")
-    queries = clean_queries(plan, avoid) or fallback_queries(persona, prof, ex, avoid)
+    queries = clean_queries(plan, avoid) or fallback_queries(persona, prof, ex, avoid, turn=number)
     domains = tuple(d for d in persona.domains if d not in NEVER_DOMAINS)
 
     yield StepEvent(text=f"Looking for {lane} at {window.text()}…")
-    items, failed = await search_all(ctx.mcp, queries, window, domains, ctx.sleep, clock=ctx.clock)
+    items, failed = await search_all(ctx.mcp, queries, window, domains, ctx.sleep, clock=ctx.clock,
+                                     top_k=depth)
     if failed == len(queries):
         if lofi_retired(ctx.clock):
             yield ErrorEvent(code="LOFI_UNAVAILABLE", message=RETIRED_MESSAGE)
@@ -285,7 +301,8 @@ async def run_round(ctx: RoundContext) -> AsyncIterator[StepEvent | DoneEvent | 
         wider = widen_domains(domains)
         if wider != domains:
             yield StepEvent(text="Not enough yet. Checking related categories…")
-            more, _ = await search_all(ctx.mcp, queries, window, wider, ctx.sleep, clock=ctx.clock)
+            more, _ = await search_all(ctx.mcp, queries, window, wider, ctx.sleep, clock=ctx.clock,
+                                       top_k=depth)
             items, domains = items + more, wider
             candidates, _ = screen(items, window, avoid, seen, seen_names=seen_names)
             changed.append("looked in related categories")
@@ -294,7 +311,8 @@ async def run_round(ctx: RoundContext) -> AsyncIterator[StepEvent | DoneEvent | 
         if lowest < window.lo:
             lower = Window(lowest, window.hi)
             yield StepEvent(text=f"Still thin. Trying {lower.text()}…")
-            more, _ = await search_all(ctx.mcp, queries, lower, domains, ctx.sleep, clock=ctx.clock)
+            more, _ = await search_all(ctx.mcp, queries, lower, domains, ctx.sleep, clock=ctx.clock,
+                                       top_k=depth)
             items = items + more
             candidates, _ = screen(items, lower, avoid, seen, seen_names=seen_names)
             changed.append(f"went down to {lower.text()}")
@@ -326,4 +344,4 @@ async def run_round(ctx: RoundContext) -> AsyncIterator[StepEvent | DoneEvent | 
     saved = await run_in_threadpool(ctx.store.update_member, ex.id, giver.uid,
                                     lambda e, m: _add_round(m, new))
     stored = next(r for r in saved.rounds if r.number == number)
-    yield DoneEvent(round=round_out(stored, len(saved.rounds)))
+    yield DoneEvent(round=round_out(stored))

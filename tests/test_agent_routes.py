@@ -70,7 +70,7 @@ def test_rounds_stream_steps_then_done_and_get_lists_them(app, client):
     assert len(events[-1]["round"]["products"]) == 3
     assert not gifts.ROUNDS_BUSY.running(("ex1", "org"))
     listed = client.get("/api/exchanges/ex1/rounds", headers=org).json()
-    assert [r["number"] for r in listed] == [1] and listed[0]["rounds_left"] == 2
+    assert [r["number"] for r in listed] == [1] and "rounds_left" not in listed[0]
     assert client.get("/api/exchanges/ex1/rounds", headers=user_headers("mia")).json() == []
     assert len(llm.calls) == 2
 
@@ -94,10 +94,14 @@ def test_a_double_tap_is_refused_while_a_round_runs(app, client):
         gifts.ROUNDS_BUSY.done(("ex1", "org"))
 
 
-def test_a_fourth_round_is_refused(app, client):
+def test_a_fourth_round_starts_like_any_other(app, client):
+    """Rounds never run out; spending stays bounded by each person's daily model calls."""
     store = drawn_exchange(amount=60)
     used = [Round(number=n, products=[], created_at=NOW) for n in (1, 2, 3)]
     store.update_member("ex1", "org", lambda e, m: m.model_copy(update={"rounds": used}))
-    app.state.store = store
+    llm = FakeLLM([reply({"queries": ["cold brew"]}), reply({"picks": []})])
+    app.state.store, app.state.llm, app.state.mcp = store, llm, FakeMCP(COFFEE)
     res = client.post("/api/exchanges/ex1/rounds", json={}, headers=user_headers("org"))
-    assert res.status_code == 429 and res.json()["error"]["code"] == "LIMIT_REACHED"
+    assert res.status_code == 200
+    events = events_of(res)
+    assert events[-1]["type"] == "done" and events[-1]["round"]["number"] == 4
