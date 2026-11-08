@@ -71,7 +71,7 @@ def new_exchange(body: CreateExchangeIn, user: User, t: datetime) -> ExchangeDoc
     floor = tops = amount = None
     if body.budget_mode == "lucky":
         floor = check_floor(body.floor)
-        tops = ladder_tops(floor)
+        tops = check_tops(floor, body.tops)
     else:
         amount = body.classic_amount
         if amount is None or not CLASSIC_MIN <= amount <= CLASSIC_MAX:
@@ -268,3 +268,17 @@ def update_exchange(exchange_id: str, body: UpdateExchangeIn, request: Request,
         return ex.model_copy(update=update)
     st.update_exchange(exchange_id, change)
     return exchange_view(st, exchange_id, user.uid)
+
+
+# Custom ladder tops (Task A14, P1, PRD C4).
+from ..schemas import TOP_MAX, TopsIn  # noqa: E402
+
+
+def check_tops(floor: int, tops: TopsIn | None) -> dict[str, int]:
+    """The organizer's ladder tops, or the defaults for the floor when they kept them."""
+    if tops is None:
+        return ladder_tops(floor)
+    if not floor < tops.chill < tops.spicy < tops.wild <= TOP_MAX:
+        raise Invalid(f"Each ladder top must be above the one before it (floor ${floor}, "
+                      f"then Chill, Spicy, Wild), and Wild can be at most ${TOP_MAX:,}.")
+    return tops.model_dump()

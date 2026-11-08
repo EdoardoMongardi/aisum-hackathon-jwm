@@ -90,7 +90,8 @@ def ladder_amounts(floor: int, top: int, tiers: int) -> list[int]:
     if top <= floor or tiers < 2:
         return [floor]
     ratio = (top / floor) ** (1 / (tiers - 1))
-    middle = [round_amount(floor * ratio**i) for i in range(1, tiers - 1)]
+    # Kept between the floor and the top: with custom tops (C4) rounding could step outside.
+    middle = [min(top, max(floor, round_amount(floor * ratio**i))) for i in range(1, tiers - 1)]
     return [top, *reversed(middle), floor]
 
 

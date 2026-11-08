@@ -50,6 +50,17 @@ class MetaOut(BaseModel):
     classic_max: int = CLASSIC_MAX
 
 
+# Custom ladder tops (C4, Task A14, P1).
+TOP_MAX = 1500                           # the highest ladder top, whole dollars
+
+
+class TopsIn(BaseModel):
+    """The organizer's own ladder tops, whole dollars: floor < chill < spicy < wild <= TOP_MAX."""
+    chill: int
+    spicy: int
+    wild: int
+
+
 class CreateExchangeIn(BaseModel):
     name: str = Field(min_length=1, max_length=60)
     occasion: str
@@ -61,6 +72,7 @@ class CreateExchangeIn(BaseModel):
     floor: int | None = None
     classic_amount: int | None = None
     organizer_participates: bool = True
+    tops: TopsIn | None = None               # P1 (C4); None: the defaults, ladder_tops(floor)
 
 
 class CreateExchangeOut(BaseModel):
