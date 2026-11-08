@@ -138,6 +138,7 @@ Owners are assigned at kickoff.
 | `static/js/components/RevealComposer.js`, `static/reveal-dev.html` | D6 local photo composer and fixture page; mobile acceptance pending | D |
 | `src/notify/spend.py`, `tests/test_spend.py` | D11 budget warning and low-budget helper; scheduled activation pending | D |
 | `docs/` | Product brief, AISUM API notes, the starter kit's guides | — |
+| `docs/improvements.md` | Proposed quiz, budget draw, and recommendation improvements | B |
 
 ## How we work
 
