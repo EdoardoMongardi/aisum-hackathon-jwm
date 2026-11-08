@@ -1,6 +1,6 @@
 # D2: Components and isolated preview
 
-The base is origin/main at `1c55ff0`. Production ui.js, pages, routing and auth remain C-owned.
+The initial local checkpoint used origin/main at `1c55ff0`. Integration was later refreshed from main. Production ui.js, pages, routing and auth remain C-owned.
 
 This branch contains visual components, tier labels, styles, a stable component
 barrel, and a fixture gallery. CardShare/ShareButton are link-only placeholders
@@ -47,5 +47,13 @@ by that merge request. See the task PR for CI and merge status.
 Replaces the D2 link-only placeholders with real card image rendering and sharing exports. Includes static-image restrictions, long-text wrapping, canvas cleanup, retry feedback, quiet share cancellation and download fallback. Real phone share sheets and complete visual acceptance remain pending.
 
 The isolated integration check passed with 733 tests. Publishing and merging
+are explicitly authorized by the user for this review. Deployment is not authorized
+by that merge request. See the task PR for CI and merge status.
+
+## Integration review
+
+Replaces the D2 RevealComposer placeholder with the real local-photo composer and removes the remaining placeholder module. Photos remain in memory and are never uploaded; two JPEG ratios are generated sequentially with decode/canvas cleanup. Real device photo selection, HEIC and phone sharing remain pending.
+
+The isolated integration check passed with 734 tests. Publishing and merging
 are explicitly authorized by the user for this review. Deployment is not authorized
 by that merge request. See the task PR for CI and merge status.

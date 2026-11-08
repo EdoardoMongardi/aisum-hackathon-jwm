@@ -1,6 +1,6 @@
 # D3: Card image and sharing
 
-The base is origin/main at `1c55ff0`; this branch does not copy D2 or C implementations.
+The initial local checkpoint used origin/main at `1c55ff0`; this branch does not copy D2 or C implementations.
 
 The image renderer prepares 3:4 JPEGs, frees canvases on success/failure, limits
 font/image waits, rejects non-static images, and wraps long unbroken text. A
@@ -24,5 +24,13 @@ D2's integration test.
 Replaces the D2 link-only placeholders with real card image rendering and sharing exports. Includes static-image restrictions, long-text wrapping, canvas cleanup, retry feedback, quiet share cancellation and download fallback. Real phone share sheets and complete visual acceptance remain pending.
 
 The isolated integration check passed with 733 tests. Publishing and merging
+are explicitly authorized by the user for this review. Deployment is not authorized
+by that merge request. See the task PR for CI and merge status.
+
+## Integration review
+
+Replaces the D2 RevealComposer placeholder with the real local-photo composer and removes the remaining placeholder module. Photos remain in memory and are never uploaded; two JPEG ratios are generated sequentially with decode/canvas cleanup. Real device photo selection, HEIC and phone sharing remain pending.
+
+The isolated integration check passed with 734 tests. Publishing and merging
 are explicitly authorized by the user for this review. Deployment is not authorized
 by that merge request. See the task PR for CI and merge status.
