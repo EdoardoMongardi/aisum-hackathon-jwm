@@ -14,13 +14,15 @@ preparation and Copy link feedback. Native phone sharing and complete visual
 acceptance remain pending; no link was sent to anyone.
 
 D2 supplies styles and the barrel; C supplies ui.js on this baseline. In D2's preview use this worktree as an
-overlay and open `/static/share-dev.html`. When integrating after D2, replace its
-barrel's CardShare and ShareButton placeholders with exports from their real
-files, preserving every other component export. Do not merge a partial barrel.
+overlay and open `/static/share-dev.html`. The real CardShare and ShareButton exports now replace D2's link-only placeholders
+in the shared barrel. Every other export is preserved; D6's placeholder remains
+until the following task PR. The complete relative import graph is covered by
+D2's integration test.
 
-## Verified local checkpoint
+## Integration review
 
-On the `1c55ff0` main baseline, `scripts/check.sh` passed with **677 tests**.
-Python checks, recursive JavaScript syntax checks and tracked-file secret scanning
-also passed. This task is a local commit only: no push, PR, merge or deployment
-was performed in this task pass.
+Replaces the D2 link-only placeholders with real card image rendering and sharing exports. Includes static-image restrictions, long-text wrapping, canvas cleanup, retry feedback, quiet share cancellation and download fallback. Real phone share sheets and complete visual acceptance remain pending.
+
+The isolated integration check passed with 733 tests. Publishing and merging
+are explicitly authorized by the user for this review. Deployment is not authorized
+by that merge request. See the task PR for CI and merge status.
