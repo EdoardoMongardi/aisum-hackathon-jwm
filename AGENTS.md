@@ -100,6 +100,8 @@ Owners are assigned at kickoff.
 | `src/domain/reveals.py` | Which name-reveal, gift-day and Dec 3 wrap-up emails are due (D sends them) | Edoardo (A) |
 | `src/store/` | `Store` interface; `MemoryStore` (tests, local) and `FirestoreStore` (Cloud Run) | Edoardo (A) |
 | `src/agent/__init__.py`, `src/agent/safety.py`, `src/agent/guard.py` | Lofi package, gift and text safety checks, and protection against duplicate work | B |
+| `src/agent/questionnaire.py`, `tests/test_questionnaire.py` | Version two question copy, strict scale validation, preferences, migration and privacy regressions | B/D |
+| `static/css/quiz.css`, `tests/questionnaire_ui.mjs`, `tests/questionnaire_flow.mjs`, `tests/test_questionnaire_frontend.py` | Campfire-compatible controls, retry and budget handoff regressions | C/D |
 | `src/agent/quiz_steps.py`, `tests/test_quiz_steps.py`, `tests/lofi_support.py` | Lofi's quiz questions, answer rules, and shared test helpers | B |
 | `src/agent/profile.py`, `tests/test_profile.py` | Lofi's Gift Personality card and notes shared with the giver | B |
 | `src/agent/quiz.py`, `tests/test_quiz.py` | Lofi's quiz progress, follow-up question, and card completion | B |
@@ -141,7 +143,8 @@ Owners are assigned at kickoff.
 | `static/js/components/RevealComposer.js`, `static/reveal-dev.html` | D6 local photo composer and fixture page; mobile acceptance pending | D |
 | `src/notify/spend.py`, `tests/test_spend.py` | D11 budget warning and low-budget helper; scheduled activation pending | D |
 | `docs/` | Product brief, AISUM API notes, the starter kit's guides | — |
-| `docs/QUIZ-QUESTIONNAIRE.md` | Approved English questionnaire copy: 15 steps, eight 1–10 scales and three fixed free responses; implementation pending | D (copy); B/C (implementation) |
+| `docs/QUIZ-QUESTIONNAIRE.md` | Approved English questionnaire copy: 15 steps, eight 1–10 scales and three fixed free responses; implemented for new sessions with legacy resume | D (copy); B/C (implementation) |
+| `docs/tasks/QUESTIONNAIRE-UI.md` | Questionnaire integration behavior, review boundaries and acceptance checks | D |
 | `docs/improvements.md` | Proposed quiz, budget draw, and recommendation improvements | B |
 
 ## How we work

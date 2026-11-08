@@ -1,8 +1,8 @@
 # Corgift questionnaire
 
-Status: approved English copy; implementation pending. The current application
-still uses the eight-step quiz described in [PRODUCT.md](PRODUCT.md#74-personality-quiz-led-by-lofi).
-This document specifies the revised questionnaire, not a shipped behavior change.
+Status: implemented for new frontend sessions. New sessions opt into version two;
+started eight-step quizzes and existing cards keep their saved interpretation.
+[PRODUCT.md](PRODUCT.md#74-personality-quiz-led-by-lofi) records the product requirements.
 Related design proposals are in [improvements.md](improvements.md).
 
 ## Interaction notes
@@ -32,6 +32,10 @@ Related design proposals are in [improvements.md](improvements.md).
 A few little scenarios, and a few details only you can tell us.
 
 About five minutes. No right answers. Skip anything you like.
+
+In the app, Lofi says this introduction himself by the campfire, as the last line of his
+welcome and in his own voice ("…a few things only you can tell me…"), so the chat
+bubbles hold only the questions.
 
 For each scenario, choose one of ten levels:
 

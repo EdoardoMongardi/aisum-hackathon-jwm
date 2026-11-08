@@ -8,7 +8,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictInt
 
 import hashlib
 
@@ -181,16 +181,26 @@ class TicketOut(TicketView):
 class QuizQuestion(BaseModel):
     step: int
     total: int
-    kind: Literal["single", "multi", "text", "date", "mbti_zodiac"]
+    kind: Literal["single", "multi", "text", "date", "mbti_zodiac", "scale"]
     text: str
     choices: list[str] = Field(default_factory=list)
     allow_free_text: bool = False
     optional: bool = True
+    version: Literal[1, 2] = 1
+    estimated_minutes: int = 2
+    title: str = ""
+    help_text: str = ""
+    placeholder: str = ""
+    low_label: str = ""
+    high_label: str = ""
+    max_choices: int | None = None
+    exclusive_choice: str | None = None
 
 
 class QuizAnswerIn(BaseModel):
+    version: Literal[1, 2] = 1
     step: int
-    answer: str | list[str] | None = None   # None = skip (Q5)
+    answer: StrictInt | str | list[str] | None = None   # None = skip (Q5)
 
 
 class QuizOut(BaseModel):

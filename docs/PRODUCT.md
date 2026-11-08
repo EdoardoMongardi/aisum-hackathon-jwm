@@ -144,7 +144,7 @@ for each giver, at their budget, for a recipient they know only by personality.
    - Wild, up to $300.
 
    Nobody else ever sees the pick.
-4. **Personality quiz** with Lofi: 6–8 playful questions, about 2 minutes. At the end Lofi
+4. **Personality quiz** with Lofi: 15 steps, including eight playful 1–10 scenarios and three short free responses, about 5 minutes. At the end Lofi
    checks the gift day: "The swap is Dec 12. Does that work, or do you need your gift sooner?"
 5. **Gift Personality card:** a large image of Lofi in that persona, the type name, MBTI and
    zodiac badges and one personal line. The participant can save or share it.
@@ -238,8 +238,8 @@ days (Singles' Day). **P2** = later, if time allows.
 
 | ID | Requirement | P |
 |---|---|---|
-| Q1 | 6–8 questions, about 2 minutes, one at a time, chat-style, with tap-to-answer choices plus free text | P0 |
-| Q2 | Covers: personality (MBTI, zodiac sign, "your friends would describe you as…"), hobbies and free time, favorites (shows, music, food, colors, places), gender (optional) and one "anything you can't stand or are allergic to?" | P0 |
+| Q1 | 15 steps, about 5 minutes, one at a time: eight 1–10 scenario scales, three fixed free responses, interests, one adaptive follow-up, exclusions and the gift-day check; see [questionnaire copy](QUIZ-QUESTIONNAIRE.md) | P0 |
+| Q2 | Covers: independent scenario preferences, current interests, a valued object, an enjoyable moment, unexplored curiosity, and explicit exclusions. No rating is preselected; Depends and Skip remain distinct from numeric answers. Existing eight-step sessions and cards remain compatible | P0 |
 | Q3 | Never asks directly what the person wants to receive | P0 |
 | Q4 | Adapts: at least one follow-up builds on an earlier answer | P0 |
 | Q5 | Every question can be skipped | P0 |

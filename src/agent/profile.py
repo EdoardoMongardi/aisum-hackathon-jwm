@@ -12,6 +12,7 @@ from ..models import CardDoc, ExchangeDoc, MemberDoc, Profile
 from ..schemas import SharedCardOut
 from ..views import shared_card_out
 from . import llm as lofi_llm
+from . import questionnaire
 from .guard import Busy
 from .quiz_steps import (FRIENDS_TYPES, MBTI, OBSESSIONS, SATURDAY_TYPES, TOTAL, ZODIAC)
 from .safety import AVOID_TRIGGERS, copies_raw, identity_words, scrub, scrub_answer, unsafe
@@ -236,25 +237,73 @@ def make_safe(draft: dict, ans: dict, identity: list[str]) -> Profile:
                    summary=summary, hints=hints, traits=traits[:7], avoid=avoid)
 
 
+def revised_fallback(ans):
+    preferences = questionnaire.preferences(ans)
+    interests = [v.lower() for v in ans.get(1, []) or []
+                 if v in questionnaire.INTERESTS and v != "Something else"]
+    # Broad character cues only; a hobby chip never decides the entire card.
+    key = "golden_retriever"
+    if type(ans.get(6)) is int and ans[6] >= 8:
+        key = "main_character"
+    elif type(ans.get(7)) is int and ans[7] <= 3:
+        key = "black_cat"
+    elif type(ans.get(4)) is int and ans[4] <= 3:
+        key = "certified_chill"
+    summary, hints = template_notes(PERSONA_BY_KEY[key], interests)
+    if preferences:
+        summary = "Their preferences lean toward " + ", ".join(preferences[:3]) + "."
+        hints = [f"Consider {v}." for v in preferences[:3]]
+        hints += ["Stay close to their stated interests."] * (3-len(hints))
+    return {"type": key, "personal_line": PERSONAL_LINES[key], "summary": summary,
+            "hints": hints, "traits": interests[:3] + preferences[:3], "avoid": []}
+
+
 async def build_profile(store, llm, clock, member: MemberDoc) -> Profile:
     ans = answers(member)
     identity = identity_words(member.first_name, member.email)
+    revised = member.quiz.version == 2
+    safe_ans = questionnaire.safety_answers(ans) if revised else ans
     draft = None
-    if any(step in ans for step in (3, 4, 5, 6, 7)):   # nothing to read: skip the model call
-        items = [{"question": scrub(t.question, identity), "answer": scrub_answer(t.answer, identity)}
-                 for t in member.quiz.turns if t.step < TOTAL and t.answer is not None]
+    source = questionnaire.model_items(member) if revised else [
+        {"question": t.question, "answer": t.answer} for t in member.quiz.turns
+        if t.step < TOTAL and t.answer is not None]
+    has_data = bool(source) if revised else any(step in ans for step in (3, 4, 5, 6, 7))
+    if has_data:
+        items = [{**item, "question": scrub(item["question"], identity),
+                  "answer": scrub_answer(item["answer"], identity)} for item in source]
+        system = FINAL_SYSTEM
+        if revised:
+            system += (
+                " These are independent preference scales with labeled endpoints. Do not sum "
+                "them. Depends and skipped answers are unknown, not midpoint scores. "
+                "Combine concrete details from the three free responses with multiple "
+                "preferences. An interest alone never implies a specific product. "
+                "No diagnosis, hidden-psychology claims or invented preferences. "
+                "Only explicitly stated interests may justify a specialized persona. "
+                "Summarize safe usage context and preferences in summary, hints and traits. "
+                "Explicit exclusions always override other evidence.")
         data = await lofi_llm.ask_json(
-            llm, store, clock, member.uid, FINAL_SYSTEM, lofi_llm.wrap_data("quiz_answers", items),
+            llm, store, clock, member.uid, system, lofi_llm.wrap_data("quiz_answers", items),
             timeout_s=FINALIZE_TIMEOUT_S, purpose="quiz_finalize")
         draft = shape_model_profile(data)
-    return make_safe(draft or rule_based(ans), ans, identity)
+    fallback = revised_fallback(ans) if revised else rule_based(ans)
+    prof = make_safe(draft or fallback, safe_ans, identity)
+    if revised:
+        mandatory = [questionnaire.AVOID_MAP[v] for v in ans.get(14, []) or []
+                     if v in questionnaire.AVOID_MAP]
+        prof.avoid = list(dict.fromkeys([*prof.avoid, *mandatory]))
+        key = _avoid_clash(prof.type, prof.avoid)
+        if key != prof.type:
+            prof.type, prof.personal_line = key, PERSONAL_LINES[key]
+            prof.summary, prof.hints = template_notes(PERSONA_BY_KEY[key], [])
+    return prof
 
 
 def _finish(m: MemberDoc, prof: Profile, card_id: str) -> MemberDoc:
     if m.quiz.done and m.card_id:
         return m   # another request finished first: keep its card
     m.profile, m.card_id = prof, card_id
-    m.quiz.done, m.quiz.step = True, TOTAL
+    m.quiz.done, m.quiz.step = True, questionnaire.TOTAL if m.quiz.version == 2 else TOTAL
     return m
 
 

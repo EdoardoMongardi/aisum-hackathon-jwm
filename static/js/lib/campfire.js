@@ -102,7 +102,8 @@ export function introLines(ex) {
       ? 'Then I hand out the gift tickets. You pick one and scratch it to see your gift budget.'
       : `Then everyone gives the same: $${ex.budget.classic_amount}. Simple and sweet.`,
     `After that, I'll help you find something lovely for your mystery friend. Their name stays a secret ${nameRevealWords(ex)}.`,
-    "Shall we have our chat now? It's just a few questions.",
+    "Shall we have our chat now? A few little scenarios, and a few things only you can tell me. "
+      + "About five minutes, no right answers, and you can skip anything you like.",
   ];
 }
 

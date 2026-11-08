@@ -14,7 +14,8 @@ const EMOTES = {
   heart: () => html`<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 20 C12 20 4 15 4 9.5 C4 6.9 6 5 8.4 5 C10 5 11.3 5.9 12 7.1 C12.7 5.9 14 5 15.6 5 C18 5 20 6.9 20 9.5 C20 15 12 20 12 20 Z" fill="#F08A9B"></path></svg>`,
 };
 
-export function ChatShell({ step = 1, total = 8, label, emote = 'question', onBack, short = false, talkKey, children }) {
+// total: how many questions (0 shows no progress bar, for screens that aren't a question).
+export function ChatShell({ step = 1, total = 0, label, emote = 'question', onBack, short = false, talkKey, children }) {
   const bars = Array.from({ length: total }, (_, i) => (i + 1 < step ? 'is-done' : i + 1 === step ? 'is-now' : ''));
   return html`<section class=${`chat-page${short ? ' chat-page--short' : ''}`}>
     <div class="chat-hero" aria-hidden="true">
@@ -26,9 +27,9 @@ export function ChatShell({ step = 1, total = 8, label, emote = 'question', onBa
       ${onBack && html`<button type="button" class="hud__home" aria-label="Back to the campfire" onClick=${onBack}><${BackIcon} /></button>`}
       <div class="chat-hud__progress">
         <p class="chat-hud__label">${label}</p>
-        <div class="chat-hud__bar" style=${`--n:${total}`} aria-hidden="true">
+        ${total > 0 && html`<div class="chat-hud__bar" style=${`--n:${total}`} aria-hidden="true">
           ${bars.map((c, i) => html`<span key=${i} class=${c}></span>`)}
-        </div>
+        </div>`}
       </div>
     </div>
     <div class="chat-col">${children}</div>

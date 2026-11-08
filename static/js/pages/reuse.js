@@ -12,7 +12,12 @@ export function QuizOrReuse({ ex, onDone, onEx, onBack }) {
   const [takeQuiz, setTakeQuiz] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  const started = ex.members.some((m) => m.is_me && m.quiz_started);
   useEffect(() => {
+    if (started) {
+      setOffer(null);
+      return;
+    }
     api.get('/api/me/card').then(
       (mine) => setOffer(mine && mine.from_exchange_id !== id ? mine : null),
       () => setOffer(null));

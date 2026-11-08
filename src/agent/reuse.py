@@ -7,6 +7,7 @@ from ..models import MemberDoc
 from ..schemas import MyCardOut, QuizOut
 from ..store.base import Store
 from .profile import card_for
+from . import questionnaire
 from .quiz import load_member
 from .quiz_steps import GIFT_DAY_STEP, question
 
@@ -44,10 +45,11 @@ def reuse_card(store: Store, exchange_id: str, uid: str, from_exchange_id: str) 
         if e.status == "drawn":
             raise ExchangeDrawn("The draw already happened, so the quiz is closed.")
         m.profile, m.card_id = source.profile, source.card_id
-        m.quiz.step = GIFT_DAY_STEP   # jump to the gift-day check (Q6)
+        # Reusing a card still needs this exchange's gift-day check.
+        m.quiz.step = questionnaire.GIFT_DAY_STEP if m.quiz.version == 2 else GIFT_DAY_STEP
         return m
 
     member = store.update_member(exchange_id, uid, change)
     if member.quiz.done:
         return QuizOut(question=None, card=card_for(store, member))
-    return QuizOut(question=question(GIFT_DAY_STEP, ex, member), card=None)
+    return QuizOut(question=question(member.quiz.step, ex, member), card=None)

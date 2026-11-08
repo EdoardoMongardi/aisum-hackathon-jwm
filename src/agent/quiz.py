@@ -12,7 +12,7 @@ from ..errors import ExchangeDrawn, Invalid, NotFound, NotMember
 from ..models import ExchangeDoc, MemberDoc, QuizTurn
 from ..schemas import QuizAnswerIn, QuizOut
 from . import llm as lofi_llm
-from . import profile
+from . import profile, questionnaire
 from .guard import Busy
 from .quiz_steps import (ADAPTIVE_STEP, FALLBACK_FOLLOW_UP, KEEP, TOTAL, exchange_today,
                          normalize, question)
@@ -45,8 +45,8 @@ def load_member(store, exchange_id: str, uid: str) -> tuple[ExchangeDoc, MemberD
 
 
 async def answer(store, llm, clock, exchange_id: str, uid: str, body: QuizAnswerIn) -> QuizOut:
-    """Step 0 means "give me the current question" (or the card): it saves and spends nothing,
-    so a page load or reload resumes the quiz. Steps 1-8 save that answer and return what's
+    """Step 0 resumes without a model call; a fresh opted-in quiz records its version.
+    A page load or reload resumes the saved quiz. Answer steps save that answer and return what's
     next. Store calls run in the thread pool, so the blocking Firestore client never stalls
     the event loop."""
     ex, member = await run_in_threadpool(load_member, store, exchange_id, uid)
@@ -54,34 +54,52 @@ async def answer(store, llm, clock, exchange_id: str, uid: str, body: QuizAnswer
         return QuizOut(question=None, card=await run_in_threadpool(profile.card_for, store, member))
     if ex.status == "drawn":
         raise ExchangeDrawn("The draw already happened, so the quiz is closed.")
-    current = min(max(member.quiz.step, 1), TOTAL)
+    if body.version == 2 and body.step == 0 and not member.quiz.turns and member.quiz.step <= 1:
+        member = await run_in_threadpool(store.update_member, exchange_id, uid, _start_revised)
+    total = questionnaire.TOTAL if member.quiz.version == 2 else TOTAL
+    adaptive = questionnaire.ADAPTIVE_STEP if member.quiz.version == 2 else ADAPTIVE_STEP
+    current = min(max(member.quiz.step, 1), total)
     if body.step == 0:
         return QuizOut(question=question(current, ex, member), card=None)
+    if body.version != member.quiz.version:
+        raise Invalid("The questionnaire changed. Reload to continue your saved questions.")
     if not 1 <= body.step <= current:
         raise Invalid("Let's take the questions in order.")
-    value = normalize(body.step, body.answer, ex, exchange_today(ex, clock()))
+    clean = questionnaire.normalize if member.quiz.version == 2 else normalize
+    value = clean(body.step, body.answer, ex, exchange_today(ex, clock()))
     asked = question(body.step, ex, member).text
     member = await run_in_threadpool(store.update_member, exchange_id, uid,
-                                     lambda e, m: _save_turn(e, m, body.step, asked, value))
+                                     lambda e, m: _save_turn(e, m, body.step, asked, value, body.version))
     if member.quiz.done:
         return QuizOut(question=None, card=await run_in_threadpool(profile.card_for, store, member))
-    if body.step == ADAPTIVE_STEP - 1 and member.quiz.follow_up is None:
+    if body.step == adaptive - 1 and member.quiz.follow_up is None:
         member = await _ensure_follow_up(store, llm, clock, exchange_id, member)
-    if body.step == TOTAL:
+    if body.step == total:
         return QuizOut(question=None, card=await profile.finalize(store, llm, clock, ex, member))
     return QuizOut(question=question(body.step + 1, ex, member), card=None)
 
 
-def _save_turn(ex: ExchangeDoc, m: MemberDoc, step: int, asked: str, value) -> MemberDoc:
+def _start_revised(e, m):
+    if e.status == "drawn":
+        raise ExchangeDrawn("The draw already happened, so the quiz is closed.")
+    if not m.quiz.done and not m.quiz.turns and m.quiz.step <= 1:
+        m.quiz.version = 2
+    return m
+
+
+def _save_turn(ex: ExchangeDoc, m: MemberDoc, step: int, asked: str, value, version=None) -> MemberDoc:
     if m.quiz.done:
         return m
     if ex.status == "drawn":
         raise ExchangeDrawn("The draw already happened, so the quiz is closed.")
+    if version is not None and version != m.quiz.version:
+        raise Invalid("The questionnaire changed. Reload to continue your saved questions.")
     turns = [t for t in m.quiz.turns if t.step != step]   # one answer per step
     turns.append(QuizTurn(step=step, question=asked, answer=value))
     m.quiz.turns = sorted(turns, key=lambda t: t.step)
-    m.quiz.step = min(max(m.quiz.step, step + 1), TOTAL)
-    if step == TOTAL:
+    total = questionnaire.TOTAL if m.quiz.version == 2 else TOTAL
+    m.quiz.step = min(max(m.quiz.step, step + 1), total)
+    if step == total:
         m.personal_date = None if value == KEEP else date.fromisoformat(value)
     return m
 
@@ -109,21 +127,30 @@ def _set_follow_up(m: MemberDoc, text: str) -> MemberDoc:
 
 
 async def write_follow_up(store, llm, clock, member: MemberDoc) -> str:
-    """Lofi's adaptive question (Q4), built on steps 3-5. The fixed question when unusable."""
+    """One follow-up from the saved questionnaire, or a fixed question when unusable."""
     identity = identity_words(member.first_name, member.email)
-    earlier = [{"question": t.question, "answer": scrub_answer(t.answer, identity)}
-               for t in member.quiz.turns if t.step in (3, 4, 5) and t.answer is not None]
+    fallback = questionnaire.PROMPTS[13] if member.quiz.version == 2 else FALLBACK_FOLLOW_UP
+    source = questionnaire.model_items(member) if member.quiz.version == 2 else [
+        {"question": t.question, "answer": t.answer} for t in member.quiz.turns
+        if t.step in (3, 4, 5) and t.answer is not None]
+    earlier = [{**item, "answer": scrub_answer(item["answer"], identity)} for item in source]
     if not earlier:
-        return FALLBACK_FOLLOW_UP
-    data = await lofi_llm.ask_json(llm, store, clock, member.uid, FOLLOW_UP_SYSTEM,
+        return fallback
+    system = FOLLOW_UP_SYSTEM
+    if member.quiz.version == 2:
+        system += (
+            " Build on a concrete detail or unresolved preference. Do not infer hidden "
+            "psychology. Interpret each scale using its endpoints, not a total score.")
+    data = await lofi_llm.ask_json(llm, store, clock, member.uid, system,
                                    lofi_llm.wrap_data("earlier_answers", earlier),
                                    timeout_s=FOLLOW_UP_TIMEOUT_S, purpose="quiz_follow_up")
     text = data.get("question") if data else None
     if not isinstance(text, str):
-        return FALLBACK_FOLLOW_UP
+        return fallback
     text = " ".join(text.split())
-    raw = profile.raw_texts(profile.answers(member))
+    raw = (questionnaire.raw_texts(profile.answers(member)) if member.quiz.version == 2
+           else profile.raw_texts(profile.answers(member)))
     if (not 8 <= len(text) <= 160 or len(text.split()) > 20
             or _ASKS_WHAT_THEY_WANT.search(text) or unsafe(text, identity) or copies_raw(text, raw)):
-        return FALLBACK_FOLLOW_UP
+        return fallback
     return text if text.endswith("?") else text + "?"
