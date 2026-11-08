@@ -6,6 +6,7 @@ import { formatDay, formatMoment } from '../lib/dates.js';
 import { PersonaFaceCard } from '../components/index.js';
 import { ErrorBox, Loading } from './shared.js';
 import { Rounds } from './rounds.js';
+import { AskLofi } from './ask.js';
 import { NameReveal } from './namereveal.js';
 
 export function Recipient({ ex }) {
@@ -43,5 +44,6 @@ export function Recipient({ ex }) {
       <dt>Their name</dt><dd>${r.name || `You'll find out ${formatMoment(r.name_reveal_at)}`}</dd>
     </dl>
     <${Rounds} ex=${ex} />
+    <${AskLofi} ex=${ex} />
   </section>`;
 }
