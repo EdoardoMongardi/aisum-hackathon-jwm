@@ -21,12 +21,13 @@ PRIVACY_LINK = "https://aisum-hackathon.web.app/privacy"
 
 # The only /api/ routes anyone may call without signing in. Every other /api/ route can
 # spend the team's MCP or LLM quota, so it must require sign-in (hard rule 4).
-# These four spend nothing and show only the fields in their response models.
+# These spend nothing and show only the fields in their response models.
 PUBLIC_API_ROUTES = {
     "/api/firebase-config",
     "/api/meta",
     "/api/cards/{card_id}",
     "/api/exchanges/{exchange_id}/preview",
+    "/api/events",
 }
 
 
