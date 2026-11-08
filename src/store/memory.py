@@ -178,6 +178,10 @@ class MemoryStore:
             self._outbox[doc.key] = doc.model_copy(deep=True)
             return True
 
+    def release_outbox(self, key: str) -> None:
+        with self._lock:
+            self._outbox.pop(key, None)
+
     def get_runtime(self) -> dict:
         with self._lock:
             return dict(self.runtime)
