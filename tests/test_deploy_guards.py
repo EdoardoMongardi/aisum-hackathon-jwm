@@ -70,15 +70,16 @@ def deploy(tmp_path):
     git("update-ref", "refs/remotes/origin/main", "HEAD")
     wrappers = {
         "git": f'#!/bin/sh\nif [ "$1" = fetch ]; then exit 0; fi\nexec "{real_git}" "$@"\n',
-        "gcloud": f'''#!{sys.executable}
-import json, os, pathlib, sys
+        "gcloud.py": '''import json, os, pathlib, sys
 args = sys.argv[1:]
 p = pathlib.Path(args[args.index('--env-vars-file') + 1])
-pathlib.Path(os.environ['CAPTURE']).write_text(json.dumps({{
+pathlib.Path(os.environ['CAPTURE']).write_text(json.dumps({
     'args': args, 'settings': json.loads(p.read_text()), 'path': str(p),
-    'mode': p.stat().st_mode & 0o777}}))
+    'mode': p.stat().st_mode & 0o777}))
 sys.exit(int(os.environ.get('GCLOUD_FAIL', '0')))
 ''',
+        # A sh wrapper: a #! line can't name a Python whose path has a space in it.
+        "gcloud": f'#!/bin/sh\nexec "{sys.executable}" "{commands / "gcloud.py"}" "$@"\n',
         "curl": '#!/bin/sh\ntouch "$HEALTH"\nexit "${CURL_FAIL:-0}"\n',
     }
     for name, code in wrappers.items():
