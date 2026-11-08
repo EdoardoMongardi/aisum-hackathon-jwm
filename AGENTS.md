@@ -93,6 +93,8 @@ Owners are assigned at kickoff.
 | `src/catalog.py` | The 16 personas and the occasions | B (content) |
 | `src/domain/draw.py` | Ladder choice, tiers, ticket pile, gift loop | Edoardo (A) |
 | `src/store/` | `Store` interface; `MemoryStore` (tests, local) and `FirestoreStore` (Cloud Run) | Edoardo (A) |
+| `src/agent/__init__.py`, `src/agent/safety.py`, `src/agent/guard.py` | Lofi package, gift and text safety checks, and protection against duplicate work | B |
+| `tests/test_lofi_safety.py` | Checks Lofi's safety rules and duplicate-work guard | B |
 | `static/` | The page (`index.html`), its logic (`app.js`), sign-in (`auth.js`), styles | — |
 | `tests/` | Quick checks that guard the hard rules | — |
 | `tests/fakes.py` | Test sign-in header, fake LLM, fake MCP | Edoardo (A) |
