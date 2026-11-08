@@ -51,7 +51,8 @@ export function PreviewView({ preview, user, onJoined, onClosed }) {
       ? html`
         ${sameName && html`<p class="hint">${user.firstName} is already in. Is that you on another Google account?</p>`}
         <${Button} onClick=${join} busy=${busy} busyText="Joining…">Join</${Button}>
-        <p class="hint">Joining as ${user.email} · <${SwitchAccount} /></p>`
+        <p class="hint">Joining as ${user.email}</p>
+        <${SwitchAccount} />`
       : html`<${SignInButton} label="Join with Google" title=${p.name} onSignedIn=${join} />`}
     <${ErrorBox} error=${error} />
   </section>`;
