@@ -105,7 +105,6 @@ Owners are assigned at kickoff.
 | `src/agent/gifts.py`, `tests/test_gift_rounds.py` | Lofi's gift rounds, progress messages, and saved recommendations | B |
 | `src/agent/llm.py`, `tests/test_lofi_llm.py` | Lofi's budgeted model calls, JSON parsing, and fallback checks | B |
 | `tests/test_lofi_safety.py` | Checks Lofi's safety rules and duplicate-work guard | B |
-| `static/` | The page (`index.html`), its logic (`app.js`), sign-in (`auth.js`), styles | — |
 | `src/views.py` | Builds every exchange response and every public card (`card_out`, `shared_card_out`); the privacy rules live here | Edoardo (A) |
 | `src/routes/common.py` | Route helpers: store, clock, random, load exchange or member, new ids | Edoardo (A) |
 | `src/routes/exchanges.py` | Meta, ladders, create, preview, join, view, vote, personal date, remove, draw | Edoardo (A) |
@@ -113,7 +112,10 @@ Owners are assigned at kickoff.
 | `src/routes/me.py` | `GET /api/me/exchanges`: the caller's exchanges | Edoardo (A) |
 | `src/routes/agent.py`, `tests/test_agent_routes.py` | Lofi's signed-in quiz endpoint and route tests | B |
 | `src/routes/cards.py` | Public card data and the card share page | D |
-| `static/` | The page (`index.html`), sign-in (`auth.js`); the app shell arrives with C | C |
+| `static/index.html`, `static/css/layout.css` | Mobile app shell, first-paint notice and page layout | C |
+| `static/js/ui.js`, `static/js/router.js`, `static/js/app.js` | Shared Preact import, routing and lazy page loading | C |
+| `static/js/auth.js`, `static/js/inapp.js`, `static/js/api.js` | Google sign-in, in-app browser guard and authenticated requests/streams | C |
+| `static/js/pages/`, `static/js/lib/`, `tests/test_frontend.py` | Frontend flows, pure helpers and checks | C |
 | `tests/` | Quick checks that guard the hard rules | — |
 | `tests/conftest.py` | Stand-in settings; `app`, `client`, `store`, `llm`, `mcp`, `clock` fixtures | Edoardo (A) |
 | `tests/fakes.py` | Test sign-in header, fake LLM, fake MCP | Edoardo (A) |
