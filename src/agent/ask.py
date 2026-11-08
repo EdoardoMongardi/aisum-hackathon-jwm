@@ -3,6 +3,7 @@ from the giver-safe notes written at quiz end. The model never sees a name or ra
 and every reply is checked for names before it's shown (H2)."""
 from __future__ import annotations
 
+import logging
 import re
 
 from starlette.concurrency import run_in_threadpool
@@ -19,6 +20,10 @@ from .safety import identity_words, scrub, scrub_answer, unsafe
 ASK_TIMEOUT_S = 10
 QUESTIONS_BUSY = Busy()
 _PRICEY = re.compile(r"[$\d]")
+_WORDS = re.compile(r"[^\W\d_]+")
+_COMMON = {"about", "could", "gift", "have", "like", "some", "something", "that", "their",
+           "them", "they", "think", "this", "what", "would"}
+log = logging.getLogger("corgift.lofi")
 
 ASK_SYSTEM = (
     "You are Lofi, a chill, playful corgi. A friend is buying a gift for a mystery person and "
@@ -46,8 +51,20 @@ def _refund(m: MemberDoc) -> MemberDoc:
     return m
 
 
-def template_answer(prof: Profile) -> str:
-    return f"Lofi only knows their vibe: {prof.summary} Try asking about their hobbies or style!"
+def _keywords(text: str) -> set[str]:
+    return {word.removesuffix("s") for word in _WORDS.findall(text.casefold())
+            if len(word) >= 3 and word not in _COMMON}
+
+
+def template_answer(prof: Profile, question: str, identity: list[str]) -> str:
+    """Share a relevant safe clue, or say the saved profile doesn't answer the question."""
+    keywords = _keywords(question)
+    clues = [note for note in (*prof.hints, *prof.traits, prof.summary)
+             if clean_answer({"answer": note}, identity)]
+    best = max(clues, key=lambda note: len(keywords & _keywords(note)), default="")
+    if best and keywords & _keywords(best):
+        return f"One clue Lofi has: {best.rstrip('.!?')}."
+    return "Lofi doesn't have a clue about that yet. Try a hobby or style from their card."
 
 
 def ask_user(prof: Profile, question: str, identity: list[str]) -> str:
@@ -84,7 +101,8 @@ async def ask_lofi(store, llm, clock, exchange_id: str, uid: str, question: str)
         giver = await run_in_threadpool(store.update_member, exchange_id, uid,
                                         lambda e, m: _reserve(m))   # count first
         data = None
-        if not unsafe(question, identity):
+        blocked = unsafe(question, identity)
+        if not blocked:
             data = await lofi_llm.ask_json(llm, store, clock, uid, ASK_SYSTEM,
                                            ask_user(recipient.profile, question, identity),
                                            timeout_s=ASK_TIMEOUT_S, purpose="ask_lofi")
@@ -92,9 +110,13 @@ async def ask_lofi(store, llm, clock, exchange_id: str, uid: str, question: str)
         if answer is None:   # a fixed answer doesn't use up a question
             giver = await run_in_threadpool(store.update_member, exchange_id, uid,
                                             lambda e, m: _refund(m))
-            answer = template_answer(recipient.profile)
-            if _PRICEY.search(answer) or unsafe(answer, identity):
-                answer = "Lofi isn't sure. Try asking about their hobbies or style!"
+            if blocked:
+                log.info("lofi ask_lofi: question blocked by privacy checks")
+                answer = "Lofi can share gift clues. Try asking about their hobbies or style."
+            else:
+                if data is not None:
+                    log.info("lofi ask_lofi: model answer did not pass validation")
+                answer = template_answer(recipient.profile, question, identity)
         return QuestionOut(answer=answer,
                            remaining=max(0, QUESTIONS_PER_GIVER - giver.questions_used))
     finally:
