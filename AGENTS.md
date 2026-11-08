@@ -89,6 +89,7 @@ Owners are assigned at kickoff.
 | `src/llm_client.py` | One `/chat/completions` call to the AISUM gateway | — |
 | `src/config.py` | All settings, from `.env` locally or Cloud Run env vars | — |
 | `src/budget.py` | `python -m src.budget`: LLM budget left | — |
+| `src/limits.py`, `tests/test_limits.py` | Lofi's daily model call limit, low-budget switch, and gift round and question caps | B |
 | `src/errors.py`, `src/models.py`, `src/schemas.py` | Error codes, stored documents, API shapes (shared contracts) | Edoardo (A) |
 | `src/catalog.py` | The 16 personas and the occasions | B (content) |
 | `src/domain/draw.py` | Ladder choice, tiers, ticket pile, gift loop | Edoardo (A) |

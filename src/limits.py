@@ -1,0 +1,29 @@
+"""Spending limits: per-person daily model calls, round and question caps, and the
+low-budget switch that sends Lofi to its fixed versions (Q7, G12)."""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from typing import Callable
+
+from .store.base import Store
+
+LLM_CALLS_PER_DAY = 25      # per person, all exchanges together (overview section 7)
+ROUNDS_PER_GIVER = 3        # G2
+QUESTIONS_PER_GIVER = 5     # H3
+
+
+def utc_day(clock: Callable[[], datetime]) -> str:
+    return clock().astimezone(timezone.utc).date().isoformat()
+
+
+def charge_llm(store: Store, uid: str, clock: Callable[[], datetime]) -> int:
+    """Count one model call for `uid` today, before making it. Raises LimitReached past the cap."""
+    return store.bump_user_counter(uid, f"llm:{utc_day(clock)}", LLM_CALLS_PER_DAY)
+
+
+def budget_low(store: Store) -> bool:
+    """True once the team's spend passed 85% (config/runtime): Lofi uses its fixed versions."""
+    try:
+        return bool(store.get_runtime().get("budget_low"))
+    except Exception:   # a failed read must not break joining
+        return False
