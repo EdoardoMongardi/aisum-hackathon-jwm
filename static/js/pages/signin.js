@@ -54,8 +54,5 @@ export function SignInButton({ label = DEFAULT_LABEL, title = null, onSignedIn }
 
 // "Use another account": opens Google's account chooser straight from the tap.
 export function SwitchAccount() {
-  const tap = () => {
-    signIn().catch(() => {});
-  };
-  return html`<button class="btn-link" onClick=${tap}>Use another account</button>`;
+  return html`<${SignInButton} label="Use another account" />`;
 }
