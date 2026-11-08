@@ -1,12 +1,14 @@
-// What someone sees before joining (J1): name, occasion, gift day, who joined, the budget
-// rules. Join signs them in first when needed, then joins in the same tap.
+// What someone sees before joining (J1): the campfire with one egg per member, the name,
+// gift day, budget and who's here, and Lofi's invitation. Join signs them in first when
+// needed, then joins in the same tap.
 import { html, useState } from '../ui.js';
 import { api } from '../api.js';
 import { formatDay } from '../lib/dates.js';
-import { budgetLine } from '../lib/text.js';
+import { nameList, previewSeats } from '../lib/campfire.js';
 import { Button, ErrorBox } from './shared.js';
 import { SignInButton, SwitchAccount } from './signin.js';
 import { Closed } from './closed.js';
+import { Dialog, ScenePage, budgetWords } from './campfire.js';
 
 const CLOSED_BY_CODE = { REMOVED: 'removed', EXCHANGE_DRAWN: 'drawn', EXCHANGE_FULL: 'full', NOT_FOUND: 'not_found' };
 
@@ -34,26 +36,30 @@ export function PreviewView({ preview, user, onJoined, onClosed }) {
       ${!user && html`<p>Already in this exchange? Sign in to see your part.</p><${SignInButton} title=${p.name} />`}
     </${Closed}>`;
   }
-  const sameName = user && p.member_first_names.some((n) => n.toLowerCase() === user.firstName.toLowerCase());
-  return html`<section class="stack">
-    <p class="eyebrow">${p.organizer_first_name} invited you to</p>
-    <h1>${p.name}</h1>
-    <p>${p.occasion_label} · gift day ${formatDay(p.gift_day)} · ${p.style === 'mailing' ? 'gifts by mail' : 'gifts in person'}</p>
-    <div class="card">
-      <p>${budgetLine(p.budget)}</p>
-      <p class="muted">Lofi the corgi runs a 2-minute quiz, then finds real gifts for whoever you draw.</p>
+  const names = p.member_first_names;
+  const sameName = user && names.some((n) => n.toLowerCase() === user.firstName.toLowerCase());
+  const hud = html`<header class="hud hud--stack">
+    <div class="hud__row">
+      <span class="hud__brand">CORGIFT</span>
+      <span class="hud__chip">${p.member_count} of ${p.max_members} seats taken</span>
     </div>
-    <div>
-      <h2>${p.member_count} of ${p.max_members} joined</h2>
-      <p>${p.member_first_names.length ? p.member_first_names.join(', ') : 'Be the first!'}</p>
-    </div>
-    ${user
-      ? html`
-        ${sameName && html`<p class="hint">${user.firstName} is already in. Is that you on another Google account?</p>`}
-        <${Button} onClick=${join} busy=${busy} busyText="Joining…">Join</${Button}>
-        <p class="hint">Joining as ${user.email}</p>
-        <${SwitchAccount} />`
-      : html`<${SignInButton} label="Join with Google" title=${p.name} onSignedIn=${join} />`}
-    <${ErrorBox} error=${error} />
-  </section>`;
+    <h1 class="hud__title">${p.name}</h1>
+    <p class="hud__sub">${p.occasion_label} · ${formatDay(p.gift_day)} · ${budgetWords(p.budget)} · ${p.style === 'mailing' ? 'gifts by mail' : 'gifts in person'}</p>
+    <p class="hud__sub">${names.length ? `${nameList(names)} ${names.length === 1 ? 'is' : 'are'} here` : 'Be the first by the fire!'}</p>
+  </header>`;
+
+  return html`<${ScenePage} hud=${hud} seats=${previewSeats(p.member_count)} expression="wave">
+    <${Dialog}>
+      <p class="dialog__text">Hi, I'm Lofi! ${p.organizer_first_name} is gathering friends around the campfire for a gift swap. Want to join us?</p>
+      ${p.budget.mode === 'lucky' && html`<p class="dialog__small">The smallest budget is $${p.budget.floor}. You'll tick privately how high it can go.</p>`}
+      ${user
+        ? html`
+          ${sameName && html`<p class="dialog__small">${user.firstName} is already here. Is that you on another Google account?</p>`}
+          <${Button} onClick=${join} busy=${busy} busyText="Joining…">Join the circle</${Button}>
+          <p class="dialog__small">Joining as ${user.email}</p>
+          <${SwitchAccount} />`
+        : html`<${SignInButton} label="Join with Google" title=${p.name} onSignedIn=${join} />`}
+      <${ErrorBox} error=${error} />
+    </${Dialog}>
+  </${ScenePage}>`;
 }

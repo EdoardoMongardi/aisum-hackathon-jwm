@@ -1,42 +1,34 @@
-// "/x/{id}": one page for everything about an exchange. The server's state picks the step
-// (lib/steps.js); the page polls it every 5 s while visible, so a refresh, the Back button or
-// another phone always lands on the right step.
+// "/x/{id}": one page for everything about an exchange, around Lofi's campfire. The server's
+// state picks the step (lib/steps.js); the page polls it every 5 s while visible, so a
+// refresh, the Back button or another phone always lands on the right step.
 import { html, useCallback, useEffect, useRef, useState } from '../ui.js';
 import { track } from '../components/track.js';
 import { api } from '../api.js';
-import { formatDay } from '../lib/dates.js';
 import { pickStep } from '../lib/steps.js';
 import { readFlag, useAuth, usePolling, writeFlag } from './hooks.js';
 import { ErrorBox, Loading } from './shared.js';
 import { Closed } from './closed.js';
 import { PreviewView } from './preview.js';
+import { IntroView } from './intro.js';
 import { VoteStep } from './vote.js';
 import { QuizOrReuse } from './reuse.js';
-import { CardStep } from './cardstep.js';
-import { Waiting } from './waiting.js';
-import { GroupResult, Observer, Pile, Scratch } from './drawnight.js';
+import { CardView, WaitingView } from './waiting.js';
+import { ObserverView, PileView, RevealView, Scratch } from './drawnight.js';
 import { Recipient } from './recipient.js';
-import { EditExchange } from './edit.js';
-import { GiftDayReveal } from './reveal.js';
 
 const POLL_MS = 5000;
-
-function Head({ ex }) {
-  return html`<header class="ex-head">
-    <h1>${ex.name}</h1>
-    <p class="muted">${ex.occasion_label} · gift day ${formatDay(ex.gift_day)}</p>
-  </header>`;
-}
 
 export function ExchangePage({ id }) {
   const auth = useAuth();
   const uid = auth.user ? auth.user.uid : null;
   const scratchKey = `corgift:scratched:${id}:${uid}`;
+  const hatchKey = `corgift:hatched:${id}:${uid}`;
   const [ex, setEx] = useState(null);
   const [preview, setPreview] = useState(null);
   const [closed, setClosed] = useState(null);   // not_found | removed | drawn | full
   const [error, setError] = useState(null);
-  const [local, setLocal] = useState({ changingVote: false, cardJustMade: null, scratched: readFlag(scratchKey) });
+  const [local, setLocal] = useState({ chatting: false, changingVote: false, cardJustMade: null, justJoined: false,
+    atFire: false, scratched: readFlag(scratchKey), revealSeen: readFlag(hatchKey) });
   const wasMember = useRef(false);
   const seq = useRef(0);   // newer answers win over older polls
   const set = (patch) => setLocal((old) => ({ ...old, ...patch }));
@@ -110,28 +102,38 @@ export function ExchangePage({ id }) {
       : html`<${Loading} />`;
   }
   if (!ex) {
-    return html`<${PreviewView} preview=${preview} user=${auth.user} onJoined=${accept} onClosed=${setClosed} />`;
+    return html`<${PreviewView} preview=${preview} user=${auth.user} onClosed=${setClosed}
+      onJoined=${(next) => { accept(next); set({ justJoined: true }); }} />`;
   }
 
   const step = pickStep(ex, local);
+  // The back arrow after the draw: the campfire again, with everyone hatched.
+  const toFire = () => {
+    set({ atFire: true });
+    window.scrollTo(0, 0);
+  };
   const views = {
-    vote: () => html`<${VoteStep} ex=${ex} onSaved=${(next) => { accept(next); set({ changingVote: false }); }} />`,
-    quiz: () => html`<${QuizOrReuse} ex=${ex} onDone=${(card) => { set({ cardJustMade: card }); reload().catch(() => {}); }} />`,
-    card: () => html`<${CardStep} card=${local.cardJustMade} onContinue=${async () => {
+    intro: () => html`<${IntroView} ex=${ex} justJoined=${local.justJoined} onEx=${accept}
+      onChat=${() => set({ chatting: true })} />`,
+    quiz: () => html`<${QuizOrReuse} ex=${ex} onEx=${accept} onBack=${() => set({ chatting: false })}
+      onDone=${(card) => { set({ cardJustMade: card, chatting: false }); reload().catch(() => {}); }} />`,
+    vote: () => html`<${VoteStep} ex=${ex} onBack=${local.changingVote ? () => set({ changingVote: false }) : null}
+      onSaved=${(next) => { accept(next); set({ changingVote: false }); }} />`,
+    card: () => html`<${CardView} ex=${ex} card=${local.cardJustMade} onContinue=${async () => {
       accept(await api.get(`/api/exchanges/${id}`));
       set({ cardJustMade: null });
     }} />`,
-    waiting: () => html`<${Waiting} ex=${ex} onEx=${accept} onChangeVote=${() => set({ changingVote: true })} />`,
-    observer: () => html`<${Observer} ex=${ex} />`,
-    pile: () => html`<${Pile} ex=${ex} reload=${reload} />`,
-    scratch: () => html`<${Scratch} ex=${ex} onDone=${() => { writeFlag(scratchKey); set({ scratched: true }); }} />`,
-    recipient: () => html`<div class="stack"><${GroupResult} ex=${ex} /><${Recipient} ex=${ex} /></div>`,
+    waiting: () => html`<${WaitingView} ex=${ex} onEx=${accept} onChangeVote=${() => set({ changingVote: true })} />`,
+    observer: () => html`<${ObserverView} ex=${ex} onEx=${accept} />`,
+    reveal: () => html`<${RevealView} ex=${ex} again=${local.revealSeen} scratched=${local.scratched}
+      onDone=${() => { writeFlag(hatchKey); set({ revealSeen: true, atFire: false }); window.scrollTo(0, 0); }} />`,
+    pile: () => html`<${PileView} ex=${ex} reload=${reload} />`,
+    scratch: () => html`<${Scratch} ex=${ex} onBack=${toFire}
+      onDone=${() => { writeFlag(scratchKey); set({ scratched: true }); window.scrollTo(0, 0); }} />`,
+    recipient: () => html`<${Recipient} ex=${ex} onEx=${accept} onBack=${toFire} />`,
   };
-  return html`<div class="stack">
-    <${Head} ex=${ex} />
+  return html`<div class="exchange">
     ${error && html`<p class="notice-soft" role="status">Reconnecting…</p>`}
-    ${ex.status === 'drawn' && ex.me.in_draw && html`<${GiftDayReveal} ex=${ex} />`}
     ${views[step]()}
-    ${ex.is_organizer && html`<${EditExchange} ex=${ex} onEx=${accept} />`}
   </div>`;
 }

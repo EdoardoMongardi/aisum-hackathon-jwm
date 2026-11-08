@@ -11,6 +11,8 @@ import { NoticeLine } from './pages/notice.js';
 import { OfflineBanner } from './pages/offline.js';
 import { WrapUpBanner } from './pages/wrapup.js';
 
+const FULL_SCREEN = ['landing', 'exchange', 'create'];
+
 const PAGES = {
   landing: () => import('./pages/landing.js').then((m) => m.LandingPage),
   create: () => import('./pages/create.js').then((m) => m.CreatePage),
@@ -73,8 +75,10 @@ function App() {
   useEffect(() => setNeedSignIn(false), [auth.user]);
   const route = matchRoute(path);
   useEffect(() => setRobots(route.name !== 'landing'), [route.name]);
-  return html`<div class="page">
-    <${Header} auth=${auth} />
+  // The campfire pages draw their own header, and show the notice where people type.
+  const bare = FULL_SCREEN.includes(route.name) && !needSignIn;
+  return html`<div class=${bare ? 'page page--bare' : 'page'}>
+    ${!bare && html`<${Header} auth=${auth} />`}
     <${OfflineBanner} />
     <${WrapUpBanner} />
     ${auth.error && html`<p class="error" role="alert">${auth.error}</p>`}
@@ -87,7 +91,7 @@ function App() {
           : html`<${LazyPage} route=${route} />`}
       </${ErrorBoundary}>
     </main>
-    <footer class="foot"><${NoticeLine} /></footer>
+    ${!bare && html`<footer class="foot"><${NoticeLine} /></footer>`}
   </div>`;
 }
 

@@ -67,7 +67,8 @@ def test_the_giver_view_holds_only_the_persona_type_and_lofis_notes():
 
 def test_other_members_are_only_name_ref_and_flags():
     assert set(schemas.MemberSummary.model_fields) == {
-        "ref", "first_name", "is_me", "is_organizer", "voted", "quiz_done", "in_draw"}
+        "ref", "first_name", "is_me", "is_organizer", "voted", "quiz_started", "quiz_done",
+        "in_draw"}
     assert set(schemas.PileTicket.model_fields) == {"index", "taken"}
 
 
@@ -164,3 +165,19 @@ def test_the_organizer_sees_no_more_than_anyone_else(client, store):
     assert set(org) == set(mia)
     assert [set(m) for m in org["members"]] == [set(m) for m in mia["members"]]
     assert org["me"]["vote"] is None and '"wild": true' not in json.dumps(org)
+
+
+def test_nobody_sees_another_persona_before_the_draw(client, store):
+    """The campfire shows everyone's real Gift Personality only at the draw, all at once."""
+    personas = {"uid-lily-7k": "black_cat", "uid-mia-3q": "gym_rat", "uid-noah-9z": "snack_goblin"}
+    lily, *others = personas
+    ex_id = create(client, lily)
+    for uid in others:
+        join(client, ex_id, uid)
+    for uid, persona in personas.items():
+        vote(client, ex_id, uid, "chill")
+        finish_quiz(store, ex_id, uid, persona)
+    for uid in personas:
+        view = client.get(f"/api/exchanges/{ex_id}", headers=headers(uid)).json()
+        shared = json.dumps({key: value for key, value in view.items() if key != "me"})
+        assert not any(persona in shared for other, persona in personas.items() if other != uid)

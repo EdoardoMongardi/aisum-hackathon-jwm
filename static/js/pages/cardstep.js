@@ -1,5 +1,6 @@
 // Right after the quiz: the new Gift Personality card, to save or share (K3, K4).
 // PersonaCard only shows it; CardShare (right under it) makes the picture and saves or shares.
+// It sits inside Lofi's dialog by the fire (waiting.js, CardView).
 import { html, useRef, useState } from '../ui.js';
 import { CardShare, PersonaCard } from '../components/index.js';
 import { personaFor, useMeta } from './hooks.js';
@@ -24,13 +25,12 @@ export function CardStep({ card, onContinue }) {
       setBusy(false);
     }
   }
-  return html`<section class="stack">
-    <h2>Lofi says you're…</h2>
+  return html`<div class="card-moment stack">
     <${PersonaCard} card=${card} persona=${personaFor(meta, card.type)} />
     <${CardShare} card=${card} />
-    <p class="hint">Friends who open your card can start their own exchange.</p>
-    <p class="hint">Your card shows only your type, MBTI, zodiac and Lofi's line. Your answers stay private.</p>
+    <p class="dialog__small">Friends who open your card can start their own exchange. It shows only your type,
+      MBTI, zodiac and my line; your answers stay private.</p>
     <${ErrorBox} error=${error} />
-    <${Button} busy=${busy} busyText="Opening exchange…" onClick=${next}>Continue</${Button}>
-  </section>`;
+    <${Button} busy=${busy} busyText="Heading back to the fire…" onClick=${next}>Back to the fire</${Button}>
+  </div>`;
 }

@@ -9,3 +9,5 @@ export { ScratchTicket } from './ScratchTicket.js';
 export { CardShare } from './CardShare.js';
 export { ShareButton } from './ShareButton.js';
 export { RevealComposer } from './RevealComposer.js';
+export { CampfireScene } from './CampfireScene.js';
+export { TIERS } from './tiers.js';

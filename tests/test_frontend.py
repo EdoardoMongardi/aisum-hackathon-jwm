@@ -289,19 +289,26 @@ def exchange(status="open", mode="lucky", ladder=None, **me):
 
 
 SILVER = {"tier": "silver", "amount": 45}
+SEEN = {"revealSeen": True}
 STEPS = [
-    ("vote comes first", exchange(), {}, "vote"),
-    ("ticking none counts as a vote", exchange(vote=TICKED_NONE), {}, "quiz"),
-    ("classic has no vote", exchange(mode="classic"), {}, "quiz"),
+    ("lofi's welcome comes first", exchange(), {}, "intro"),
+    ("then the chat", exchange(), {"chatting": True}, "quiz"),
+    ("classic starts with the welcome too", exchange(mode="classic"), {}, "intro"),
+    ("the budget question lives in the chat", exchange(vote=TICKED_NONE), {}, "intro"),
     ("the card shows right after the quiz", exchange(vote=TICKED_NONE), {"cardJustMade": {"type": "gym_rat"}}, "card"),
     ("waiting room", exchange(vote=TICKED_NONE, quiz_done=True), {}, "waiting"),
+    ("finished the chat but never voted", exchange(quiz_done=True), {}, "vote"),
+    ("classic needs no vote", exchange(mode="classic", quiz_done=True), {}, "waiting"),
     ("changing the vote", exchange(vote=TICKED_NONE, quiz_done=True), {"changingVote": True}, "vote"),
     ("organizer not taking part", exchange(participates=False), {}, "waiting"),
     ("not in the draw", exchange(status="drawn", ladder="spicy"), {}, "observer"),
-    ("pick a ticket", exchange(status="drawn", ladder="spicy", in_draw=True), {}, "pile"),
-    ("scratch it", exchange(status="drawn", ladder="spicy", in_draw=True, ticket=SILVER), {}, "scratch"),
-    ("then the recipient", exchange(status="drawn", ladder="spicy", in_draw=True, ticket=SILVER), {"scratched": True}, "recipient"),
-    ("classic skips tickets", exchange(status="drawn", ladder="classic", in_draw=True, amount=20), {}, "recipient"),
+    ("everyone hatches first", exchange(status="drawn", ladder="spicy", in_draw=True), {}, "reveal"),
+    ("pick a ticket", exchange(status="drawn", ladder="spicy", in_draw=True), SEEN, "pile"),
+    ("scratch it", exchange(status="drawn", ladder="spicy", in_draw=True, ticket=SILVER), SEEN, "scratch"),
+    ("then the recipient", exchange(status="drawn", ladder="spicy", in_draw=True, ticket=SILVER), {**SEEN, "scratched": True}, "recipient"),
+    ("classic skips tickets", exchange(status="drawn", ladder="classic", in_draw=True, amount=20), SEEN, "recipient"),
+    ("the back arrow returns to the fire", exchange(status="drawn", ladder="spicy", in_draw=True, ticket=SILVER),
+     {**SEEN, "scratched": True, "atFire": True}, "reveal"),
 ]
 
 
@@ -532,3 +539,93 @@ def test_custom_ladder_tops():
                       "too_high": ["tops"], "cents": ["tops"], "classic": []}
     assert CreateExchangeIn.model_validate(got[2]).tops.model_dump() == {"chill": 60, "spicy": 120, "wild": 400}
     assert CreateExchangeIn.model_validate(got[3]).tops is None
+
+
+
+# --- the campfire scene (redesign) --------------------------------------------------------------
+
+def member(ref, name, me=False, voted=False, started=False, done=False):
+    return {"ref": ref, "first_name": name, "is_me": me, "is_organizer": False, "voted": voted,
+            "quiz_started": started, "quiz_done": done, "in_draw": True}
+
+
+CIRCLE_MEMBERS = [member("a", "Mia", voted=True, started=True, done=True),
+                  member("b", "Sam", started=True),
+                  member("c", "Ben"),
+                  member("d", "Edo", me=True, voted=True, started=True, done=True),
+                  member("e", "Ana", voted=True, started=True)]
+
+
+@needs_node
+def test_eggs_show_progress_from_the_member_list_only():
+    ex = {"budget": {"mode": "lucky"}, "members": CIRCLE_MEMBERS, "me": {"participates": True}}
+    got = run_js("lib/campfire.js", f"(() => {{ const ex = {json.dumps(ex)}; return ["
+                 "ex.members.map((x) => m.eggState(ex, x)), m.eggSeats(ex, {justJoined: true}), m.stillGoing(ex), "
+                 "m.eggState({budget: {mode: 'classic'}}, {quiz_started: true, voted: false, quiz_done: false})]; })()")
+    states, seats, still, classic = got
+    assert states == ["ready", "hairline", "intact", "ready", "partial"]
+    eggs = {i: s for i, s in enumerate(seats) if s}
+    assert sorted(eggs) == sorted([9, 1, 13, 4, 11])            # join order fills EGG_SEATS
+    assert eggs[4] == {"kind": "egg", "state": "ready", "mine": True, "fresh": True}
+    assert still == "Sam and Ana are still chatting with me, and Ben hasn't started yet."
+    assert classic == "hairline"
+
+
+@needs_node
+def test_the_invitation_shows_one_plain_egg_per_member():
+    seats = run_js("lib/campfire.js", "m.previewSeats(3)")
+    assert [i for i, s in enumerate(seats) if s] == [1, 9, 13]
+    assert {s["state"] for s in seats if s} == {"intact"}
+
+
+@needs_node
+def test_faces_after_the_draw_never_follow_the_member_list():
+    """Others' faces take seats from the sorted circle alone: reordering the members (or
+    who joined when) moves nobody else's face, so no face can be matched to a name."""
+    circle = [{"type": t, "persona_name": t, "image_url": f"/static/img/personas/{t}.webp"}
+              for t in ("black_cat", "black_cat", "gym_rat", "snack_goblin", "treat_yo_self")]
+    me = {"participates": True, "in_draw": True, "card": {"type": "gym_rat"}}
+    ex = {"budget": {"mode": "lucky"}, "members": CIRCLE_MEMBERS, "circle": circle, "me": me}
+    shuffled = {**ex, "members": [CIRCLE_MEMBERS[3], *CIRCLE_MEMBERS[:3], CIRCLE_MEMBERS[4]]}
+    got = run_js("lib/campfire.js", f"[m.figureSeats({json.dumps(ex)}), m.figureSeats({json.dumps(shuffled)})]")
+    first, second = got
+    mine = [i for i, s in enumerate(first) if s and s["mine"]]
+    assert mine == [4] and first[4]["name"] == "gym_rat"           # my face stays where my egg sat
+    others = lambda seats: [(i, s["name"]) for i, s in enumerate(seats) if s and not s["mine"]]
+    assert others(first) == [(0, "black_cat"), (6, "black_cat"), (10, "snack_goblin"), (12, "treat_yo_self")]
+    assert others(second) == others(first)                        # same seats, whoever joined when
+    assert [i for i, s in enumerate(second) if s and s["mine"]] == [9]   # only my own face moved
+
+
+@needs_node
+def test_lofi_welcome_matches_the_exchange():
+    base = {"is_organizer": False, "organizer_first_name": "Mia", "gift_day": "2026-11-26",
+            "style": "in_person", "budget": {"mode": "lucky", "floor": 20}}
+    got = run_js("lib/campfire.js", f"(() => {{ const ex = {json.dumps(base)}; return ["
+                 "m.introLines(ex), m.introLines({...ex, is_organizer: true, style: 'mailing'}), "
+                 "m.introLines({...ex, budget: {mode: 'classic', classic_amount: 30}, gift_day: '2026-12-19'}), "
+                 "m.INTRO_FACES.length]; })()")
+    member_lines, host_lines, classic_lines, faces = got
+    assert len(member_lines) == faces == 6
+    assert "Mia starts the draw" in member_lines[2] and "gift tickets" in member_lines[3]
+    assert "until the morning of the gift day" in member_lines[4]
+    assert "you start the draw" in host_lines[2] and "a week before the gift day" in host_lines[4]
+    assert "$30" in classic_lines[3] and "until Dec 3" in classic_lines[4]
+
+
+@needs_node
+def test_draw_night_words_show_totals_only():
+    """The group's result and Lofi's ticket lines never say who drew what (T5)."""
+    spicy = {"ladder": "spicy", "budget": {"mode": "lucky", "floor": 20}, "tickets_left": 2,
+             "tiers": [{"name": "golden", "amount": 100, "count": 1}, {"name": "puppy", "amount": 20, "count": 3}]}
+    classic = {"ladder": "classic", "budget": {"mode": "classic", "classic_amount": 30}, "draw_amount": 30, "tiers": None}
+    got = run_js("lib/campfire.js", f"[m.drawLine({json.dumps(spicy)}), m.groupNote({json.dumps(spicy)}), "
+                 f"m.drawLine({json.dumps(classic)}), m.groupNote({{...{json.dumps(spicy)}, ladder: null}}), "
+                 "m.scratchLine({tier: 'silver', amount: 45}, false), m.scratchLine({tier: 'silver', amount: 45}, true), "
+                 "m.scratchLine({tier: 'classic', amount: 30}, true)]")
+    line, note, classic_line, before_draw, hidden, silver, flat = got
+    assert line == "Your group went Spicy: gifts from $20 up to $100"
+    assert note == "Your group went Spicy · 1 × $100 · 3 × $20 · 2 tickets left"
+    assert classic_line == "Your group went Classic: everyone gives $30"
+    assert before_draw == ""
+    assert "$45" not in hidden and "Silver Corgi" in silver and "$30" in flat

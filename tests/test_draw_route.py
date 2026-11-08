@@ -141,3 +141,33 @@ def test_one_ticket_per_person_at_every_size(client, store, n):
     view = draw(client, ex_id)
     assert len(store.list_tickets(ex_id)) == n == view["tickets_left"]
     assert sum(t["count"] for t in view["tiers"]) == n
+
+
+def test_the_circle_shows_every_type_only_after_the_draw(client, store):
+    """Before the draw nobody sees anyone else's Gift Personality. After it, everyone gets the
+    same list of types, sorted, so no character on the campfire can be matched to a person."""
+    ex_id = create(client)
+    personas = {"org": "snack_goblin", "amy": "black_cat", "ben": "gym_rat", "cal": "black_cat"}
+    for uid in ("amy", "ben", "cal"):
+        join(client, ex_id, uid)
+    for uid, persona in personas.items():
+        vote(client, ex_id, uid, "chill")
+        finish_quiz(store, ex_id, uid, persona)
+    before = client.get(f"/api/exchanges/{ex_id}", headers=user_headers("amy")).json()
+    assert before["circle"] is None
+    draw(client, ex_id)
+    circles = [client.get(f"/api/exchanges/{ex_id}", headers=user_headers(uid)).json()["circle"]
+               for uid in personas]
+    assert all(circle == circles[0] for circle in circles)
+    assert [face["type"] for face in circles[0]] == sorted(personas.values())
+    assert all(set(face) == {"type", "persona_name", "image_url"} for face in circles[0])
+
+
+def test_the_circle_leaves_out_an_organizer_who_is_not_taking_part(client, store):
+    ex_id = create(client, organizer_participates=False)
+    for uid in ("amy", "ben", "cal"):
+        join(client, ex_id, uid)
+        vote(client, ex_id, uid, "chill")
+        finish_quiz(store, ex_id, uid)
+    draw(client, ex_id)
+    assert len(client.get(f"/api/exchanges/{ex_id}", headers=ORG).json()["circle"]) == 3
