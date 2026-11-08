@@ -35,68 +35,25 @@ gcloud config get-value project                     # check: should print your t
 If the deploy below fails with `IAM_PERMISSION_DENIED`, see
 [troubleshooting](troubleshooting.md#iam_permission_denied-when-deploying).
 
-Cloud Run does not read `.env`. Turn it into `env.yaml` (ignored by git, and not
-uploaded with the source), then deploy with that file. This keeps the keys out of
-your shell history.
-
-**macOS / Linux** — the first line puts `gcloud` on `PATH` for this terminal. Change the
-folder if you unpacked the SDK somewhere other than your home folder; skip the line if
-you installed with Homebrew.
+Use the team's guarded deployment script from a clean, current `main`:
 
 ```bash
-# Make gcloud findable in this terminal
-export PATH="$HOME/google-cloud-sdk/bin:$PATH"
-
-# Copy the settings from .env into env.yaml, the format Cloud Run reads
-grep -E '^[A-Z_]+=' .env | sed -E 's/^([A-Z_]+)=(.*)$/\1: "\2"/' > env.yaml
-
-# Build this folder and run it on Cloud Run as a service called "app"
-gcloud run deploy app \
-  --source . \
-  --region us-central1 \
-  --allow-unauthenticated \
-  --env-vars-file env.yaml
+scripts/deploy.sh
 ```
 
-**Windows (PowerShell)** — the line break is a backtick (`` ` ``), not `\`. The first line
-puts `gcloud` on `PATH` for this window; it does no harm if it is already there.
+It validates required settings, runs the checks, serializes `.env` safely into a
+private temporary file outside the uploaded source, deploys to project
+`aisum-hackathon-mike`, service `app`, region `us-central1`, and checks `/healthz`.
+It removes the temporary file on exit. Do not print `.env`, source it into a coding
+shell, or convert it using shell text substitutions.
 
-```powershell
-# Make gcloud findable in this window
-$env:PATH += ";$env:LOCALAPPDATA\Google\Cloud SDK\google-cloud-sdk\bin"
+The deployment requires `TICK_SECRET`, `GMAIL_USER` and `GMAIL_APP_PASSWORD` as well
+as the application settings. Missing credentials intentionally block deployment.
+Cloud Run uses Firestore and the fixed team application URL. Team approval is
+required before deployment; merging code does not deploy it.
 
-# Copy the settings from .env into env.yaml, the format Cloud Run reads
-Get-Content .env | Where-Object { $_ -match '^[A-Z_]+=' } | ForEach-Object {
-  $k, $v = $_ -split '=', 2; "${k}: `"$($v.Trim())`"" } | Set-Content env.yaml
-
-# Build this folder and run it on Cloud Run as a service called "app"
-gcloud run deploy app `
-  --source . `
-  --region us-central1 `
-  --allow-unauthenticated `
-  --env-vars-file env.yaml
-```
-
-What each part of the deploy command does:
-
-| Part | Meaning |
-|---|---|
-| `app` | The service name. It becomes part of your URL; pick another name for a second app |
-| `--source .` | Build from this folder. No Dockerfile needed — the `Procfile` says how to start |
-| `--region us-central1` | Where it runs. Keep the same region every time, or you get a second copy |
-| `--allow-unauthenticated` | Let anyone open the page. Your app still checks Google sign-in for every `/api/*` call |
-| `--env-vars-file env.yaml` | The settings and keys from your `.env`. Not uploaded with the source |
-
-The first deploy may ask to enable APIs or to pick a region — answer `y`. Each later
-deploy replaces the running version at the same URL.
-
-**It is working when:** `gcloud` prints a `Service URL: https://...run.app` line and
-opening that URL shows the starter page with the sign-in button.
-
-`--allow-unauthenticated` is required. Without it the URL answers `403 Forbidden` —
-the deploy succeeded, but Cloud Run refuses anyone who is not signed in to your Google
-Cloud project, which includes every user of your app. Your app still requires its own
-Google sign-in for every `/api/*` call ([why](setup.md#why-sign-in-is-required)).
+For hourly email activation, follow [D9 activation](tasks/D9-tick.md). Keep
+`TICK_ENABLED` unset or `false` until the new revision and matching secret are ready.
 
 ## Checkpoint 6 — the deployed copy
 

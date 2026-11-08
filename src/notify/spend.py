@@ -11,7 +11,7 @@ import httpx
 
 from .. import config
 from ..models import OutboxDoc
-from .email import Mail, render
+from .email import DeliveryUncertain, Mail, render
 
 log = logging.getLogger("corgift.spend")
 
@@ -66,6 +66,8 @@ def check_spend(store, now: datetime, fetch: Callable[[], tuple[float | None, fl
         if store.claim_outbox(OutboxDoc(key=mail.key, to=team, kind="budget", sent_at=now)):
             try:
                 notify(mail)
+            except DeliveryUncertain:
+                log.warning("budget email delivery uncertain; claim retained")
             except Exception as e:    # give the claim back; the next run tries again
                 store.release_outbox(mail.key)
                 log.warning("budget email not sent: %s", type(e).__name__)

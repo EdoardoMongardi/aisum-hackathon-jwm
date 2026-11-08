@@ -38,7 +38,8 @@ Never break these. If a task seems to need it, stop and ask a human.
 
 1. **Keys live only in `.env` and `.claude/settings.local.json`.** Never put a key in a
    tracked file, a log line, an error sent to the browser, a URL or a commit. The commit
-   hook and CI block known key formats.
+   hook and CI block known key formats. Our own `TICK_SECRET` (it only triggers the
+   hourly emails) may also live in GitHub Actions encrypted secrets.
 2. **Never use the AISUM LLM budget for coding.** Don't set `ANTHROPIC_BASE_URL` or
    `ANTHROPIC_AUTH_TOKEN`, don't use the Claude Code key from the setup email, and don't
    start a coding tool in a terminal that loaded `.env`. The team's $150 budget has to
@@ -127,6 +128,7 @@ Owners are assigned at kickoff.
 | `static/css/theme.css`, `static/img/`, `tests/test_images.py` | D1 theme tokens, locally served Inter font and persona/mascot images | D |
 | `static/js/components/`, `static/css/components.css`, `static/dev.html`, `scripts/preview_components.py` | D2 visual components and isolated preview; production UI module belongs to C | D |
 | `src/notify/email.py`, `tests/test_email.py` | D7 email templates and lazy Gmail sender | D |
+| `src/routes/internal.py`, `.github/workflows/tick.yml`, `scripts/run_tick.py` | D9 secret-authenticated tick and opt-in hourly scheduler | D |
 | `src/notify/tick.py`, `tests/test_tick.py` | D8 reveal-email sweep, atomic daily slots and bounded work; activation pending | D |
 | `src/routes/events.py`, `static/js/components/track.js`, `tests/test_events.py` | D10 allowlisted funnel logs and optional browser helper | D |
 | `static/js/components/RevealComposer.js`, `static/reveal-dev.html` | D6 local photo composer and fixture page; mobile acceptance pending | D |

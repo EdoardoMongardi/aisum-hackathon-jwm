@@ -92,3 +92,20 @@ def test_low_budget_switch_is_consumed_by_b():
     assert not budget_low(store)
     check_spend(store, NOW, fetch=lambda: (150.0, 127.5), notify=None)
     assert budget_low(store)
+
+
+def test_uncertain_warning_keeps_claim_and_is_not_retried(caplog):
+    from src.notify.email import DeliveryUncertain
+
+    store = MemoryStore()
+    attempts = []
+
+    def uncertain(mail):
+        attempts.append(mail.key)
+        raise DeliveryUncertain("private@example.test")
+
+    check_spend(store, NOW, fetch=lambda: (150.0, 80.0), notify=uncertain)
+    sent = []
+    run(store, 80.0, sent)
+    assert attempts == ["budget_50"] and sent == []
+    assert "private@example.test" not in caplog.text
