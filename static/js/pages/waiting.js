@@ -39,7 +39,7 @@ export function WaitingView({ ex, onEx, onChangeVote }) {
       <${MyCard} ex=${ex} />
       <${GroupTools} ex=${ex} onEx=${onEx} />
       ${ex.budget.mode === 'lucky' && html`<div class="dialog__links">
-        <button type="button" class="btn-link" onClick=${onChangeVote}>Change my budget ticks</button>
+        <button type="button" class="btn-link" onClick=${onChangeVote}>Change my budget pick</button>
       </div>`}
     </${Dialog}>
   </${ScenePage}>`;

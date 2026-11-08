@@ -81,7 +81,7 @@ export function HostView({ ex, onEx, onChangeVote }) {
       <${GroupTools} ex=${ex} organizer=${true} onEx=${onEx} look="links">
         ${ex.me.participates && ex.me.card && html`<button type="button" class="btn-link"
           aria-expanded=${mine ? 'true' : 'false'} onClick=${() => setMine(!mine)}>My card</button>`}
-        ${ex.me.participates && lucky && html`<button type="button" class="btn-link" onClick=${onChangeVote}>Change my budget ticks</button>`}
+        ${ex.me.participates && lucky && html`<button type="button" class="btn-link" onClick=${onChangeVote}>Change my budget pick</button>`}
         <${EditExchange} ex=${ex} onEx=${onEx} />
       </${GroupTools}>
       ${mine && html`<${MyCard} ex=${ex} />`}

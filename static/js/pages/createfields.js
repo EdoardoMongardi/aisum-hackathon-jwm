@@ -90,8 +90,8 @@ export function LadderPreview({ floor, meta, tops, error, onTops }) {
         <span class="ladder-preview__top">up to $${shown[k]}</span>
       </span>`)}
     </div>
-    <p class="setup-box__help">Each friend privately ticks the ladders they're OK with, and the group gets the
-      wildest one everybody ticked.</p>
+    <p class="setup-box__help">Everyone's in for Chill. Each friend privately picks how high they're OK going,
+      and the group goes as high as everyone's OK with.</p>
     ${tops
       ? html`<${TopsEditor} tops=${tops} error=${error} onTops=${onTops} />`
       : html`<button type="button" class="btn-link" onClick=${edit}>Change the ladder tops</button>`}`;
