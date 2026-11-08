@@ -1,7 +1,8 @@
 // Lofi's gift ideas (G1, G2, G8): round 1 starts by itself the first time this page opens
-// with no rounds; rounds 2 and 3 need a tap. Each streams Lofi's steps, then shows 3 products.
+// with no rounds; later rounds need a tap, and they never run out (the server keeps spending
+// in check). Each round streams Lofi's steps, then shows 3 products in one swipeable row.
 // Never retried automatically: each round costs model calls. Saved rounds come from the server.
-// The newest round comes first, then "Not quite right?", then saved gifts and older rounds.
+// The newest round is open, then "More ideas"; saved gifts and earlier rounds fold away.
 import { html, useEffect, useRef, useState } from '../ui.js';
 import { track } from '../components/track.js';
 import { api } from '../api.js';
@@ -10,7 +11,7 @@ import { ProductCard } from '../components/index.js';
 import { NoticeLine } from './notice.js';
 import { Button, ErrorBox, Loading, lofiRetired } from './shared.js';
 
-const MAX_ROUNDS = 3;
+const FOLDS_SHOWN = 3;   // earlier rounds listed before "Show more"
 
 // Favorites across all rounds, each product once (G11).
 function savedProducts(rounds, favorites) {
@@ -21,6 +22,14 @@ function savedProducts(rounds, favorites) {
   return [...found.values()];
 }
 
+function Fold({ title, children }) {
+  return html`<details class="fold">
+    <summary><span>${title}</span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+      stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5 L16 12 L9 19"></path></svg></summary>
+    ${children}
+  </details>`;
+}
+
 export function Rounds({ ex }) {
   const path = `/api/exchanges/${ex.exchange_id}/rounds`;
   const [rounds, setRounds] = useState(null);
@@ -28,6 +37,7 @@ export function Rounds({ ex }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [feedback, setFeedback] = useState('');
+  const [showAll, setShowAll] = useState(false);
   const [favorites, setFavorites] = useState([]);
   const [favoritesReady, setFavoritesReady] = useState(false);
   const [favoriteError, setFavoriteError] = useState(null);
@@ -99,15 +109,15 @@ export function Rounds({ ex }) {
   const list = rounds || [];
   const newest = list[list.length - 1];
   const older = list.slice(0, -1).reverse();
-  const left = newest ? newest.rounds_left : MAX_ROUNDS;
+  const shownOlder = showAll ? older : older.slice(0, FOLDS_SHOWN);
   const retired = lofiRetired(error);
   const saved = savedProducts(list, favorites);
-  const products = (r) => html`<div class="products">
-    ${r.products.map((p) => html`<${ProductCard} key=${p.p_key} product=${p}
-      saved=${favorites.includes(p.p_key)} onSave=${favoritesReady ? (on) => toggleFavorite(p, on) : null} />`)}
+  const row = (products, isSaved = false, key = undefined) => html`<div class="gift-row" key=${key}>
+    ${products.map((p) => html`<${ProductCard} key=${p.p_key} product=${p}
+      saved=${isSaved || favorites.includes(p.p_key)} onSave=${favoritesReady ? (on) => toggleFavorite(p, on) : null} />`)}
   </div>`;
-  return html`<section class="rounds stack">
-    <h2 class="section-title">${newest ? `Lofi's gift ideas · round ${newest.number} of ${MAX_ROUNDS}` : "Lofi's gift ideas"}</h2>
+  return html`<section class="rounds">
+    <h2 class="section-title">${newest ? `Lofi's gift ideas · round ${newest.number}` : "Lofi's gift ideas"}</h2>
     ${busy && html`<div class="rounds__thinking" aria-live="polite">
       <p class="bubble bubble-lofi typing">Lofi is sniffing out gifts…</p>
       ${steps.map((s, i) => html`<p key=${i} class="step-line">${s}</p>`)}
@@ -115,34 +125,26 @@ export function Rounds({ ex }) {
     <${ErrorBox} error=${error} onRetry=${rounds || retired ? null : load} />
     <${ErrorBox} error=${favoriteError} onRetry=${loadFavorites} />
     ${!busy && !retired && rounds && list.length === 0 && html`<${Button} onClick=${() => ask()}>Show me ideas</${Button}>`}
-    ${newest && html`<div class="round stack">
-      ${newest.changed && html`<p class="round__changed">${newest.changed}</p>`}
-      ${newest.products.length === 0 && html`<p class="round__changed">Lofi couldn't find gifts that fit this time.</p>`}
-      ${products(newest)}
-    </div>`}
-    ${!busy && !retired && list.length > 0 && left > 0 && html`<form class="typing-box rounds__more" onSubmit=${ask}>
+    ${newest && newest.changed && html`<p class="round__changed">${newest.changed}</p>`}
+    ${newest && newest.products.length === 0 && html`<p class="round__changed">Lofi couldn't find gifts that fit this time.</p>`}
+    ${newest && row(newest.products, false, newest.number)}
+    ${!busy && !retired && list.length > 0 && html`<form class="typing-box rounds__more" onSubmit=${ask}>
       <label for="feedback">Not quite right? Tell Lofi what missed (optional)</label>
       <div class="typing-row">
         <input type="text" id="feedback" maxlength="200" value=${feedback} placeholder="Softer, less techy…"
           onInput=${(e) => setFeedback(e.target.value)} />
         <${Button}>More ideas</${Button}>
       </div>
-      <p class="hint">${left} more ${left === 1 ? 'round' : 'rounds'} of ideas left.</p>
       <${NoticeLine} />
     </form>`}
-    ${list.length > 0 && left === 0 && html`<p class="night-note">That's all ${MAX_ROUNDS} rounds. Pick your favorite!</p>`}
-    ${saved.length > 0 && html`<div class="saved stack">
-      <h3 class="section-title">Saved ⭐</h3>
-      <div class="products">
-        ${saved.map((p) => html`<${ProductCard} key=${p.p_key} product=${p}
-          saved=${true} onSave=${favoritesReady ? (on) => toggleFavorite(p, on) : null} />`)}
-      </div>
+    ${(saved.length > 0 || older.length > 0) && html`<div class="folds">
+      ${saved.length > 0 && html`<${Fold} title=${`⭐ Saved · ${saved.length}`}>${row(saved, true)}</${Fold}>`}
+      ${shownOlder.map((r) => html`<${Fold} key=${r.number} title=${`Round ${r.number}`}>
+        ${r.changed && html`<p class="round__changed">${r.changed}</p>`}
+        ${r.products.length ? row(r.products) : html`<p class="round__changed">Lofi couldn't find gifts that fit this time.</p>`}
+      </${Fold}>`)}
+      ${older.length > FOLDS_SHOWN && html`<button type="button" class="btn-link folds__more" onClick=${() => setShowAll(!showAll)}>
+        ${showAll ? 'Show fewer rounds' : `Show ${older.length - FOLDS_SHOWN} earlier ${older.length - FOLDS_SHOWN === 1 ? 'round' : 'rounds'}`}</button>`}
     </div>`}
-    ${older.map((r) => html`<div key=${r.number} class="round stack">
-      <h3 class="section-title">Round ${r.number}</h3>
-      ${r.changed && html`<p class="round__changed">${r.changed}</p>`}
-      ${r.products.length === 0 && html`<p class="round__changed">Lofi couldn't find gifts that fit this time.</p>`}
-      ${products(r)}
-    </div>`)}
   </section>`;
 }

@@ -36,7 +36,7 @@ def get_rounds(exchange_id: str, request: Request, user=Depends(require_user)):
 async def post_round(exchange_id: str, request: Request, body: RoundIn | None = None,
                      user=Depends(require_user)):
     """An event stream: StepEvents, then one DoneEvent or ErrorEvent, one JSON per data line.
-    Refusals (no ticket yet, 3 rounds used, a round already running) are normal JSON errors."""
+    Refusals (no ticket yet, a round already running) are normal JSON errors. Rounds never run out."""
     s = request.app.state
     key = (exchange_id, user.uid)
     if not gifts.ROUNDS_BUSY.try_start(key):

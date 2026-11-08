@@ -98,7 +98,7 @@ class Product(BaseModel):
 
 
 class Round(BaseModel):
-    number: int                             # 1..3
+    number: int                             # 1, 2, 3, ... never reused (old rounds may be dropped)
     feedback: str | None = None
     products: list[Product]
     changed: str | None = None              # what Lofi widened (G10)

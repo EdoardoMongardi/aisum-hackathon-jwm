@@ -20,6 +20,7 @@ from .safety import fmt_money, hits_avoid, is_excluded, price_cents, safe_url
 log = logging.getLogger("corgift.lofi")
 
 TOP_K = 15
+TOP_K_MAX = 50              # AISUM's ceiling
 MAX_QUERIES = 4
 SEARCH_SLOTS = 4          # text searches at once per instance; 2 instances = AISUM's 8
 RETRY_WAIT_CAP_S = 5      # one RATE_LIMITED wait, kept short for G9's 15 seconds
@@ -135,11 +136,20 @@ PERSONA_QUERIES = {
 }
 
 
+def _turned(items: list, turn: int) -> list:
+    """The list starting further along on each later round (round 1 as is)."""
+    if not items:
+        return items
+    shift = (turn - 1) % len(items)
+    return items[shift:] + items[:shift]
+
+
 def fallback_queries(persona: Persona, prof: Profile, ex: ExchangeDoc,
-                     avoid: list[str]) -> list[str]:
-    """Searches without the model: two go-to searches, one interest, one preset theme."""
-    usable = [q for q in PERSONA_QUERIES.get(persona.key, ()) if not hits_avoid(q, avoid)]
-    extras = [f"{t} gift" for t in prof.traits[:2]]
+                     avoid: list[str], turn: int = 1) -> list[str]:
+    """Searches without the model: two go-to searches, one interest, one preset theme.
+    Later rounds start further along the go-to searches and interests, for fresh ideas."""
+    usable = _turned([q for q in PERSONA_QUERIES.get(persona.key, ()) if not hits_avoid(q, avoid)], turn)
+    extras = [f"{t} gift" for t in _turned(list(prof.traits), turn)[:2]]
     extras = [q for q in extras if not is_excluded(q) and not hits_avoid(q, avoid)][:1]
     theme = OCCASION_THEMES.get(ex.occasion)   # presets only, never typed text
     if theme:
@@ -161,10 +171,16 @@ def _slots() -> asyncio.Semaphore:
 Sleep = Callable[[float], Awaitable[None]]
 
 
+def search_depth(number: int) -> int:
+    """Results per search: rounds 1-3 as always, then deeper each round, up to AISUM's 50."""
+    return min(TOP_K_MAX, TOP_K + 5 * max(0, number - 3))
+
+
 async def search_once(mcp, query: str, window: Window, domains: tuple[str, ...],
-                      sleep: Sleep, *, clock: Callable[[], datetime] | None = None) -> list | None:
+                      sleep: Sleep, *, clock: Callable[[], datetime] | None = None,
+                      top_k: int = TOP_K) -> list | None:
     """One text search, with one wait-and-retry on RATE_LIMITED. None means it failed."""
-    args = {"query": query, "top_k": TOP_K, "min_price": window.lo / 100,
+    args = {"query": query, "top_k": top_k, "min_price": window.lo / 100,
             "max_price": window.hi / 100, "domain": list(domains)}
     for attempt in (1, 2):
         try:
@@ -188,9 +204,10 @@ async def search_once(mcp, query: str, window: Window, domains: tuple[str, ...],
 
 
 async def search_all(mcp, queries: list[str], window: Window, domains: tuple[str, ...],
-                     sleep: Sleep, *, clock: Callable[[], datetime] | None = None) -> tuple[list, int]:
+                     sleep: Sleep, *, clock: Callable[[], datetime] | None = None,
+                     top_k: int = TOP_K) -> tuple[list, int]:
     """All queries in parallel. Returns every result and how many searches failed."""
-    found = await asyncio.gather(*(search_once(mcp, q, window, domains, sleep, clock=clock)
+    found = await asyncio.gather(*(search_once(mcp, q, window, domains, sleep, clock=clock, top_k=top_k)
                                    for q in queries))
     return [item for r in found if r for item in r], sum(1 for r in found if r is None)
 
