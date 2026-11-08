@@ -31,7 +31,7 @@ export function Recipient({ ex }) {
     <${PersonaFaceCard} persona=${r.persona} />
     <div class="card">
       <p class="eyebrow">Lofi's take</p>
-      <p>${r.summary}</p>
+      <p class="lofi-text">${r.summary}</p>
       <ul class="hints">${r.hints.map((hint, i) => html`<li key=${i}>${hint}</li>`)}</ul>
       ${r.avoid.length > 0 && html`<p class="avoid"><strong>Avoid:</strong> ${r.avoid.join(', ')}</p>`}
     </div>

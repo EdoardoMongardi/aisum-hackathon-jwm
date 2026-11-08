@@ -125,3 +125,17 @@ legend { margin-bottom: 8px; padding: 0; font-weight: 600; }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+
+/* Offline banner (C7) */
+.offline {
+  position: sticky; top: 0; z-index: 5; margin: 0 -16px; padding: 8px 16px;
+  background: var(--ink, #2b2118); color: var(--color-bg, #fff8ef);
+  font-size: 14px; text-align: center;
+}
+
+.lofi-text, .step-line, .avoid { white-space: pre-wrap; overflow-wrap: anywhere; }
+.hero { text-align: center; }
+.hero-img { max-width: 100%; height: auto; border-radius: var(--radius, 16px); }
+input, textarea, .facts dd { min-width: 0; }
+:focus-visible { outline: 3px solid var(--teal, #2F7F75); outline-offset: 3px; }
