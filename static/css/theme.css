@@ -5,45 +5,64 @@
   font-weight: 100 900;
   font-display: swap;
 }
-/* Corgift theme: warm corgi colors, one place for every color, font and size.
-   Light only. "only light" also stops Chrome's automatic dark theme. */
+/* Corgift theme: a cozy campfire night in felt. One place for every color, font and size.
+   Pages sit on a night-blue background; cards, Lofi's dialog and forms are warm cream.
+   Light only: "only light" also stops Chrome's automatic dark theme. */
 :root {
   color-scheme: only light;
 
-  /* colors */
-  --bg: #FAF8F5;            /* cream */
-  --surface: #FFFFFF;
-  --surface-2: #F2EFEB;     /* light biscuit */
-  --ink: #242423;           /* cocoa, main text */
-  --ink-soft: #5F5E59;
-  --ink-faint: #65635F;     /* still 5:1 on --bg */
-  --corgi: #E8893A;         /* Lofi's coat */
+  /* the night around the campfire */
+  --night: #1B2450;
+  --night-deep: #141B42;
+  --night-glass: rgba(18, 26, 66, .82);
+  --moss: #4A6328;
+  --moss-deep: #3B5222;
+  --on-dark: #FFF4E2;        /* text on the night */
+  --on-dark-soft: #E3D9F0;   /* quieter text on the night, still 8:1 */
+
+  /* cream paper: cards, Lofi's dialog, forms */
+  --bg: var(--night);
+  --surface: #FFF8F0;
+  --surface-2: #F3E4D2;
+  --ink: #4A3426;            /* cocoa, text on cream */
+  --ink-soft: #6E5546;       /* 6:1 on cream */
+  --ink-faint: #6E5546;
+  --line: #EAD9C6;
+  --stitch: #E9D4BE;
+
+  /* golden ticket buttons and Lofi's name tag */
+  --gold: #F2C14E;
+  --gold-deep: #DDA73A;
+  --gold-paper: #FFF4DA;
+  --tag: #F4B577;
+  --tag-deep: #D9934F;
+
+  --corgi: #E8893A;          /* Lofi's coat */
   --corgi-soft: #F9D9B8;
-  --accent: #B94735;        /* buttons; white text on it passes 4.5:1 */
+  --accent: #B94735;         /* berry: ticks and small accents */
   --accent-ink: #FFFFFF;
-  --teal: #2F7F75;          /* supporting accent */
+  --teal: #2F7F75;
   --pink: #F4B6A6;
-  --line: #E5E2DC;
   --ok: #2F7F75;
   --err: #B3261E;
   --err-bg: #FDECEA;
-  --overlay: rgba(59, 42, 32, .55);
+  --overlay: rgba(10, 14, 40, .6);
 
   /* ticket tiers */
   --tier-golden-bg: #F6D77A;  --tier-golden-ink: #5A3D00;
   --tier-silver-bg: #DCE3EA;  --tier-silver-ink: #2E3A46;
   --tier-bronze-bg: #E7B58A;  --tier-bronze-ink: #4A2A10;
   --tier-puppy-bg: #F8D3C5;   --tier-puppy-ink: #5A2E22;
-  --tier-classic-bg: #F9D9B8; --tier-classic-ink: #242423;
+  --tier-classic-bg: #F9D9B8; --tier-classic-ink: #4A3426;
 
   /* scratch foil (ScratchTicket reads these) */
-  --foil-1: #C9C2B8;
+  --foil-1: #CFC6BA;
   --foil-2: #F1ECE4;
   --foil-ink: #6F655A;
 
-  /* One local font family for a clear, consistent interface. */
-  --font-display: "Inter", system-ui, sans-serif;
-  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* Rounded and soft. Nunito when it's added to static/img/fonts; Inter until then. */
+  --font-display: "Nunito", "Inter", system-ui, sans-serif;
+  --font-body: "Nunito", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 
   /* sizes */
   --text-sm: 14px;
@@ -57,14 +76,18 @@
   --space-4: 16px;
   --space-5: 24px;
   --space-6: 32px;
-  --radius-sm: 10px;
-  --radius: 16px;
-  --radius-lg: 24px;
+  --radius-sm: 12px;
+  --radius: 20px;
+  --radius-lg: 28px;
   --radius-pill: 999px;
   --tap: 48px;              /* smallest touch target */
   --maxw: 520px;            /* page column on phones and desktop */
-  --shadow: 0 2px 10px rgba(59, 42, 32, .10);
-  --shadow-lift: 0 8px 24px rgba(59, 42, 32, .16);
+  --shadow: 0 4px 0 #C9B8A4;
+  --shadow-lift: 0 10px 30px rgba(0, 0, 0, .35);
+
+  /* text that changes with what it sits on: the night, or cream paper */
+  --muted: var(--on-dark-soft);
+  --link: var(--tag);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -72,12 +95,12 @@
 
 html, body {
   margin: 0;
-  background: var(--bg);
-  color: var(--ink);
+  background: var(--night);
+  color: var(--on-dark);
 }
 
 body {
-  font: 400 var(--text-md)/1.5 var(--font-body);
+  font: 600 var(--text-md)/1.5 var(--font-body);
   -webkit-text-size-adjust: 100%;
   overflow-x: hidden;
 }
@@ -85,13 +108,13 @@ body {
 h1, h2, h3 {
   margin: 0;
   font-family: var(--font-display);
-  font-weight: 600;
+  font-weight: 900;
   line-height: 1.2;
 }
 
-a { color: var(--accent); }
+a { color: var(--link); }
 
-:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 
 .sr-only {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;

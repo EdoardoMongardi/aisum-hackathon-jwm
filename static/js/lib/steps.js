@@ -1,15 +1,22 @@
 // Which screen a member sees on /x/{id}, and who has finished. The server's state decides;
-// `local` holds only what the server doesn't track (a card just made, a ticket scratched).
+// `local` holds only what the server doesn't track on this phone: chatting with Lofi right
+// now, a card just made, changing the budget ticks, the hatching seen, a ticket scratched.
 export function pickStep(ex, local = {}) {
   const me = ex.me;
   if (ex.status !== 'drawn') {
     if (!me.participates) return 'waiting';
-    if (ex.budget.mode === 'lucky' && (me.vote == null || local.changingVote)) return 'vote';
+    if (local.changingVote) return 'vote';
     if (local.cardJustMade) return 'card';
-    if (!me.quiz_done) return 'quiz';
+    // Lofi's welcome by the fire, then the chat. The budget question is inside the chat,
+    // right before the gift-day question.
+    if (!me.quiz_done) return local.chatting ? 'quiz' : 'intro';
+    // Finished the chat without answering the budget question (an older visit).
+    if (ex.budget.mode === 'lucky' && me.vote == null) return 'vote';
     return 'waiting';
   }
   if (!me.in_draw) return 'observer';
+  // Everyone's eggs hatch together, once per phone; later the back arrow returns here.
+  if (!local.revealSeen || local.atFire) return 'reveal';
   const tickets = ex.ladder != null && ex.ladder !== 'classic';
   if (tickets && !me.ticket) return 'pile';
   if (tickets && !local.scratched) return 'scratch';

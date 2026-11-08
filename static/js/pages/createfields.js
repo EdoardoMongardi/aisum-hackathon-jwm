@@ -1,17 +1,19 @@
-// The create form's pickers: occasion, budget mode, style, the ladder preview and its tops.
+// The pieces of lighting a campfire: option cards, the occasion chips, the money stepper,
+// and the three ladders a floor makes, with the organizer's own tops.
 import { html } from '../ui.js';
 import { formatDay } from '../lib/dates.js';
 import { TOP_MAX } from '../lib/forms.js';
 import { LADDER_LABELS, ladderTops } from '../lib/ladders.js';
 import { pickableOccasions } from '../lib/occasions.js';
-import { LadderPicker } from '../components/index.js';
 import { NoticeLine } from './notice.js';
 
-function RadioChips({ name, value, options, onChange }) {
-  return html`<div class="choices" role="radiogroup">
-    ${options.map(([key, label]) => html`<label key=${key} class=${value === key ? 'chip chip-on' : 'chip'}>
+// Big tappable cards for one choice: [key, name, help] per option.
+export function OptionCards({ name, label, value, options, onChange }) {
+  return html`<div class="option-cards" role="radiogroup" aria-label=${label}>
+    ${options.map(([key, title, help]) => html`<label key=${key} class=${value === key ? 'option-card is-on' : 'option-card'}>
       <input type="radio" name=${name} value=${key} checked=${value === key} onChange=${() => onChange(key)} />
-      ${label}
+      <span class="option-card__dot" aria-hidden="true"></span>
+      <span><span class="option-card__name">${title}</span><span class="option-card__help">${help}</span></span>
     </label>`)}
   </div>`;
 }
@@ -22,27 +24,42 @@ export function OccasionPicker({ occasions, value, today, onPick }) {
   const pick = (key) => onPick(occasions.find((o) => o.key === key));
   return html`<fieldset class="field">
     <legend>Occasion</legend>
-    <${RadioChips} name="occasion" value=${value} options=${options} onChange=${pick} />
+    <div class="choices" role="radiogroup">
+      ${options.map(([key, label]) => html`<label key=${key} class=${value === key ? 'chip chip-on' : 'chip'}>
+        <input type="radio" name="occasion" value=${key} checked=${value === key} onChange=${() => pick(key)} />
+        ${label}
+      </label>`)}
+    </div>
   </fieldset>`;
 }
 
-export function ModePicker({ value, onChange }) {
-  const options = [['lucky', 'Lucky Draw'], ['classic', 'Classic']];
-  return html`<fieldset class="field">
-    <legend>Budget</legend>
-    <${RadioChips} name="mode" value=${value} options=${options} onChange=${onChange} />
-    <p class="hint">${value === 'lucky'
-      ? 'Everyone picks a ticket that sets what they spend, from the floor up.'
-      : 'Everyone spends the same amount.'}</p>
-  </fieldset>`;
+function MinusIcon() {
+  return html`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6"
+    stroke-linecap="round" aria-hidden="true"><path d="M6 12 H18"></path></svg>`;
 }
 
-export function StylePicker({ value, onChange }) {
-  const options = [['in_person', 'In person'], ['mailing', 'By mail']];
-  return html`<fieldset class="field">
-    <legend>How gifts change hands</legend>
-    <${RadioChips} name="style" value=${value} options=${options} onChange=${onChange} />
-  </fieldset>`;
+function PlusIcon() {
+  return html`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6"
+    stroke-linecap="round" aria-hidden="true"><path d="M12 6 V18"></path><path d="M6 12 H18"></path></svg>`;
+}
+
+// A dollar box with − and + in steps of $5 (any whole dollar can still be typed).
+export function Stepper({ id, label, what, value, min, max, error, onChange }) {
+  const bump = (d) => {
+    const n = Number(value);
+    const base = Number.isFinite(n) && String(value).trim() !== '' ? n : min;
+    onChange(String(Math.min(max, Math.max(min, Math.round((base + d) / 5) * 5))));
+  };
+  return html`<div class="stepper">
+    <label for=${id} class="stepper__label">${label}</label>
+    <div class="stepper__row">
+      <button type="button" class="stepper__btn" aria-label=${`Lower ${what}`} onClick=${() => bump(-5)}><${MinusIcon} /></button>
+      <span class="stepper__money">$<input type="number" id=${id} inputmode="numeric" step="1" min=${min} max=${max}
+        value=${value} onInput=${(e) => onChange(e.target.value)} /></span>
+      <button type="button" class="stepper__btn" aria-label=${`Raise ${what}`} onClick=${() => bump(5)}><${PlusIcon} /></button>
+    </div>
+    ${error && html`<p class="field-error">${error}</p>`}
+  </div>`;
 }
 
 // The organizer's own tops (PRD C4): three whole-dollar boxes, each above the one before.
@@ -64,16 +81,18 @@ function TopsEditor({ tops, error, onTops }) {
 export function LadderPreview({ floor, meta, tops, error, onTops }) {
   const n = Number(floor);
   if (!Number.isInteger(n) || n < meta.floor_min || n > meta.floor_max) return null;
-  const none = { chill: false, spicy: false, wild: false };
   const suggested = ladderTops(n, meta.ladder_multipliers);
   const shown = tops && !error ? Object.fromEntries(Object.keys(tops).map((k) => [k, Number(tops[k])])) : suggested;
   const edit = () => onTops(Object.fromEntries(Object.keys(suggested).map((k) => [k, String(suggested[k])])));
-  return html`<div class="field">
-    <p class="hint">The smallest budget is $${n}. Each person privately ticks the ladders they're
-      OK with, and the group gets the wildest one everybody ticked.</p>
-    <${LadderPicker} ladders=${shown} floor=${n} value=${none} />
+  return html`<div class="ladder-preview">
+      ${['chill', 'spicy', 'wild'].map((k) => html`<span key=${k} class="ladder-preview__item">
+        <span class="ladder-preview__name">${LADDER_LABELS[k]}</span>
+        <span class="ladder-preview__top">up to $${shown[k]}</span>
+      </span>`)}
+    </div>
+    <p class="setup-box__help">Each friend privately ticks the ladders they're OK with, and the group gets the
+      wildest one everybody ticked.</p>
     ${tops
       ? html`<${TopsEditor} tops=${tops} error=${error} onTops=${onTops} />`
-      : html`<button type="button" class="btn-link" onClick=${edit}>Change the ladder tops</button>`}
-  </div>`;
+      : html`<button type="button" class="btn-link" onClick=${edit}>Change the ladder tops</button>`}`;
 }

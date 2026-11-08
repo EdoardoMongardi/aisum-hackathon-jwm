@@ -4,8 +4,9 @@ import { html, useEffect, useState } from '../ui.js';
 import { api } from '../api.js';
 import { Button, ErrorBox, Loading } from './shared.js';
 import { Quiz } from './quiz.js';
+import { ChatShell } from './chat.js';
 
-export function QuizOrReuse({ ex, onDone }) {
+export function QuizOrReuse({ ex, onDone, onEx, onBack }) {
   const id = ex.exchange_id;
   const [offer, setOffer] = useState(undefined);   // undefined: loading; null: nothing to reuse
   const [takeQuiz, setTakeQuiz] = useState(false);
@@ -32,13 +33,17 @@ export function QuizOrReuse({ ex, onDone }) {
     }
   }
 
-  if (takeQuiz || offer === null) return html`<${Quiz} ex=${ex} onDone=${onDone} />`;
-  if (offer === undefined) return html`<${Loading} />`;
-  return html`<section class="card stack">
-    <h2>Use your card from ${offer.exchange_name}?</h2>
-    <p>You're ${offer.card.persona_name}. Keep it and skip the quiz; you'll just confirm the gift day.</p>
+  if (takeQuiz || offer === null) return html`<${Quiz} ex=${ex} onDone=${onDone} onEx=${onEx} onBack=${onBack} />`;
+  if (offer === undefined) {
+    return html`<${ChatShell} label="Lofi is getting ready…" onBack=${onBack} talkKey="reuse"><${Loading} /></${ChatShell}>`;
+  }
+  return html`<${ChatShell} label="Welcome back to the campfire" emote="heart" onBack=${onBack} short=${true} talkKey="reuse">
+    <div class="chat-q">
+      <p class="chat-q__text">I remember you! You're ${offer.card.persona_name} from ${offer.exchange_name}.</p>
+      <p class="chat-q__help">Keep that card and skip the questions? You'll just confirm the gift day.</p>
+    </div>
     <${ErrorBox} error=${error} />
     <${Button} onClick=${reuse} busy=${busy}>Use my ${offer.card.persona_name} card</${Button}>
-    <button class="btn btn-quiet" disabled=${busy} onClick=${() => setTakeQuiz(true)}>Take the quiz again</button>
-  </section>`;
+    <button type="button" class="btn-link chat-skip" disabled=${busy} onClick=${() => setTakeQuiz(true)}>Take the quiz again</button>
+  </${ChatShell}>`;
 }

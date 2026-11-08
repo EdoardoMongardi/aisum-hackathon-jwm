@@ -1,43 +1,46 @@
-// The waiting room (journey 6.2 step 6, S1): who joined, who is ready, invite more, your card.
-// The organizer also gets their tools here.
+// Back at the campfire after the chat (journey 6.2 step 6, S1): your egg is ready to hatch,
+// Lofi says who's still chatting, and your card is one tap from saving or sharing.
+// The organizer gets their own view with the draw (organizer.js).
 import { html } from '../ui.js';
 import { formatDay } from '../lib/dates.js';
-import { isFinished } from '../lib/steps.js';
-import { inviteText } from '../lib/text.js';
-import { PersonaCard } from '../components/index.js';
-import { personaFor, useMeta } from './hooks.js';
-import { CopyBox } from './shared.js';
-import { OrganizerPanel } from './organizer.js';
+import { eggSeats, stillGoing } from '../lib/campfire.js';
+import { CardStep } from './cardstep.js';
+import { GroupTools, MyCard } from './roster.js';
+import { HostView } from './organizer.js';
+import { Dialog, Hud, ScenePage, readyChip } from './campfire.js';
 
-export function Waiting({ ex, onEx, onChangeVote }) {
-  const { meta } = useMeta();
+// Right after the chat your egg is done, even before the server's next answer says so.
+function seatsWithMineReady(ex) {
+  return eggSeats(ex).map((s) => (s && s.mine ? { ...s, state: 'ready' } : s));
+}
+
+// The card moment: Lofi shows the new card by the fire, then it's back to waiting.
+export function CardView({ ex, card, onContinue }) {
+  const hud = html`<${Hud} ex=${ex} chip=${readyChip(ex)} />`;
+  return html`<${ScenePage} hud=${hud} seats=${seatsWithMineReady(ex)} expression="joy">
+    <${Dialog} live=${true}>
+      <p class="dialog__text">All done, thank you! Here's your Gift Personality. Your egg is ready to hatch,
+        and everyone's eggs hatch together at the draw.</p>
+      <${CardStep} card=${card} onContinue=${onContinue} />
+    </${Dialog}>
+  </${ScenePage}>`;
+}
+
+export function WaitingView({ ex, onEx, onChangeVote }) {
+  if (ex.is_organizer) return html`<${HostView} ex=${ex} onEx=${onEx} onChangeVote=${onChangeVote} />`;
   const me = ex.me;
-  const link = `${window.location.origin}/x/${ex.exchange_id}`;
-  const lucky = ex.budget.mode === 'lucky';
-  return html`<section class="stack">
-    ${me.participates && html`<p class="ok">You're all set! ${ex.is_organizer
-      ? 'Draw names once everyone is ready.'
-      : `${ex.organizer_first_name} will draw names once everyone is ready.`}</p>`}
-    ${me.personal_date && html`<p class="hint">You asked for your gift by ${formatDay(me.personal_date)}.</p>`}
-    <div class="card">
-      <h2>${ex.member_count} of ${ex.max_members} joined</h2>
-      <ul class="members">
-        ${ex.members.map((m) => html`<li key=${m.ref}>
-          <span>${m.first_name}${m.is_me ? ' (you)' : ''}${m.is_organizer ? ' · organizer' : ''}</span>
-          <span class=${isFinished(ex, m) ? 'status done' : 'status'}>${isFinished(ex, m) ? 'ready' : 'still joining'}</span>
-        </li>`)}
-      </ul>
-      <p class="hint">${lucky ? `${ex.voted_count} voted · ` : ''}${ex.quiz_done_count} finished the quiz</p>
-    </div>
-    ${ex.is_organizer && html`<${OrganizerPanel} ex=${ex} onEx=${onEx} />`}
-    <div class="card stack">
-      <h2>Invite more</h2>
-      <${CopyBox} text=${inviteText(ex, link)} label="Copy invite" multiline=${true} />
-    </div>
-    ${me.card && html`<div class="stack">
-      <h2>Your card</h2>
-      <${PersonaCard} card=${me.card} persona=${personaFor(meta, me.card.type)} />
-    </div>`}
-    ${me.participates && lucky && html`<button class="btn-link" onClick=${onChangeVote}>Change my budget vote</button>`}
-  </section>`;
+  const hud = html`<${Hud} ex=${ex} chip=${readyChip(ex)} />`;
+  return html`<${ScenePage} hud=${hud} seats=${eggSeats(ex)} expression="joy">
+    <${Dialog}>
+      <p class="dialog__text">All done, thank you! Your egg is ready to hatch. Everyone's eggs hatch together
+        at the draw, so it stays a surprise.</p>
+      <p class="dialog__small">${stillGoing(ex) || `Everyone's ready! ${ex.organizer_first_name} can start the draw any time now.`}</p>
+      ${me.personal_date && html`<p class="dialog__small">You asked for your gift by ${formatDay(me.personal_date)}.</p>`}
+      <${MyCard} ex=${ex} />
+      <${GroupTools} ex=${ex} onEx=${onEx} />
+      ${ex.budget.mode === 'lucky' && html`<div class="dialog__links">
+        <button type="button" class="btn-link" onClick=${onChangeVote}>Change my budget ticks</button>
+      </div>`}
+    </${Dialog}>
+  </${ScenePage}>`;
 }
