@@ -91,18 +91,23 @@ change.
 
 - `static/js/pages/vote.js`, `BudgetQuestion`: one choice instead of ticks. Lofi asks "How
   high are you OK going? Everyone's in for Chill, and I'll go as high as everyone's OK with."
-  Keep the three cards ("Gifts from $20 up to $50", with the organizer's tops) and drop "None
-  of these". Tapping a card selects only that card, and "That's my pick" stays off until one
-  is picked. Someone changing their vote sees their current pick; an old vote with no ticks
-  shows as Chill.
+  The three choices use the campfire's own one-choice cards, `OptionCards` from
+  `createfields.js` (round radio dots, as for Lucky Draw or Classic), not the old cards with
+  square ticks, which read as "tick several". The hint says "Tap one." like the chat's other
+  one-choice questions. Each card reads "Gifts from $20 up to $50", with the organizer's tops.
+  "None of these" goes. "That's my pick" stays off until a card is picked. Someone changing
+  their vote sees their current pick; an old vote with no ticks shows as Chill.
 - Put the pick-to-ticks mapping in one small helper (for example in `static/js/lib/ladders.js`)
   and check both directions in `tests/test_frontend.py`.
 - `static/js/pages/preview.js` (join page): the same line as the invite, from the exchange's
   floor and Chill top: "Everyone draws a gift ticket from $20 to $50, or more if everyone's up
   for it. You'll pick privately how high it can go."
-- `static/js/pages/createfields.js` (organizer help under the ladders): each friend privately
-  picks how high they're OK going; everyone's in for Chill, and the group goes as high as
-  everyone's OK with.
+- Organizer's budget step: above the three ladders, `createsteps.js` says "Friends pick
+  privately how high the tickets can go:" (was "vote privately on"). Below them,
+  `createfields.js` says "Everyone's in for Chill, and the group goes as high as everyone's OK
+  with."
+- `static/css/campfire.css`: drop `.ladder__text` and `.chat-col .ladders`, which only the old
+  vote cards used.
 - `static/js/pages/waiting.js` and `static/js/pages/organizer.js`: "Change my budget ticks"
   becomes "Change my budget pick".
 - `static/js/pages/roster.js` (Edoardo's): "N ticked a budget" becomes "N picked a budget".

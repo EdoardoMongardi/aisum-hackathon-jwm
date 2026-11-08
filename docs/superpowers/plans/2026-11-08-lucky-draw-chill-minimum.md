@@ -10,6 +10,8 @@
 
 **Spec:** `docs/superpowers/specs/2026-11-08-lucky-draw-chill-minimum-design.md`
 
+**Changed after the first review:** to match the campfire screens, `BudgetQuestion` uses `OptionCards` from `createfields.js` instead of the `vote.js` code in Task 5. The create step's two help lines were tidied (`createsteps.js`, `createfields.js`), and two CSS rules only the old cards used were dropped from `campfire.css`. The spec describes the final version.
+
 ---
 
 ## Before you start
