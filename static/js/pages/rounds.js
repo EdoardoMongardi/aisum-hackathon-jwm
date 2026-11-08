@@ -1,0 +1,87 @@
+// Gift rounds (G1, G2, G8): round 1 starts by itself the first time this page opens with no
+// rounds; rounds 2 and 3 need a tap. Each streams Lofi's steps, then shows 3 products.
+// Never retried automatically: each round costs model calls. Saved rounds come from the server.
+import { html, useEffect, useRef, useState } from '../ui.js';
+import { api } from '../api.js';
+import { pastKeysEnd } from '../lib/dates.js';
+import { ProductCard } from '../components/index.js';
+import { NoticeLine } from './notice.js';
+import { Button, ErrorBox, Loading, lofiRetired } from './shared.js';
+
+const MAX_ROUNDS = 3;
+
+export function Rounds({ ex }) {
+  const path = `/api/exchanges/${ex.exchange_id}/rounds`;
+  const [rounds, setRounds] = useState(null);
+  const [steps, setSteps] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const [feedback, setFeedback] = useState('');
+  const load = (clearError = true) => api.get(path).then((list) => {
+    setRounds(list);
+    if (clearError) setError(null);
+  }, setError);
+  useEffect(() => {
+    load();
+  }, [path]);
+
+  async function ask() {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    setSteps([]);
+    try {
+      const round = await api.stream(path, { feedback: feedback.trim() || null }, (evt) => {
+        if (evt.type === 'step') setSteps((s) => [...s, evt.text]);
+      });
+      setRounds((list) => [...(list || []).filter((x) => x.number !== round.number), round]);
+      setFeedback('');
+    } catch (e) {
+      setError(e);
+      load(false);   // recover saved rounds without hiding the stream error
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Round 1 starts by itself (G1), once per visit, and only when the server has no rounds yet.
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (rounds && rounds.length === 0 && !autoStarted.current && !pastKeysEnd()) {
+      autoStarted.current = true;
+      ask();
+    }
+  }, [rounds]);
+
+  if (!rounds && !error) return html`<${Loading} text="Checking for saved gift ideas…" />`;
+  const list = rounds || [];
+  const last = list[list.length - 1];
+  const left = last ? last.rounds_left : MAX_ROUNDS;
+  const retired = lofiRetired(error);
+  return html`<section class="rounds stack">
+    <h2>Gift ideas</h2>
+    ${busy && html`<div class="chat" aria-live="polite">
+      <p class="bubble bubble-lofi typing">Lofi is sniffing out gifts…</p>
+      ${steps.map((s, i) => html`<p key=${i} class="step-line">${s}</p>`)}
+    </div>`}
+    <${ErrorBox} error=${error} onRetry=${rounds || retired ? null : load} />
+    ${!busy && !retired && rounds && list.length === 0 && html`<${Button} onClick=${ask}>Show me ideas</${Button}>`}
+    ${!busy && !retired && list.length > 0 && left > 0 && html`<div class="typing">
+      <${NoticeLine} />
+      <label for="feedback">What missed? (optional)</label>
+      <textarea id="feedback" rows="2" maxlength="200" value=${feedback}
+        placeholder="Too practical, more fun, something for their desk…"
+        onInput=${(e) => setFeedback(e.target.value)} />
+      <${Button} onClick=${ask}>Different ideas (${left} ${left === 1 ? 'round' : 'rounds'} left)</${Button}>
+    </div>`}
+    ${list.length > 0 && left === 0 && html`<p class="muted">That's all ${MAX_ROUNDS} rounds. Pick your favorite below.</p>`}
+    ${[...list].reverse().map((r) => html`<div key=${r.number} class="round stack">
+      <h3>Round ${r.number}</h3>
+      ${r.changed && html`<p class="muted">${r.changed}</p>`}
+      ${r.products.length === 0 && html`<p class="muted">Lofi couldn't find gifts that fit this time.</p>`}
+      <div class="products">
+        ${r.products.map((p) => html`<${ProductCard} key=${p.p_key} product=${p} saved=${false} />`)}
+      </div>
+    </div>`)}
+  </section>`;
+}
