@@ -5,7 +5,8 @@ import { api } from '../api.js';
 import { daysBetween, formatDay, todayISO } from '../lib/dates.js';
 import { duplicateNames, isFinished, missingText, participants } from '../lib/steps.js';
 import { drawByDay } from '../lib/text.js';
-import { Button, ErrorBox } from './shared.js';
+import { reminderText } from '../lib/reminder.js';
+import { Button, CopyBox, ErrorBox } from './shared.js';
 
 export function OrganizerPanel({ ex, onEx }) {
   const [confirming, setConfirming] = useState(false);
@@ -50,6 +51,8 @@ export function OrganizerPanel({ ex, onEx }) {
     ${tooFew && html`<p class="hint">You need at least 3 people to draw (now ${people.length}).</p>`}
     ${!tooFew && waiting.length > 0 && html`<p class="hint">Draw opens when everyone is ready. Waiting on ${waiting.map((m) => m.first_name).join(', ')}.</p>`}
     <p class="hint">${drawBy > today ? `Draw by ${formatDay(drawBy)} so everyone has time to shop.` : 'Draw as soon as everyone is ready.'}</p>
+    <${CopyBox} text=${reminderText(ex, `${window.location.origin}/x/${ex.exchange_id}`, waiting.length)}
+      label="Copy a reminder" multiline=${true} />
     ${!confirming && html`<${Button} disabled=${tooFew || waiting.length > 0} onClick=${() => setConfirming(true)}>Draw names</${Button}>`}
     ${confirming && html`<div class="confirm stack" role="alertdialog" aria-label="Confirm the draw">
       <p><strong>After the draw, nobody else can join.</strong></p>

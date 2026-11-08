@@ -414,3 +414,14 @@ console.log(JSON.stringify({{round, events, failure, calls}}));
     assert out.returncode == 0, out.stderr
     assert json.loads(out.stdout) == {'round': {'number': 1}, 'events': ['step', 'done'],
                                     'failure': ['NO_GIFTS_FOUND', 'No gifts fit'], 'calls': 2}
+
+
+
+# --- organizer reminder (C13) ------------------------------------------------------------------
+
+@needs_node
+def test_reminder_names_nobody():
+    ex = json.dumps({"name": "4th Floor"})
+    got = run_js("lib/reminder.js", f"[m.reminderText({ex}, 'https://x.test/x/abc', 2), m.reminderText({ex}, 'L', 0)]")
+    assert "2 of us still need" in got[0] and got[0].endswith("https://x.test/x/abc")
+    assert got[1].startswith("🐾 Everyone's in")
