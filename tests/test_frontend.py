@@ -207,3 +207,68 @@ def test_next_occasion_skips_today_and_custom():
                  f"m.nextOccasion({occ}, '2026-11-11').key, "
                  f"m.pickableOccasions({occ}, '2026-11-11').map((o) => o.key)]")
     assert got == ["singles_day", "friendsgiving", ["friendsgiving", "christmas", "custom"]]
+
+
+
+# --- create form and ladders (C3) -------------------------------------------------------------
+
+FORM = {"name": "4th Floor Weinstein", "occasion": "singles_day", "custom": "", "gift_day": "2026-11-11",
+        "style": "in_person", "mode": "lucky", "floor": "20", "classic": "30", "takesPart": True}
+LIMITS = {"floorMin": 5, "floorMax": 100, "classicMin": 5, "classicMax": 300}
+
+
+@needs_node
+def test_create_form_rules():
+    cases = {
+        "ok": FORM,
+        "no_name": {**FORM, "name": "  "},
+        "today": {**FORM, "gift_day": "2026-11-07"},
+        "floor_low": {**FORM, "floor": "4"},
+        "floor_cents": {**FORM, "floor": "20.5"},
+        "classic_high": {**FORM, "mode": "classic", "classic": "301"},
+        "custom_long": {**FORM, "occasion": "custom", "custom": "x" * 41},
+    }
+    got = run_js("lib/forms.js", f"Object.fromEntries(Object.entries({json.dumps(cases)}).map("
+                 f"([k, f]) => [k, Object.keys(m.checkCreate(f, '2026-11-07', {json.dumps(LIMITS)}))]))")
+    assert got == {"ok": [], "no_name": ["name"], "today": ["gift_day"], "floor_low": ["floor"],
+                   "floor_cents": ["floor"], "classic_high": ["classic"], "custom_long": ["custom"]}
+
+
+@needs_node
+def test_create_body_fits_the_api_model():
+    from src.schemas import CreateExchangeIn
+    forms = [FORM, {**FORM, "mode": "classic", "occasion": "custom", "custom": "  "}]
+    bodies = run_js("lib/forms.js", f"{json.dumps(forms)}.map((f) => m.toCreateBody(f, 'America/Los_Angeles'))")
+    lucky, classic = (CreateExchangeIn.model_validate(b) for b in bodies)
+    assert (lucky.floor, lucky.classic_amount, lucky.custom_occasion) == (20, None, None)
+    assert (classic.floor, classic.classic_amount, classic.custom_occasion) == (None, 30, None)
+
+
+@needs_node
+def test_create_warnings():
+    mailing_soon = {**FORM, "style": "mailing", "gift_day": "2026-11-13"}
+    after_wrap_up = {**FORM, "gift_day": "2026-12-12"}
+    got = run_js("lib/forms.js", f"[m.createWarnings({json.dumps(mailing_soon)}, '2026-11-07'), "
+                 f"m.createWarnings({json.dumps(after_wrap_up)}, '2026-11-07'), "
+                 f"m.createWarnings({json.dumps(FORM)}, '2026-11-01')]")
+    assert got == [["Heads up: online orders may not arrive in time."],
+                   ["Corgift wraps up Dec 3: draw by Dec 2 so Lofi can pick gifts."], []]
+
+
+@needs_node
+def test_ladder_preview_matches_the_server():
+    from src.domain.draw import LADDER_MULTIPLIERS, ladder_tops
+    floors = list(range(5, 101))
+    got = run_js("lib/ladders.js", f"{json.dumps(floors)}.map((f) => m.ladderTops(f, {json.dumps(LADDER_MULTIPLIERS)}))")
+    assert got == [ladder_tops(f) for f in floors]
+
+
+@needs_node
+def test_group_lines():
+    tiers = [{"name": "golden", "amount": 100, "count": 1}, {"name": "silver", "amount": 45, "count": 2},
+             {"name": "puppy", "amount": 20, "count": 4}]
+    classic = {"ladder": "classic", "draw_amount": 20, "budget": {"mode": "lucky", "floor": 20, "classic_amount": None}}
+    got = run_js("lib/ladders.js", f'[m.tiersLine({json.dumps(tiers)}, 3), m.groupResult({{ladder: "spicy"}}), '
+                 f'm.groupResult({json.dumps(classic)})]')
+    assert got == ["1 × $100 · 2 × $45 · 4 × $20 · 3 tickets left", "Your group went Spicy",
+                   "Your group went Classic: everyone gives $20"]
