@@ -1,6 +1,6 @@
 // Which screen a member sees on /x/{id}, and who has finished. The server's state decides;
 // `local` holds only what the server doesn't track on this phone: chatting with Lofi right
-// now, a card just made, changing the budget ticks, the hatching seen, a ticket scratched.
+// now, a card just made, changing the budget pick, the hatching seen, a ticket scratched.
 export function pickStep(ex, local = {}) {
   const me = ex.me;
   if (ex.status !== 'drawn') {
@@ -23,7 +23,7 @@ export function pickStep(ex, local = {}) {
   return 'recipient';
 }
 
-// The draw waits for everyone: quiz done and, in Lucky Draw, a vote (ticking none counts).
+// The draw waits for everyone: quiz done and, in Lucky Draw, a budget pick (an old vote with no ticks counts).
 export function isFinished(ex, m) {
   return Boolean(m.quiz_done && (ex.budget.mode !== 'lucky' || m.voted));
 }

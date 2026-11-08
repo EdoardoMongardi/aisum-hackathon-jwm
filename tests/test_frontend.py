@@ -274,6 +274,20 @@ def test_group_lines():
                    "Your group went Classic: everyone gives $20"]
 
 
+@needs_node
+def test_a_budget_pick_means_up_to_that_ladder():
+    picks = run_js("lib/ladders.js", '["chill", "spicy", "wild"].map((p) => m.pickToVote(p))')
+    assert picks == [{"chill": True, "spicy": False, "wild": False},
+                     {"chill": True, "spicy": True, "wild": False},
+                     {"chill": True, "spicy": True, "wild": True}]
+    saved = [{"chill": True, "spicy": True, "wild": False},
+             {"chill": False, "spicy": False, "wild": False},   # an old "none" vote
+             {"chill": True, "spicy": False, "wild": True},     # old ticks out of order
+             None]                                              # no vote yet
+    got = run_js("lib/ladders.js", f"{json.dumps(saved)}.map((v) => m.voteToPick(v))")
+    assert got == ["spicy", "chill", "wild", None]
+
+
 
 # --- the exchange page's steps (C4) -----------------------------------------------------------
 

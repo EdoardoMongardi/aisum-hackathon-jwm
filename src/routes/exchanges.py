@@ -91,8 +91,8 @@ def invite_text(ex: ExchangeDoc, url: str) -> str:
     title = f'"{ex.name}"' if label == "Gift exchange" else f'"{ex.name}" ({label})'
     day = f"{ex.gift_day:%a, %b} {ex.gift_day.day}"
     if ex.budget_mode == "lucky":
-        budget = (f"The smallest budget is ${ex.floor}, and we each vote privately "
-                  "on how wild it can get.")
+        budget = (f"Everyone draws a gift ticket from ${ex.floor} to ${ex.tops['chill']}, "
+                  "or more if everyone's up for it.")
     else:
         budget = f"Everyone gives ${ex.classic_amount}."
     return (f"🎁 Join our gift exchange {title} on Corgift! Gift day: {day}. {budget}\n"

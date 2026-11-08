@@ -53,13 +53,15 @@ def test_lucky_draw_takes_the_wildest_ladder_everyone_ticked(client, store):
     assert len(store.list_tickets(ex_id)) == 4
 
 
-def test_no_shared_ladder_means_classic_at_the_floor(client, store):
+def test_a_vote_with_no_ticks_counts_as_chill(client, store):
     ex_id = ready_group(client, store, ladders=("wild",))
-    vote(client, ex_id, "cal")                       # Cal ticked nothing
+    vote(client, ex_id, "cal")                       # an old "none" vote: no ticks at all
     view = draw(client, ex_id)
-    assert (view["ladder"], view["draw_amount"], view["tiers"]) == ("classic", 20, None)
-    assert view["tickets_left"] is None and view["me"]["amount"] == 20
-    assert store.list_tickets(ex_id) == []
+    assert view["ladder"] == "chill" and view["draw_amount"] is None
+    assert view["tiers"] == [{"name": "golden", "amount": 50, "count": 1},
+                             {"name": "puppy", "amount": 20, "count": 3}]
+    assert view["tickets_left"] == 4 and view["me"]["amount"] is None
+    assert len(store.list_tickets(ex_id)) == 4
 
 
 def test_classic_exchange_gives_everyone_the_fixed_amount(client, store):

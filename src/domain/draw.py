@@ -52,17 +52,16 @@ def ladder_tops(floor: int) -> dict[str, int]:
 
 
 def choose_ladder(votes: list[frozenset[str]]) -> str:
-    """The wildest ladder every participant ticked, or "classic" if none was (D3).
+    """The group's ladder (D3). Each vote means "up to" its wildest tick, and a vote with no
+    ticks counts as Chill, the minimum everyone accepts by joining. The group gets the mildest
+    of those, so a Lucky Draw always has tickets and never falls back to Classic.
 
-    `votes` has one entry per participant in the draw; someone who ticked nothing has an
-    empty set.
+    `votes` has one entry per participant in the draw.
     """
-    if not votes:
-        return "classic"
-    for name in reversed(LADDERS):
-        if all(name in v for v in votes):
-            return name
-    return "classic"
+    def up_to(ticks: frozenset[str]) -> int:
+        return max((LADDERS.index(name) for name in ticks if name in LADDERS), default=0)
+
+    return LADDERS[min((up_to(v) for v in votes), default=0)]
 
 
 def _half_up(x: float) -> int:

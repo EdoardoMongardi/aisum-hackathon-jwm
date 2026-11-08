@@ -40,7 +40,7 @@ function WhoIsHere({ ex, organizer, onEx }) {
     }
   }
   const lucky = ex.budget.mode === 'lucky';
-  const counts = [`${ex.member_count} of ${ex.max_members} joined`, lucky && `${ex.voted_count} ticked a budget`,
+  const counts = [`${ex.member_count} of ${ex.max_members} joined`, lucky && `${ex.voted_count} picked a budget`,
     `${ex.quiz_done_count} finished the chat`].filter(Boolean).join(' · ');
   return html`<div class="dialog__panel">
     <ul class="members">

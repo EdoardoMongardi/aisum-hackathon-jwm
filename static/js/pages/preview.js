@@ -51,7 +51,7 @@ export function PreviewView({ preview, user, onJoined, onClosed }) {
   return html`<${ScenePage} hud=${hud} seats=${previewSeats(p.member_count)} expression="wave">
     <${Dialog}>
       <p class="dialog__text">Hi, I'm Lofi! ${p.organizer_first_name} is gathering friends around the campfire for a gift swap. Want to join us?</p>
-      ${p.budget.mode === 'lucky' && html`<p class="dialog__small">The smallest budget is $${p.budget.floor}. You'll tick privately how high it can go.</p>`}
+      ${p.budget.mode === 'lucky' && html`<p class="dialog__small">Everyone draws a gift ticket from $${p.budget.floor} to $${p.budget.ladders.chill}, or more if everyone's up for it.</p>`}
       ${user
         ? html`
           ${sameName && html`<p class="dialog__small">${user.firstName} is already here. Is that you on another Google account?</p>`}
