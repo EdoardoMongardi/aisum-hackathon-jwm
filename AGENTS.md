@@ -122,6 +122,7 @@ Owners are assigned at kickoff.
 | `tests/fakes.py` | Test sign-in header, fake LLM, fake MCP | Edoardo (A) |
 | `tests/helpers.py` | API test shortcuts: create, join, vote, finish_quiz, ready_group, draw | Edoardo (A) |
 | `scripts/` | `check.sh`, `scan-secrets.sh`, `deploy.sh` | — |
+| `scripts/smoke_lofi.py` | Manual check of one real personality profile and gift round, requires `--yes` | B |
 | `static/css/theme.css`, `static/img/`, `tests/test_images.py` | D1 theme tokens, locally served Inter font and persona/mascot images | D |
 | `src/notify/email.py`, `tests/test_email.py` | D7 email templates and lazy Gmail sender | D |
 | `src/notify/tick.py`, `tests/test_tick.py` | D8 reveal-email sweep library; production activation pending | D |
