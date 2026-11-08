@@ -92,6 +92,7 @@ Owners are assigned at kickoff.
 | `src/errors.py`, `src/models.py`, `src/schemas.py` | Error codes, stored documents, API shapes (shared contracts) | Edoardo (A) |
 | `src/catalog.py` | The 16 personas and the occasions | B (content) |
 | `src/domain/draw.py` | Ladder choice, tiers, ticket pile, gift loop | Edoardo (A) |
+| `src/domain/dates.py` | Due dates, name reveal and gift-day reveal times, the Dec 2/Dec 3 wrap-up times | Edoardo (A) |
 | `src/store/` | `Store` interface; `MemoryStore` (tests, local) and `FirestoreStore` (Cloud Run) | Edoardo (A) |
 | `src/routes/common.py` | Route helpers: store, clock, random, load exchange or member, new ids | Edoardo (A) |
 | `src/routes/agent.py` | Lofi's endpoints | B |
