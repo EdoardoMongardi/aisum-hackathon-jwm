@@ -71,3 +71,10 @@ FIREBASE_PROJECT_ID = os.environ["FIREBASE_PROJECT_ID"]
 FIREBASE_STORAGE_BUCKET = os.environ["FIREBASE_STORAGE_BUCKET"]
 FIREBASE_MESSAGING_SENDER_ID = os.environ["FIREBASE_MESSAGING_SENDER_ID"]
 FIREBASE_APP_ID = os.environ["FIREBASE_APP_ID"]
+
+# Corgift settings. Only STORE matters for local runs; the rest are for Cloud Run and P1.
+STORE = os.environ.get("STORE", "memory")              # "memory" locally, "firestore" on Cloud Run
+APP_URL = os.environ.get("APP_URL", "").rstrip("/")    # public address; empty: use the request's
+TICK_SECRET = os.environ.get("TICK_SECRET", "")        # P1: header secret for /internal/tick
+GMAIL_USER = os.environ.get("GMAIL_USER", "")          # P1: the team Gmail that sends reveals
+GMAIL_APP_PASSWORD = os.environ.get("GMAIL_APP_PASSWORD", "")

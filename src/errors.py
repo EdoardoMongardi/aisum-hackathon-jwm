@@ -84,3 +84,8 @@ class Removed(CorgiftError):
 
 class TooLate(CorgiftError):
     status, code = 409, "TOO_LATE"
+
+
+class Invalid(CorgiftError):
+    """Bad input the form should have caught: a past gift day, an amount out of range."""
+    status, code = 422, "VALIDATION"

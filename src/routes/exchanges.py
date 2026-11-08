@@ -1,0 +1,220 @@
+"""Exchange endpoints: meta, create, preview, join, view, vote, personal date, remove.
+The draw is added below by Task A5."""
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+
+from fastapi import APIRouter, Depends, Request
+
+from ..auth import User, require_user
+from ..catalog import OCCASION_BY_KEY, OCCASIONS, PERSONAS, occasion_label, suggested_gift_day
+from ..config import APP_URL
+from ..domain.dates import PT, check_gift_day, draws_open, local_today, valid_timezone
+from ..domain.draw import (LADDER_MULTIPLIERS, MAX_PARTICIPANTS, MIN_PARTICIPANTS,
+                           ladder_tops)
+from ..errors import (ExchangeDrawn, Invalid, NotLucky, NotMember, NotOrganizer, TooLate)
+from ..models import ExchangeDoc, MemberDoc, Vote
+from ..schemas import (CLASSIC_MAX, CLASSIC_MIN, FLOOR_MAX, FLOOR_MIN, CreateExchangeIn,
+                       CreateExchangeOut, ExchangeOut, MetaOut, OccasionOut, PersonalDateIn,
+                       PersonaOut, PreviewOut, VoteIn, member_ref)
+from ..views import exchange_view, preview_out
+from .common import load_exchange, new_id, now, store
+
+router = APIRouter()
+
+MAX_NEW_EXCHANGES_PER_DAY = 5
+
+
+def clean(text: str | None) -> str:
+    """Trim and collapse spaces and line breaks."""
+    return " ".join((text or "").split())
+
+
+@router.get("/api/meta", response_model=MetaOut)
+def meta(request: Request):
+    """Personas, occasions and limits for the pages. Public; spends nothing."""
+    tomorrow = local_today(PT.key, now(request)) + timedelta(days=1)
+    return MetaOut(
+        personas=[PersonaOut(key=p.key, name=p.name, vibe=p.vibe, gift_category=p.gift_category,
+                             image_url=p.image_url, broad=p.broad) for p in PERSONAS],
+        occasions=[OccasionOut(key=o.key, label=o.label,
+                               suggested_gift_day=suggested_gift_day(o.key, tomorrow))
+                   for o in OCCASIONS],
+        ladder_multipliers=LADDER_MULTIPLIERS,
+        min_participants=MIN_PARTICIPANTS,
+        max_participants=MAX_PARTICIPANTS)
+
+
+def check_floor(floor: int | None) -> int:
+    if floor is None or not FLOOR_MIN <= floor <= FLOOR_MAX:
+        raise Invalid(f"The floor must be between ${FLOOR_MIN} and ${FLOOR_MAX}.")
+    return floor
+
+
+@router.get("/api/ladders", response_model=dict[str, int])
+def ladders(floor: int, user: User = Depends(require_user)):
+    """The three ladder tops for a floor, for the create form: the same numbers the draw uses."""
+    return ladder_tops(check_floor(floor))
+
+
+def new_exchange(body: CreateExchangeIn, user: User, t: datetime) -> ExchangeDoc:
+    """Check the create form and build the exchange. Raises Invalid with a friendly reason."""
+    name = clean(body.name)
+    if not name:
+        raise Invalid("Give your exchange a name.")
+    if body.occasion not in OCCASION_BY_KEY:
+        raise Invalid("Pick an occasion from the list.")
+    custom = clean(body.custom_occasion)[:40] if body.occasion == "custom" else ""
+    if not valid_timezone(body.timezone):
+        raise Invalid("We couldn't read your time zone. Reload the page and try again.")
+    check_gift_day(body.gift_day, body.timezone, t)
+    floor = tops = amount = None
+    if body.budget_mode == "lucky":
+        floor = check_floor(body.floor)
+        tops = ladder_tops(floor)
+    else:
+        amount = body.classic_amount
+        if amount is None or not CLASSIC_MIN <= amount <= CLASSIC_MAX:
+            raise Invalid(f"The amount must be between ${CLASSIC_MIN} and ${CLASSIC_MAX}.")
+    return ExchangeDoc(
+        id=new_id(), name=name, occasion=body.occasion, custom_occasion=custom or None,
+        gift_day=body.gift_day, timezone=body.timezone, style=body.style,
+        budget_mode=body.budget_mode, floor=floor, tops=tops, classic_amount=amount,
+        organizer_uid=user.uid, organizer_first_name=user.first_name,
+        organizer_participates=body.organizer_participates,
+        member_count=1 if body.organizer_participates else 0, created_at=t)
+
+
+def invite_text(ex: ExchangeDoc, url: str) -> str:
+    """The ready-to-paste group-chat message (C7). It says to open the link in a browser."""
+    label = occasion_label(ex.occasion, ex.custom_occasion)
+    title = f'"{ex.name}"' if label == "Gift exchange" else f'"{ex.name}" ({label})'
+    day = f"{ex.gift_day:%a, %b} {ex.gift_day.day}"
+    if ex.budget_mode == "lucky":
+        budget = (f"The smallest budget is ${ex.floor}, and we each vote privately "
+                  "on how wild it can get.")
+    else:
+        budget = f"Everyone gives ${ex.classic_amount}."
+    return (f"🎁 Join our gift exchange {title} on Corgift! Gift day: {day}. {budget}\n"
+            f"Open this link in Safari or Chrome, not inside WeChat or Instagram: {url}")
+
+
+@router.post("/api/exchanges", response_model=CreateExchangeOut)
+def create_exchange(body: CreateExchangeIn, request: Request,
+                    user: User = Depends(require_user)):
+    st, t = store(request), now(request)
+    if not draws_open(t):
+        raise TooLate("Corgift wraps up on Dec 3, so new exchanges are closed. Thanks for playing!")
+    ex = new_exchange(body, user, t)
+    st.bump_user_counter(user.uid, f"create:{t.date().isoformat()}", MAX_NEW_EXCHANGES_PER_DAY)
+    organizer = MemberDoc(uid=user.uid, first_name=user.first_name, email=user.email,
+                          participates=body.organizer_participates, joined_at=t)
+    st.create_exchange(ex, organizer)
+    url = f"{APP_URL or str(request.base_url).rstrip('/')}/x/{ex.id}"
+    return CreateExchangeOut(exchange_id=ex.id, invite_url=url, invite_text=invite_text(ex, url))
+
+
+@router.get("/api/exchanges/{exchange_id}/preview", response_model=PreviewOut)
+def preview(exchange_id: str, request: Request):
+    """What anyone with the invite link sees before signing in (J1). Public."""
+    st = store(request)
+    return preview_out(load_exchange(st, exchange_id), st.list_members(exchange_id))
+
+
+def name_in_group(user: User, members: list[MemberDoc]) -> str:
+    """The first name, or "Sam R." when someone else here already goes by "Sam".
+    (Two Sams joining in the same instant may both stay "Sam": rare and harmless.)"""
+    taken = {m.first_name.casefold() for m in members if m.uid != user.uid}
+    if user.first_name.casefold() in taken and user.last_initial:
+        return f"{user.first_name} {user.last_initial}."
+    return user.first_name
+
+
+@router.post("/api/exchanges/{exchange_id}/join", response_model=ExchangeOut)
+def join(exchange_id: str, request: Request, user: User = Depends(require_user)):
+    """Join, or come back: joining twice returns the same membership (A6)."""
+    st = store(request)
+    name = name_in_group(user, st.list_members(exchange_id))
+    member = MemberDoc(uid=user.uid, first_name=name, email=user.email,
+                       joined_at=now(request))
+    st.join(exchange_id, member, MAX_PARTICIPANTS)
+    return exchange_view(st, exchange_id, user.uid)
+
+
+@router.get("/api/exchanges/{exchange_id}", response_model=ExchangeOut)
+def get_exchange(exchange_id: str, request: Request, user: User = Depends(require_user)):
+    return exchange_view(store(request), exchange_id, user.uid)
+
+
+@router.put("/api/exchanges/{exchange_id}/vote", response_model=ExchangeOut)
+def vote(exchange_id: str, body: VoteIn, request: Request, user: User = Depends(require_user)):
+    """The private vibe vote (J2). Ticking nothing is a vote too."""
+    def change(ex: ExchangeDoc, m: MemberDoc) -> MemberDoc:
+        if ex.status == "drawn":
+            raise ExchangeDrawn("The draw already happened, so votes are locked.")
+        if ex.budget_mode != "lucky":
+            raise NotLucky("Everyone gives the same amount here, so there's no vote.")
+        if not m.participates:
+            raise NotMember("You're not taking part in this exchange.")
+        return m.model_copy(update={"vote": Vote(**body.model_dump())})
+    st = store(request)
+    st.update_member(exchange_id, user.uid, change)
+    return exchange_view(st, exchange_id, user.uid)
+
+
+@router.put("/api/exchanges/{exchange_id}/personal-date", response_model=ExchangeOut)
+def personal_date(exchange_id: str, body: PersonalDateIn, request: Request,
+                  user: User = Depends(require_user)):
+    """An earlier date this person needs their gift by (Q6). Null clears it."""
+    t = now(request)
+
+    def change(ex: ExchangeDoc, m: MemberDoc) -> MemberDoc:
+        if ex.status == "drawn":
+            raise ExchangeDrawn("Dates are locked after the draw.")
+        if not m.participates:
+            raise NotMember("You're not taking part in this exchange.")
+        value = body.personal_date
+        if value is not None:
+            check_gift_day(value, ex.timezone, t)
+            if value > ex.gift_day:
+                raise Invalid("Your date must be on or before the group's gift day.")
+            if value == ex.gift_day:
+                value = None            # same as the group's day: nothing to store
+        return m.model_copy(update={"personal_date": value})
+    st = store(request)
+    st.update_member(exchange_id, user.uid, change)
+    return exchange_view(st, exchange_id, user.uid)
+
+
+@router.delete("/api/exchanges/{exchange_id}/members/{ref}", response_model=ExchangeOut)
+def remove_member(exchange_id: str, ref: str, request: Request,
+                  user: User = Depends(require_user)):
+    """The organizer removes someone before the draw (D5). They can't rejoin."""
+    st = store(request)
+    ex = load_exchange(st, exchange_id)
+    if ex.organizer_uid != user.uid:
+        raise NotOrganizer("Only the organizer can remove people.")
+    target = next((m for m in st.list_members(exchange_id)
+                   if member_ref(exchange_id, m.uid) == ref), None)
+    if target is None:
+        raise NotMember("That person isn't in this exchange.")
+    if target.uid == user.uid:
+        raise Invalid("You can't remove yourself. You can start a new exchange instead.")
+    st.remove_member(exchange_id, target.uid)
+    return exchange_view(st, exchange_id, user.uid)
+
+
+# The draw (Task A5). Imports sit here so this block can be added as one piece.
+from ..domain.draw_plan import plan_draw  # noqa: E402
+from .common import rng  # noqa: E402
+
+
+@router.post("/api/exchanges/{exchange_id}/draw", response_model=ExchangeOut)
+def draw(exchange_id: str, request: Request, user: User = Depends(require_user)):
+    """Lock the group, pick the ladder, build the pile and assign the loop, all at once."""
+    st, t, r = store(request), now(request), rng(request)
+    try:
+        st.draw(exchange_id, lambda ex, members: plan_draw(ex, members, user.uid, t, r))
+    except ExchangeDrawn:
+        pass    # a double tap or a retry: show the result that is already there
+    return exchange_view(st, exchange_id, user.uid)

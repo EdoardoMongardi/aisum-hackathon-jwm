@@ -83,8 +83,8 @@ Owners are assigned at kickoff.
 
 | Path | What it does | Owner |
 |---|---|---|
-| `src/main.py` | HTTP routes: the page, Firebase config and the starter's demo API | — |
-| `src/auth.py` | Checks the Firebase sign-in token on every `/api/*` call | — |
+| `src/main.py` | `create_app()`: app state, routers, the one error shape (busy Firestore is 503 `BUSY`), pages, `/healthz` | Edoardo (A) |
+| `src/auth.py` | `require_user` returns `User(uid, email, first_name, last_initial)` from the Google sign-in token | Edoardo (A) |
 | `src/mcp_client.py` | Talks to AISUM's MCP server (handshake, session, errors) | — |
 | `src/llm_client.py` | One `/chat/completions` call to the AISUM gateway | — |
 | `src/config.py` | All settings, from `.env` locally or Cloud Run env vars | — |
@@ -92,12 +92,24 @@ Owners are assigned at kickoff.
 | `src/errors.py`, `src/models.py`, `src/schemas.py` | Error codes, stored documents, API shapes (shared contracts) | Edoardo (A) |
 | `src/catalog.py` | The 16 personas and the occasions | B (content) |
 | `src/domain/draw.py` | Ladder choice, tiers, ticket pile, gift loop | Edoardo (A) |
+| `src/domain/dates.py` | Due dates, name reveal and gift-day reveal times, the Dec 2/Dec 3 wrap-up times | Edoardo (A) |
+| `src/domain/draw_plan.py` | The draw as one atomic plan: rules, ladder, tiers, pile, loop | Edoardo (A) |
 | `src/store/` | `Store` interface; `MemoryStore` (tests, local) and `FirestoreStore` (Cloud Run) | Edoardo (A) |
 | `src/agent/__init__.py`, `src/agent/safety.py`, `src/agent/guard.py` | Lofi package, gift and text safety checks, and protection against duplicate work | B |
 | `tests/test_lofi_safety.py` | Checks Lofi's safety rules and duplicate-work guard | B |
 | `static/` | The page (`index.html`), its logic (`app.js`), sign-in (`auth.js`), styles | — |
+| `src/views.py` | Builds every exchange response and every public card (`card_out`, `shared_card_out`); the privacy rules live here | Edoardo (A) |
+| `src/routes/common.py` | Route helpers: store, clock, random, load exchange or member, new ids | Edoardo (A) |
+| `src/routes/exchanges.py` | Meta, ladders, create, preview, join, view, vote, personal date, remove, draw | Edoardo (A) |
+| `src/routes/tickets.py` | Ticket pile, picking a ticket, the mystery recipient | Edoardo (A) |
+| `src/routes/me.py` | `GET /api/me/exchanges`: the caller's exchanges | Edoardo (A) |
+| `src/routes/agent.py` | Lofi's endpoints | B |
+| `src/routes/cards.py` | Public card data and the card share page | D |
+| `static/` | The page (`index.html`), sign-in (`auth.js`); the app shell arrives with C | C |
 | `tests/` | Quick checks that guard the hard rules | — |
+| `tests/conftest.py` | Stand-in settings; `app`, `client`, `store`, `llm`, `mcp`, `clock` fixtures | Edoardo (A) |
 | `tests/fakes.py` | Test sign-in header, fake LLM, fake MCP | Edoardo (A) |
+| `tests/helpers.py` | API test shortcuts: create, join, vote, finish_quiz, ready_group, draw | Edoardo (A) |
 | `scripts/` | `check.sh`, `scan-secrets.sh`, `deploy.sh` | — |
 | `docs/` | Product brief, AISUM API notes, the starter kit's guides | — |
 
