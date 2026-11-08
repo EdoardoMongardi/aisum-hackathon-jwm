@@ -27,7 +27,7 @@ def test_answers_come_from_the_notes_and_count_down():
                                  reply({"answer": "Spend about $40."}), reply("not json")])
 def test_answers_that_name_anyone_or_talk_prices_become_the_fixed_answer(bad):
     out = asked(drawn_exchange(), FakeLLM([bad]))
-    assert out.answer == ask.template_answer(PROFILE) and out.remaining == 5
+    assert out.answer == "One clue Lofi has: Into cozy desk setups." and out.remaining == 5
 
 
 def test_five_questions_is_the_limit():
@@ -41,7 +41,14 @@ def test_five_questions_is_the_limit():
 def test_low_budget_answers_from_the_notes_without_the_model():
     store, llm = drawn_exchange(), FakeLLM([])
     store.set_runtime({"budget_low": True})
-    assert asked(store, llm).answer == ask.template_answer(PROFILE) and llm.calls == []
+    desk = asked(store, llm)
+    headphones = asked(store, llm, text="Do they use headphones?")
+    unknown = asked(store, llm, text="Do they collect stamps?")
+    assert desk.answer == "One clue Lofi has: Into cozy desk setups."
+    assert headphones.answer == "One clue Lofi has: Always has headphones on."
+    assert "doesn't have a clue" in unknown.answer
+    assert desk.remaining == headphones.remaining == unknown.remaining == 5
+    assert llm.calls == []
 
 
 def test_identity_guess_skips_the_model_and_does_not_use_a_question():

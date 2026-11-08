@@ -107,6 +107,21 @@ def test_later_rounds_skip_shown_products_and_follow_feedback():
     assert store.get_member("ex1", "org").rounds[1].feedback == "more fun, less practical"
 
 
+def test_explicit_feedback_filters_queries_and_catalog_matches_across_rounds():
+    store = drawn_exchange(amount=60)
+    first_catalog = FakeMCP([product("m1", "Coffee Mug Set", 55, "kitchen"), *COFFEE[:3]])
+    llm = FakeLLM([PLAN, picks(("m1", "Looks cozy"))])
+    first = done(run(store, llm, first_catalog,
+                     feedback="I don't want coffee mugs, but try brewing gear.")).round
+    assert {p.p_key for p in first.products} == {"k1", "k2", "k3"}
+    assert all("coffee mug" not in args["query"] for _, args in first_catalog.calls)
+
+    store.set_runtime({"budget_low": True})
+    second_catalog = FakeMCP([product("m2", "Insulated Coffee Mug", 55, "kitchen"), *COFFEE[3:]])
+    second = done(run(store, FakeLLM([]), second_catalog)).round
+    assert {p.p_key for p in second.products} == {"k4", "k5", "k6"}
+
+
 def test_three_rounds_is_the_limit():
     store, mcp = drawn_exchange(amount=60), FakeMCP(COFFEE + HOME)
     for _ in range(3):
