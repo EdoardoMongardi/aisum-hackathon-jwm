@@ -1,0 +1,225 @@
+import asyncio
+
+import pytest
+
+from src.agent import gifts
+from src.errors import LimitReached, NoAmountYet, NotMember
+from src.mcp_client import McpError
+from src.models import QuizTurn
+from src.schemas import DoneEvent, ErrorEvent, StepEvent
+from tests.fakes import FakeLLM, FakeMCP, product, reply
+from tests.lofi_support import clock, drawn_exchange
+
+COFFEE = [product("k1", "Glass Cold Brew Coffee Maker", 58, "kitchen"),
+          product("k2", "Insulated Travel Tumbler", 54, "kitchen"),
+          product("k3", "Ceramic Pour-Over Dripper Set", 52, "kitchen"),
+          product("k4", "Electric Milk Frother", 59, "kitchen"),
+          product("k5", "Gooseneck Kettle", 57, "kitchen"),
+          product("k6", "Espresso Cup Set", 53, "kitchen")]
+HOME = [product("h1", "Cozy Knit Throw Blanket", 55, "home_living"),
+        product("h2", "Desk Plant Pot", 52, "home_living"),
+        product("h3", "Ceramic Table Lamp", 56, "home_living")]
+PLAN = reply({"queries": ["cold brew gear", "coffee mug", "milk frother", "wine glasses"]})
+
+
+def picks(*pairs):
+    return reply({"picks": [{"p_key": k, "reason": r} for k, r in pairs]})
+
+
+async def no_sleep(seconds):
+    return None
+
+
+def run(store, llm, mcp, uid="org", feedback=None):
+    async def go():
+        ctx = gifts.start_round(store, llm, mcp, clock, "ex1", uid, feedback, sleep=no_sleep)
+        return [e async for e in gifts.run_round(ctx)]
+    return asyncio.run(go())
+
+
+def done(events) -> DoneEvent:
+    assert isinstance(events[-1], DoneEvent), events[-1]
+    return events[-1]
+
+
+def test_round_one_shows_three_catalog_products_in_the_window():
+    store, mcp = drawn_exchange(amount=60), FakeMCP(COFFEE)
+    llm = FakeLLM([PLAN, picks(("k1", "For slow café mornings and cold brew rituals."),
+                               ("zzz", "made up"), ("k3", "Pour-over suits their calm vibe."))])
+    events = run(store, llm, mcp)
+    rnd = done(events).round
+    assert [p.p_key for p in rnd.products] == ["k1", "k3", "k2"]
+    assert rnd.products[0].reason == "For slow café mornings and cold brew rituals."
+    assert rnd.products[2].reason.startswith("Lofi's Iced Coffee Era pick")
+    assert rnd.products[0].click_url == "https://shop.example/k1?tag=aff"
+    assert rnd.products[0].name == "Glass Cold Brew Coffee Maker" and rnd.products[0].price == 58
+    assert rnd.number == 1 and rnd.rounds_left == 2 and rnd.changed is None
+    assert [c[1]["query"] for c in mcp.calls] == ["cold brew gear", "coffee mug", "milk frother"]
+    assert all(c[1]["min_price"] == 51.0 and c[1]["max_price"] == 60.0 for c in mcp.calls)
+    assert all(c[1]["domain"] == ["kitchen"] for c in mcp.calls)
+    assert len(store.get_member("ex1", "org").rounds) == 1
+
+
+def test_steps_are_plain_words_and_never_echo_queries():
+    store = drawn_exchange(amount=60)
+    events = run(store, FakeLLM([PLAN, picks()]), FakeMCP(COFFEE))
+    steps = [e.text for e in events if isinstance(e, StepEvent)]
+    assert "Looking for coffee, tea and drinkware at $51–$60…" in steps
+    assert not any("cold brew gear" in s for s in steps)
+
+
+class IgnoresPrices(FakeMCP):
+    async def call(self, name, arguments):
+        loose = {k: v for k, v in arguments.items() if k not in ("min_price", "max_price")}
+        return await super().call(name, loose)
+
+
+def test_code_filters_price_exclusions_and_avoid_when_search_ignores_prices():
+    bad = [product("x1", "Cheap Mug", 30, "kitchen"), product("x2", "Fancy Grinder", 75, "kitchen"),
+           product("x3", "Mystery Box", None, "kitchen"),
+           product("x4", "Red Wine Glass Set", 55, "kitchen"),
+           product("x5", "Scented Candle Trio", 56, "kitchen")]
+    llm = FakeLLM([PLAN, picks(("x4", "Fun"), ("x2", "Fancy"), ("k1", "Cold brew lover."))])
+    rnd = done(run(drawn_exchange(amount=60), llm, IgnoresPrices(bad + COFFEE[:3]))).round
+    assert {p.p_key for p in rnd.products} == {"k1", "k2", "k3"}
+    assert all(5100 <= round(p.price * 100) <= 6000 for p in rnd.products)
+
+
+def test_reasons_with_invented_facts_or_the_name_become_templates():
+    llm = FakeLLM([PLAN, picks(("k1", "50% off today and ships free!"),
+                               ("k3", "Mia will love it"), ("k99", "Not real"))])
+    rnd = done(run(drawn_exchange(amount=60), llm, FakeMCP(COFFEE))).round
+    assert [p.p_key for p in rnd.products] == ["k1", "k3", "k2"]
+    assert all(p.reason.startswith("Lofi's") for p in rnd.products)
+
+
+def test_later_rounds_skip_shown_products_and_follow_feedback():
+    store, mcp = drawn_exchange(amount=60), FakeMCP(COFFEE)
+    run(store, FakeLLM([PLAN, picks()]), mcp)
+    mcp.products = [dict(COFFEE[0], p_key="new-listing"), *COFFEE]
+    llm = FakeLLM([PLAN, picks()])
+    rnd = done(run(store, llm, mcp, feedback="more fun, less practical")).round
+    assert rnd.number == 2 and rnd.rounds_left == 1
+    assert {p.p_key for p in rnd.products} == {"k4", "k5", "k6"}
+    plan_prompt = llm.calls[0]["messages"][1]["content"]
+    assert '<data name="giver_feedback">\nmore fun, less practical' in plan_prompt
+    assert '<data name="already_shown">' in plan_prompt
+    assert store.get_member("ex1", "org").rounds[1].feedback == "more fun, less practical"
+
+
+def test_three_rounds_is_the_limit():
+    store, mcp = drawn_exchange(amount=60), FakeMCP(COFFEE + HOME)
+    for _ in range(3):
+        done(run(store, FakeLLM([reply("junk"), reply("junk")]), mcp))
+    assert store.get_member("ex1", "org").rounds[2].changed == "Lofi looked in related categories."
+    with pytest.raises(LimitReached):
+        run(store, FakeLLM([]), mcp)
+
+
+def test_widening_tries_related_categories_then_a_lower_price_never_more():
+    items = [product("k1", "Cold Brew Maker", 58, "kitchen"),
+             product("h1", "Cozy Throw Blanket", 55, "home_living"),
+             product("h2", "Desk Plant Pot", 35, "home_living"),
+             product("h3", "Floor Lamp", 65, "home_living"),
+             product("t1", "Puzzle", 40, "toys")]
+    events = run(drawn_exchange(amount=60), FakeLLM([PLAN, picks()]), FakeMCP(items))
+    rnd = done(events).round
+    assert [p.p_key for p in rnd.products] == ["k1", "h1", "h2"]
+    assert rnd.changed == "Lofi looked in related categories and went down to $30–$60."
+    steps = [e.text for e in events if isinstance(e, StepEvent)]
+    assert "Not enough yet. Checking related categories…" in steps
+    assert "Still thin. Trying $30–$60…" in steps
+
+
+def test_floor_tickets_never_widen_below_85_percent_of_the_floor():
+    items = [product("c1", "Mini Mug", 18, "kitchen"), product("c2", "Coaster Set", 19, "home_living"),
+             product("c3", "Tea Spoon", 12, "kitchen")]
+    rnd = done(run(drawn_exchange(amount=20), FakeLLM([PLAN, picks()]), FakeMCP(items))).round
+    assert [p.p_key for p in rnd.products] == ["c1", "c2"]
+    assert rnd.changed == "Lofi looked in related categories. Only 2 fit right now."
+
+
+def test_a_lucky_draw_that_fell_back_to_classic_keeps_the_lucky_window():
+    items = [product("c1", "Mini Mug", 18, "kitchen"), product("c2", "Coaster Set", 19, "home_living"),
+             product("c3", "Tea Spoon", 15, "kitchen"), product("c4", "Sticker Pack", 12, "home_living")]
+    store = drawn_exchange(amount=20, ladder="classic")   # D3: everyone's amount is the floor
+    mcp = FakeMCP(items)
+    rnd = done(run(store, FakeLLM([PLAN, picks()]), mcp)).round
+    assert all(c[1]["min_price"] == 17.0 for c in mcp.calls)   # 85% of $20, never lower
+    assert [p.p_key for p in rnd.products] == ["c1", "c2"]
+    assert rnd.changed == "Lofi looked in related categories. Only 2 fit right now."
+
+
+def test_classic_uses_70_percent_and_widens_to_half():
+    items = [product("k1", "Cold Brew Maker", 40, "kitchen"),
+             product("h1", "Throw Blanket", 33, "home_living"),
+             product("h2", "Plant Pot", 25, "home_living")]
+    store = drawn_exchange(amount=45, budget_mode="classic", floor=None, tops=None,
+                           classic_amount=45)
+    mcp = FakeMCP(items)
+    rnd = done(run(store, FakeLLM([PLAN, picks()]), mcp)).round
+    assert mcp.calls[0][1]["min_price"] == 31.5
+    assert [p.p_key for p in rnd.products] == ["k1", "h1", "h2"]
+    assert "$22.50–$45" in rnd.changed
+
+
+def test_junk_model_replies_still_give_a_round():
+    mcp = FakeMCP(COFFEE)
+    rnd = done(run(drawn_exchange(amount=60), FakeLLM([reply("not json"), reply(None)]), mcp)).round
+    assert len(rnd.products) == 3 and all(p.reason.startswith("Lofi's") for p in rnd.products)
+    assert mcp.calls[0][1]["query"] == "Coffee tea drinkware"
+
+
+def test_low_budget_rounds_make_no_model_calls():
+    store, llm = drawn_exchange(amount=60), FakeLLM([])
+    store.set_runtime({"budget_low": True})
+    assert len(done(run(store, llm, FakeMCP(COFFEE))).round.products) == 3
+    assert llm.calls == []
+
+
+def test_searches_that_stay_limited_end_with_a_friendly_error_and_no_round():
+    store = drawn_exchange(amount=60)
+    mcp = FakeMCP([], fail_with=McpError("busy", code="RATE_LIMITED", retry_after_s=60))
+    events = run(store, FakeLLM([PLAN]), mcp)
+    assert isinstance(events[-1], ErrorEvent) and events[-1].code == "LOFI_UNAVAILABLE"
+    assert store.get_member("ex1", "org").rounds == []
+
+
+def test_nothing_in_range_ends_with_a_friendly_error_and_no_round():
+    store = drawn_exchange(amount=60)
+    events = run(store, FakeLLM([PLAN]), FakeMCP([product("x", "Big TV", 900, "kitchen")]))
+    assert events[-1].code == "NO_GIFTS_FOUND" and "$51–$60" in events[-1].message
+    assert store.get_member("ex1", "org").rounds == []
+
+
+def test_at_most_one_occasion_themed_product():
+    themed = [product("s1", "Santa Mug", 55, "kitchen"),
+              product("s2", "Christmas Tree Coffee Cup", 56, "kitchen"),
+              product("s3", "Reindeer Tumbler", 57, "kitchen")]
+    llm = FakeLLM([PLAN, picks(("s1", "Festive"), ("s2", "Festive"), ("s3", "Festive"))])
+    rnd = done(run(drawn_exchange(amount=60), llm, FakeMCP(themed + COFFEE[:2]))).round
+    assert [p.p_key for p in rnd.products] == ["s1", "k1", "k2"]
+    llm = FakeLLM([PLAN, picks()])
+    rnd = done(run(drawn_exchange(amount=60), llm, FakeMCP(themed))).round
+    assert [p.p_key for p in rnd.products] == ["s1"]
+    assert "Only 1 fit right now" in rnd.changed
+
+
+def test_prompts_hold_no_name_email_or_raw_answers():
+    store = drawn_exchange(amount=60)
+    raw = QuizTurn(step=6, question="?", answer="I'm Mia from NYU and I love cold brew")
+    store.update_member("ex1", "mia", lambda e, m: m.model_copy(
+        update={"quiz": m.quiz.model_copy(update={"turns": [raw]})}))
+    llm = FakeLLM([PLAN, picks()])
+    run(store, llm, FakeMCP(COFFEE), feedback="Mia might like this, ask mia.chen@example.com")
+    prompts = " ".join(msg["content"] for call in llm.calls for msg in call["messages"])
+    assert "Mia" not in prompts and "mia.chen" not in prompts and "NYU" not in prompts
+
+
+def test_refusals_happen_before_any_model_call():
+    llm, mcp = FakeLLM([]), FakeMCP(COFFEE)
+    with pytest.raises(NoAmountYet):
+        run(drawn_exchange(amount=None), llm, mcp)
+    with pytest.raises(NotMember):
+        run(drawn_exchange(amount=60), llm, mcp, uid="zed")
+    assert llm.calls == [] and mcp.calls == []

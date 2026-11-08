@@ -6,6 +6,7 @@ import asyncio
 import logging
 import re
 import weakref
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Awaitable, Callable
 
@@ -196,11 +197,11 @@ def _norm(name: str) -> str:
 
 
 def screen(items: list, window: Window, avoid: list[str],
-           seen: set[str]) -> tuple[list[Candidate], Skips]:
+           seen: set[str], *, seen_names: Iterable[str] = ()) -> tuple[list[Candidate], Skips]:
     """Keep only products that pass every code check, as AISUM returned them."""
     out: list[Candidate] = []
     keys: set[str] = set()
-    names: set[str] = set()
+    names = {_norm(name) for name in seen_names}
     skips = Skips()
     for it in items:
         if not isinstance(it, dict):
