@@ -31,8 +31,9 @@ PYTHON="$PY" scripts/check.sh
   --allow-unauthenticated --env-vars-file "$deploy_env_dir/env.yaml" --quiet \
   --min-instances 1 --max-instances 2 --concurrency 40 --cpu-boost
 
-if ! curl -fsS -o /dev/null --max-time 10 --retry 3 --retry-delay 5 "$APP_URL/healthz"; then
-  echo "Health check failed: $APP_URL/healthz. Inspect the revision before announcing success." >&2
+# /health, not /healthz: run.app keeps paths ending in "z" for Google (they never reach us).
+if ! curl -fsS -o /dev/null --max-time 10 --retry 3 --retry-delay 5 "$APP_URL/health"; then
+  echo "Health check failed: $APP_URL/health. Inspect the revision before announcing success." >&2
   exit 1
 fi
 echo "Deployed $(git rev-parse --short HEAD) to $APP_URL. Verify sign-in and the main flow."

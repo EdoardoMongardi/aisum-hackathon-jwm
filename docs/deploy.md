@@ -43,7 +43,7 @@ scripts/deploy.sh
 
 It validates required settings, runs the checks, serializes `.env` safely into a
 private temporary file outside the uploaded source, deploys to project
-`aisum-hackathon-mike`, service `app`, region `us-central1`, and checks `/healthz`.
+`aisum-hackathon-mike`, service `app`, region `us-central1`, and checks `/health`.
 It removes the temporary file on exit. Do not print `.env`, source it into a coding
 shell, or convert it using shell text substitutions.
 

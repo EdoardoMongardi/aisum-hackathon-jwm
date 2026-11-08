@@ -23,8 +23,11 @@ def test_state_is_wired_from_the_fixtures(app, store, llm, mcp, clock):
     assert hasattr(app.state.rng, "shuffle")
 
 
-def test_healthz_reads_the_store(client):
-    assert client.get("/healthz").json() == {"ok": True}
+def test_health_reads_the_store(client):
+    # /health is the one to check from outside: Cloud Run's run.app addresses keep
+    # paths ending in "z" (like /healthz) for Google, so those never reach the app.
+    for path in ("/health", "/healthz"):
+        assert client.get(path).json() == {"ok": True}
 
 
 def test_pages_serve_the_app_shell(client):
