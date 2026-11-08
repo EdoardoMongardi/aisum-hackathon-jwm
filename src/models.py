@@ -126,6 +126,7 @@ class MemberDoc(BaseModel):
     llm_day: str | None = None              # YYYY-MM-DD in UTC, for the daily limit
     llm_calls: int = 0
     emails_sent: dict[str, datetime] = Field(default_factory=dict)   # P1
+    revealed_at: datetime | None = None     # when they tapped their gift-day reveal (V1)
 
 
 class TicketDoc(BaseModel):

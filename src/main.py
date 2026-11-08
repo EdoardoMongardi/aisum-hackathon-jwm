@@ -23,7 +23,7 @@ from .config import (FIREBASE_API_KEY, FIREBASE_APP_ID, FIREBASE_AUTH_DOMAIN,
                      FIREBASE_STORAGE_BUCKET, ROOT, STORE)
 from .errors import CorgiftError
 from .mcp_client import McpClient
-from .routes import agent, cards, events, exchanges, internal, me, tickets
+from .routes import agent, cards, events, exchanges, internal, me, reveal, tickets
 from .store import get_store
 
 STATIC = ROOT / "static"
@@ -131,7 +131,7 @@ def create_app(store=None, llm=None, mcp=None, clock=None, rng=None) -> FastAPI:
         # Never send internal details to the browser; the traceback goes to the logs.
         return _error(500, "SERVER_ERROR", "Something went wrong on our side. Try again soon.")
 
-    for module in (exchanges, tickets, me, agent, cards, events, internal):
+    for module in (exchanges, tickets, me, reveal, agent, cards, events, internal):
         app.include_router(module.router)
 
     @app.get("/api/firebase-config")
