@@ -139,3 +139,10 @@ legend { margin-bottom: 8px; padding: 0; font-weight: 600; }
 .hero-img { max-width: 100%; height: auto; border-radius: var(--radius, 16px); }
 input, textarea, .facts dd { min-width: 0; }
 :focus-visible { outline: 3px solid var(--teal, #2F7F75); outline-offset: 3px; }
+
+
+/* Wrap-up banner (C14) */
+.wrapup {
+  margin: 0 0 8px; padding: 8px 12px; border-radius: 12px; font-size: 14px; text-align: center;
+  background: var(--surface, #ffffff); border: 1px solid var(--accent, #B94735);
+}

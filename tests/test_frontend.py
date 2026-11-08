@@ -425,3 +425,12 @@ def test_reminder_names_nobody():
     got = run_js("lib/reminder.js", f"[m.reminderText({ex}, 'https://x.test/x/abc', 2), m.reminderText({ex}, 'L', 0)]")
     assert "2 of us still need" in got[0] and got[0].endswith("https://x.test/x/abc")
     assert got[1].startswith("🐾 Everyone's in")
+
+
+
+# --- wrap-up banner (C14) ----------------------------------------------------------------------
+
+@needs_node
+def test_wrap_up_banner_dates():
+    got = run_js("lib/wrapup.js", "['2026-11-30', '2026-12-01', '2026-12-03', '2026-12-04'].map((d) => m.wrapUpNotice(d))")
+    assert got == [None, "Corgift wraps up Dec 3: draw by Dec 2.", "Corgift wraps up Dec 3: draw by Dec 2.", None]
