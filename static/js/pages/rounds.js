@@ -10,6 +10,15 @@ import { Button, ErrorBox, Loading, lofiRetired } from './shared.js';
 
 const MAX_ROUNDS = 3;
 
+// Favorites across all rounds, each product once (G11).
+function savedProducts(rounds, favorites) {
+  const found = new Map();
+  for (const r of rounds) {
+    for (const p of r.products) if (favorites.includes(p.p_key) && !found.has(p.p_key)) found.set(p.p_key, p);
+  }
+  return [...found.values()];
+}
+
 export function Rounds({ ex }) {
   const path = `/api/exchanges/${ex.exchange_id}/rounds`;
   const [rounds, setRounds] = useState(null);
@@ -17,6 +26,35 @@ export function Rounds({ ex }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [feedback, setFeedback] = useState('');
+  const [favorites, setFavorites] = useState([]);
+  const [favoritesReady, setFavoritesReady] = useState(false);
+  const [favoriteError, setFavoriteError] = useState(null);
+  const favoritesPath = `/api/exchanges/${ex.exchange_id}/favorites`;
+  const loadFavorites = () => {
+    setFavoriteError(null);
+    return api.get(favoritesPath).then((list) => {
+      setFavorites(list);
+      setFavoritesReady(true);
+    }, setFavoriteError);
+  };
+  useEffect(() => { loadFavorites(); }, [favoritesPath]);
+
+  const savingFavorite = useRef(false);
+  async function toggleFavorite(product, saved) {
+    if (savingFavorite.current) return;
+    savingFavorite.current = true;
+    setFavoriteError(null);
+    const before = favorites;
+    setFavorites(saved ? [...before, product.p_key] : before.filter((k) => k !== product.p_key));
+    try {
+      setFavorites(await api.post(favoritesPath, { p_key: product.p_key, saved }));
+    } catch (e) {
+      setFavorites(before);
+      setFavoriteError(e);
+    } finally {
+      savingFavorite.current = false;
+    }
+  }
   const load = (clearError = true) => api.get(path).then((list) => {
     setRounds(list);
     if (clearError) setError(null);
@@ -65,6 +103,7 @@ export function Rounds({ ex }) {
       ${steps.map((s, i) => html`<p key=${i} class="step-line">${s}</p>`)}
     </div>`}
     <${ErrorBox} error=${error} onRetry=${rounds || retired ? null : load} />
+    <${ErrorBox} error=${favoriteError} onRetry=${loadFavorites} />
     ${!busy && !retired && rounds && list.length === 0 && html`<${Button} onClick=${ask}>Show me ideas</${Button}>`}
     ${!busy && !retired && list.length > 0 && left > 0 && html`<div class="typing">
       <${NoticeLine} />
@@ -75,12 +114,20 @@ export function Rounds({ ex }) {
       <${Button} onClick=${ask}>Different ideas (${left} ${left === 1 ? 'round' : 'rounds'} left)</${Button}>
     </div>`}
     ${list.length > 0 && left === 0 && html`<p class="muted">That's all ${MAX_ROUNDS} rounds. Pick your favorite below.</p>`}
+    ${savedProducts(list, favorites).length > 0 && html`<div class="saved stack">
+      <h3>Saved ⭐</h3>
+      <div class="products">
+        ${savedProducts(list, favorites).map((p) => html`<${ProductCard} key=${p.p_key} product=${p}
+          saved=${true} onSave=${favoritesReady ? (saved) => toggleFavorite(p, saved) : null} />`)}
+      </div>
+    </div>`}
     ${[...list].reverse().map((r) => html`<div key=${r.number} class="round stack">
       <h3>Round ${r.number}</h3>
       ${r.changed && html`<p class="muted">${r.changed}</p>`}
       ${r.products.length === 0 && html`<p class="muted">Lofi couldn't find gifts that fit this time.</p>`}
       <div class="products">
-        ${r.products.map((p) => html`<${ProductCard} key=${p.p_key} product=${p} saved=${false} />`)}
+        ${r.products.map((p) => html`<${ProductCard} key=${p.p_key} product=${p}
+          saved=${favorites.includes(p.p_key)} onSave=${favoritesReady ? (saved) => toggleFavorite(p, saved) : null} />`)}
       </div>
     </div>`)}
   </section>`;
