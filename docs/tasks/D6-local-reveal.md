@@ -15,12 +15,22 @@ complete a fixture selection, so end-to-end photo selection, HEIC, real phones
 and visual acceptance remain unverified.
 
 Use D2's preview with D3 and this worktree as overlays, then open
-`/static/reveal-dev.html`. After D2/D3 land, replace D2's RevealComposer placeholder
-with the real file export; keep all other exports. No production route changed.
+`/static/reveal-dev.html`. The barrel now exports the real RevealComposer and the last placeholder module
+is removed. The merged D2/D3 dependencies are used without changing C's pages.
+The prepared-image state is keyed to the current photo/card/reveal generation,
+so a prop change hides previous JPEGs before the effect prepares replacements.
+A regression test covers that transition. No production route changed.
 
-## Verified local checkpoint
+## Earlier local checkpoint
 
 On the `1c55ff0` main baseline, `scripts/check.sh` passed with **677 tests**.
 Python checks, recursive JavaScript syntax checks and tracked-file secret scanning
-also passed. This task is a local commit only: no push, PR, merge or deployment
-was performed in this task pass.
+also passed. That checkpoint was local only; publishing status is recorded in the integration review below.
+
+## Integration review
+
+Replaces the D2 RevealComposer placeholder with the real local-photo composer and removes the remaining placeholder module. Photos remain in memory and are never uploaded; two JPEG ratios are generated sequentially with decode/canvas cleanup. Real device photo selection, HEIC and phone sharing remain pending.
+
+The isolated integration check passed with 734 tests. Publishing and merging
+are explicitly authorized by the user for this review. Deployment is not authorized
+by that merge request. See the task PR for CI and merge status.
