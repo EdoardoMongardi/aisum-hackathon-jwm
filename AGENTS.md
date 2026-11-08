@@ -116,6 +116,7 @@ Owners are assigned at kickoff.
 | `tests/helpers.py` | API test shortcuts: create, join, vote, finish_quiz, ready_group, draw | Edoardo (A) |
 | `scripts/` | `check.sh`, `scan-secrets.sh`, `deploy.sh` | — |
 | `static/css/theme.css`, `static/img/`, `tests/test_images.py` | D1 theme tokens, locally served Inter font and persona/mascot images | D |
+| `src/routes/events.py`, `static/js/components/track.js`, `tests/test_events.py` | D10 allowlisted funnel logs and optional browser helper | D |
 | `docs/` | Product brief, AISUM API notes, the starter kit's guides | — |
 
 ## How we work
