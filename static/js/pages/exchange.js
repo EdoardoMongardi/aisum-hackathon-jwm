@@ -10,7 +10,7 @@ import { ErrorBox, Loading } from './shared.js';
 import { Closed } from './closed.js';
 import { PreviewView } from './preview.js';
 import { VoteStep } from './vote.js';
-import { Quiz } from './quiz.js';
+import { QuizOrReuse } from './reuse.js';
 import { CardStep } from './cardstep.js';
 import { Waiting } from './waiting.js';
 import { GroupResult, Observer, Pile, Scratch } from './drawnight.js';
@@ -104,7 +104,7 @@ export function ExchangePage({ id }) {
   const step = pickStep(ex, local);
   const views = {
     vote: () => html`<${VoteStep} ex=${ex} onSaved=${(next) => { accept(next); set({ changingVote: false }); }} />`,
-    quiz: () => html`<${Quiz} ex=${ex} onDone=${(card) => { set({ cardJustMade: card }); reload().catch(() => {}); }} />`,
+    quiz: () => html`<${QuizOrReuse} ex=${ex} onDone=${(card) => { set({ cardJustMade: card }); reload().catch(() => {}); }} />`,
     card: () => html`<${CardStep} card=${local.cardJustMade} onContinue=${() => set({ cardJustMade: null })} />`,
     waiting: () => html`<${Waiting} ex=${ex} onEx=${accept} onChangeVote=${() => set({ changingVote: true })} />`,
     observer: () => html`<${Observer} ex=${ex} />`,
