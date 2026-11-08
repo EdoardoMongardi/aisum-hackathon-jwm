@@ -22,8 +22,8 @@ Git fetch and deployment commands; they do not spend the application LLM budget.
 - Real phone share sheets, HEIC, full photo selection and visual acceptance.
 - D0 school-account sign-in and Firestore client read/write rules checks.
 - Real SMTP/Firestore acceptance and review of retained uncertain/crashed claims.
-- D9 tick endpoint and scheduler activation, authorized secret configuration, and
-  a separately approved deployment. Merging these five PRs does not enable them.
+- D9 endpoint and opt-in scheduler are implemented; secret configuration, deployment
+  and scheduler activation remain pending. The scheduler stays disabled by default.
 - C's remaining page flows need their own integration/acceptance; a valid component
   import graph does not prove the full signed-in production journey.
 
