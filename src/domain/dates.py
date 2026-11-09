@@ -21,6 +21,7 @@ MAX_DAYS_AHEAD = 365          # a gift day at most a year away
 DRAW_DEADLINE = datetime(2026, 12, 3, 0, 0, tzinfo=PT)   # draws close at the end of Dec 2 PT
 WRAP_UP_AT = datetime(2026, 12, 3, 8, 0, tzinfo=PT)      # early names and sealed reveal emails
 KEYS_END = datetime(2026, 12, 3, 13, 0, tzinfo=PT)       # AISUM's keys stop: Lofi stops
+SCORE_START = datetime(2026, 11, 8, 13, 0, tzinfo=PT)    # sign-ins count from here to KEYS_END
 
 
 def valid_timezone(name: str) -> bool:

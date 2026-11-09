@@ -78,3 +78,8 @@ APP_URL = os.environ.get("APP_URL", "").rstrip("/")    # public address; empty: 
 TICK_SECRET = os.environ.get("TICK_SECRET", "")        # P1: header secret for /internal/tick
 GMAIL_USER = os.environ.get("GMAIL_USER", "")          # P1: the team Gmail that sends reveals
 GMAIL_APP_PASSWORD = os.environ.get("GMAIL_APP_PASSWORD", "")
+
+# The Google accounts that may open /team, the team's stats page (comma-separated). The page
+# also leaves them out of its numbers: team accounts never count toward the score.
+TEAM_EMAILS = frozenset(e.strip().lower() for e in os.environ.get("TEAM_EMAILS", "").split(",")
+                        if e.strip())

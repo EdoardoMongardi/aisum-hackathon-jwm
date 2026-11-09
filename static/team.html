@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light only">
+<meta name="theme-color" content="#1B2450">
+<title>Corgift team stats</title>
+<link rel="stylesheet" href="/static/css/theme.css">
+<link rel="stylesheet" href="/static/css/team.css">
+</head>
+<body class="team-page">
+<!-- Shown until the page starts; main.js replaces it. Keeps the notice on screen from the first paint. -->
+<main id="team" class="team">
+  <p class="team-brand">Corgift · Team stats</p>
+  <p class="team-muted">Loading…</p>
+  <button class="team-btn" disabled>Sign in with Google</button>
+  <!-- Required notice: do not remove (AGENTS.md hard rule 5). -->
+  <p class="team-notice">
+    Built for AISUM Hackathon 2026. Signing in creates an account in a Google Cloud project
+    AISUM operates. Your searches are sent to AISUM's services to produce results and are
+    logged there against this app, not against your account. The team that built this app
+    can see the email you sign in with.
+    <a href="https://aisum-hackathon.web.app/privacy">Privacy notice</a>
+  </p>
+</main>
+<noscript><p class="team">This page needs JavaScript.</p></noscript>
+<script type="module" src="/static/js/team/main.js"></script>
+</body>
+</html>

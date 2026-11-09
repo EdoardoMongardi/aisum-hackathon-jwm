@@ -10,7 +10,7 @@ from ..errors import (AlreadyHasTicket, ExchangeDrawn, ExchangeFull, LimitReache
                       NotFound, NotLucky, NotMember, Removed, TicketTaken)
 from ..models import (CardDoc, ExchangeDoc, MemberDoc, MembershipDoc, OutboxDoc, TicketDoc,
                       TicketView)
-from .base import DrawPlan, DrawResult, ExchangeChange, MemberChange
+from .base import DrawPlan, DrawResult, ExchangeChange, MemberChange, MemberStat, member_stat
 
 
 class MemoryStore:
@@ -24,6 +24,7 @@ class MemoryStore:
         self._outbox: dict[str, OutboxDoc] = {}
         self.runtime: dict = {"budget_low": False}
         self._counters: dict[str, dict[str, int]] = {}
+        self._spend_log: dict[str, float] = {}
 
     # helpers
     def _exchange(self, exchange_id: str) -> ExchangeDoc:
@@ -197,3 +198,25 @@ class MemoryStore:
                 raise LimitReached("You've hit today's limit. Try again tomorrow!")
             counters[key] = counters.get(key, 0) + 1
             return counters[key]
+
+    # the team's stats page
+    def list_all_exchanges(self) -> list[ExchangeDoc]:
+        with self._lock:
+            return [e.model_copy(deep=True) for e in self._exchanges.values()]
+
+    def list_member_stats(self) -> list[MemberStat]:
+        with self._lock:
+            return [member_stat(exchange_id, m.model_dump())
+                    for exchange_id, members in self._members.items() for m in members.values()]
+
+    def list_user_counters(self) -> dict[str, dict[str, int]]:
+        with self._lock:
+            return {uid: dict(counters) for uid, counters in self._counters.items()}
+
+    def get_spend_log(self) -> dict[str, float]:
+        with self._lock:
+            return dict(self._spend_log)
+
+    def add_spend_point(self, hour: str, spent: float) -> None:
+        with self._lock:
+            self._spend_log[hour] = spent
