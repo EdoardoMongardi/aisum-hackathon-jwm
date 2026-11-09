@@ -10,6 +10,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Callable, Protocol
 
+from pydantic import BaseModel
+
 from ..models import (CardDoc, ExchangeDoc, MemberDoc, MembershipDoc, OutboxDoc, TicketDoc)
 
 
@@ -19,6 +21,35 @@ class DrawResult:
     exchange: ExchangeDoc
     members: list[MemberDoc]                      # every member, updated
     tickets: list[TicketDoc] = field(default_factory=list)
+
+
+class MemberStat(BaseModel):
+    """One membership, cut down to what the team's stats page counts."""
+    exchange_id: str
+    uid: str
+    email: str = ""
+    joined_at: datetime
+    quiz_done: bool = False
+    in_draw: bool = False
+    has_amount: bool = False        # knows what to spend, so Lofi's gift ideas are open
+    asked_lofi: bool = False
+    saved_gift: bool = False
+    revealed: bool = False
+
+
+# The member fields MemberStat needs. FirestoreStore fetches only these.
+MEMBER_STAT_FIELDS = ("uid", "email", "joined_at", "quiz.done", "in_draw", "amount",
+                      "questions_used", "favorites", "revealed_at")
+
+
+def member_stat(exchange_id: str, data: dict) -> MemberStat:
+    """A MemberStat from a stored member document, or the part of it Firestore sent."""
+    return MemberStat(
+        exchange_id=exchange_id, uid=data["uid"], email=data.get("email") or "",
+        joined_at=data["joined_at"], quiz_done=bool((data.get("quiz") or {}).get("done")),
+        in_draw=bool(data.get("in_draw")), has_amount=data.get("amount") is not None,
+        asked_lofi=(data.get("questions_used") or 0) > 0, saved_gift=bool(data.get("favorites")),
+        revealed=data.get("revealed_at") is not None)
 
 
 MemberChange = Callable[[ExchangeDoc, MemberDoc], MemberDoc]
@@ -89,3 +120,17 @@ class Store(Protocol):
     def bump_user_counter(self, uid: str, key: str, limit: int) -> int:
         """Add 1 to a per-person counter such as "llm:2026-11-08", atomically. Raises
         LimitReached instead of going past `limit`. Returns the new count."""
+
+    # The team's stats page: reads, plus one small note of the LLM spend an hour
+    def list_all_exchanges(self) -> list[ExchangeDoc]: ...
+
+    def list_member_stats(self) -> list[MemberStat]:
+        """Every membership in every exchange, cut down to MemberStat."""
+
+    def list_user_counters(self) -> dict[str, dict[str, int]]:
+        """Each person's counters by uid. Firestore keeps only today's."""
+
+    def get_spend_log(self) -> dict[str, float]:
+        """The LLM spend noted once an hour, by UTC hour: {"2026-11-09T01": 0.29}."""
+
+    def add_spend_point(self, hour: str, spent: float) -> None: ...

@@ -22,9 +22,11 @@ from .config import (FIREBASE_API_KEY, FIREBASE_APP_ID, FIREBASE_AUTH_DOMAIN,
                      FIREBASE_STORAGE_BUCKET, ROOT, STORE)
 from .errors import CorgiftError
 from .mcp_client import McpClient
-from .routes import agent, cards, events, exchanges, internal, me, reveal, tickets
+from .notify.spend import fetch_spend
+from .routes import agent, cards, events, exchanges, internal, me, reveal, team, tickets
 from .static_files import FreshStaticFiles
 from .store import get_store
+from .team_stats import FirebaseAccounts
 
 STATIC = ROOT / "static"
 INDEX = STATIC / "index.html"
@@ -100,6 +102,9 @@ def create_app(store=None, llm=None, mcp=None, clock=None, rng=None) -> FastAPI:
         app.state.mcp = mcp
     app.state.clock = clock or utc_now
     app.state.rng = rng or random.SystemRandom()
+    # The team's stats page reads the sign-in list and the LLM budget. Tests replace both.
+    app.state.accounts = FirebaseAccounts(FIREBASE_PROJECT_ID)
+    app.state.spend = fetch_spend
 
     # One error shape for everything: {"error": {"code", "message"}}.
     @app.exception_handler(CorgiftError)
@@ -131,7 +136,7 @@ def create_app(store=None, llm=None, mcp=None, clock=None, rng=None) -> FastAPI:
         # Never send internal details to the browser; the traceback goes to the logs.
         return _error(500, "SERVER_ERROR", "Something went wrong on our side. Try again soon.")
 
-    for module in (exchanges, tickets, me, reveal, agent, cards, events, internal):
+    for module in (exchanges, tickets, me, reveal, agent, cards, events, internal, team):
         app.include_router(module.router)
 
     @app.get("/api/firebase-config")
@@ -171,6 +176,13 @@ def create_app(store=None, llm=None, mcp=None, clock=None, rng=None) -> FastAPI:
         # The same app shell, plus chat-app link previews (exchange name and occasion
         # only) and a noindex header, from D's cards.invite_page (Task D4).
         return cards.invite_page(request, exchange_id)
+
+    @app.get("/team", include_in_schema=False)
+    def team_page():
+        # The team's stats page: its own small page, so the app's router stays as it is.
+        # The numbers come from /api/team/stats, which only team accounts can read.
+        return FileResponse(STATIC / "team.html",
+                            headers={"Cache-Control": "no-cache", "X-Robots-Tag": "noindex"})
 
     app.mount("/static", FreshStaticFiles(directory=STATIC), name="static")
     return app

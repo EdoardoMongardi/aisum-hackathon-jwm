@@ -3,7 +3,8 @@ runs in one Firestore transaction, so it retries on conflict instead of double-w
 
 Layout (plan overview, section 6.1):
   exchanges/{id}, exchanges/{id}/members/{uid}, exchanges/{id}/tickets/{index},
-  cards/{card_id}, users/{uid}/memberships/{exchange_id}, outbox/{key}, config/runtime
+  cards/{card_id}, users/{uid}/memberships/{exchange_id}, outbox/{key}, config/runtime,
+  stats/llm_spend (the team page's hourly spend notes)
 """
 from __future__ import annotations
 
@@ -19,7 +20,8 @@ from ..errors import (AlreadyHasTicket, ExchangeDrawn, ExchangeFull, LimitReache
                       NotFound, NotLucky, NotMember, Removed, TicketTaken)
 from ..models import (CardDoc, ExchangeDoc, MemberDoc, MembershipDoc, OutboxDoc, TicketDoc,
                       TicketView, UserDoc)
-from .base import DrawPlan, DrawResult, ExchangeChange, MemberChange
+from .base import (MEMBER_STAT_FIELDS, DrawPlan, DrawResult, ExchangeChange, MemberChange,
+                   MemberStat, member_stat)
 
 
 def _dump(model) -> dict:
@@ -265,3 +267,27 @@ class FirestoreStore:
             tx.set(ref, _dump(user))
             return user.counters[key]
         return self._transact(run)
+
+    # the team's stats page
+    def list_all_exchanges(self) -> list[ExchangeDoc]:
+        return [ExchangeDoc.model_validate(s.to_dict())
+                for s in self.db.collection("exchanges").stream()]
+
+    def list_member_stats(self) -> list[MemberStat]:
+        # Only the fields MemberStat reads: members also hold quiz answers and gift rounds.
+        query = self.db.collection_group("members").select(list(MEMBER_STAT_FIELDS))
+        return [member_stat(s.reference.parent.parent.id, s.to_dict()) for s in query.stream()]
+
+    def list_user_counters(self) -> dict[str, dict[str, int]]:
+        query = self.db.collection("users").select(["counters"])
+        return {s.id: dict((s.to_dict() or {}).get("counters") or {}) for s in query.stream()}
+
+    def _spend_log(self):
+        return self.db.collection("stats").document("llm_spend")
+
+    def get_spend_log(self) -> dict[str, float]:
+        snap = self._spend_log().get()
+        return dict((snap.to_dict() or {}).get("points") or {}) if snap.exists else {}
+
+    def add_spend_point(self, hour: str, spent: float) -> None:
+        self._spend_log().set({"points": {hour: spent}}, merge=True)
