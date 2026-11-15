@@ -43,3 +43,23 @@ assert.ok(f.text.some(line=>line.startsWith('“One chapter ahead')));
 assert.ok(f.text.includes("What's your Gift Personality?"));
 assert.ok(f.text.includes('MY GIFT PERSONALITY'),'the story has its kicker');
 
+// --- the invite picture: only what the public invitation shows ---------------------------------
+const {renderInviteImage,budgetWords,inviteFacts}=await f.module('static/js/components/inviteImage.js');
+const invite={exchange_id:'mnpqrstuvw',name:'Dorm 7 Secret Santa',organizer_first_name:'Mia',occasion_label:'Christmas',
+  gift_day:'2026-12-12',budget:{mode:'lucky',floor:20,ladders:null,classic_amount:null},
+  member_first_names:['Mia','SECRETNAME'],member_count:3};
+f.text.length=0;
+await renderInviteImage(invite,'post');
+await renderInviteImage(invite,'story');
+assert.deepEqual(f.outputs.slice(-2),[[1080,1440],[1080,1920]]);
+assert.ok(f.canvases.every(canvas=>canvas.width===0&&canvas.height===0));
+assert.ok(f.text.includes('Mia invites you to'));
+assert.ok(f.text.includes('Dorm 7 Secret Santa'));
+assert.ok(f.text.includes('From $20'));
+assert.ok(f.text.includes('3 friends by the fire'));
+assert.ok(f.text.includes('Scan to join the campfire'));
+assert.ok(!f.text.some(line=>line.includes('SECRETNAME')),'never anyone but the host');
+assert.equal(budgetWords({mode:'classic',classic_amount:30}),'$30 each');
+assert.equal(inviteFacts({...invite,member_count:0}).at(-1),'Be the first by the fire');
+assert.equal(inviteFacts({...invite,member_count:1}).at(-1),'1 friend by the fire');
+
