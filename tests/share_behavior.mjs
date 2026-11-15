@@ -29,3 +29,17 @@ assert.equal(rects.length-1,rows.flat().filter(Boolean).length,'one square per d
 const start=Math.floor((252-cell*(rows.length+8))/2)+cell*4;
 assert.ok(rects.slice(1).every(([x,y,w,h])=>w===cell&&h===cell&&x>=10+start&&y>=20+start),'inside the quiet zone');
 
+// --- the card picture: both sizes, the name, Lofi's line and the stub -------------------------------
+const card={card_id:'abcdefghjk',type:'academic_weapon',persona_name:'Academic Weapon',
+  image_url:'/static/img/personas/academic_weapon.webp',personal_line:'One chapter ahead',mbti:'INTJ',zodiac:'Leo'};
+const {renderCardImage}=await f.module('static/js/components/cardImage.js');
+f.text.length=0;
+assert.equal((await renderCardImage(card,'post')).type,'image/jpeg');
+assert.equal((await renderCardImage(card,'story')).type,'image/jpeg');
+assert.deepEqual(f.outputs.slice(-2),[[1080,1440],[1080,1920]]);
+assert.ok(f.canvases.every(canvas=>canvas.width===0&&canvas.height===0),'every canvas is freed');
+assert.ok(f.text.includes('Academic Weapon'));
+assert.ok(f.text.some(line=>line.startsWith('“One chapter ahead')));
+assert.ok(f.text.includes("What's your Gift Personality?"));
+assert.ok(f.text.includes('MY GIFT PERSONALITY'),'the story has its kicker');
+

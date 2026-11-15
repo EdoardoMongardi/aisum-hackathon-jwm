@@ -11,6 +11,8 @@ const {renderCardImage}=await f.module('static/js/components/cardImage.js');
 const card={card_id:'abcdefghjk',persona_name:'Academic Weapon',image_url:'/static/img/personas/academic_weapon.webp',personal_line:'One chapter ahead',mbti:'INTJ'};
 assert.equal((await renderCardImage(card)).type,'image/jpeg');
 assert.deepEqual(f.outputs.at(-1),[1080,1440]);
+assert.equal((await renderCardImage(card,'story')).type,'image/jpeg');
+assert.deepEqual(f.outputs.at(-1),[1080,1920]);
 assert.ok(f.canvases.every(canvas=>canvas.width===0&&canvas.height===0));
 const original=f.sandbox.document.createElement;
 f.sandbox.document.createElement=kind=>{
