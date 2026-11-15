@@ -15,6 +15,9 @@ EVENTS = frozenset({
     "quiz_finished", "card_saved", "card_shared", "draw", "ticket_scratched", "round_requested",
     "question_asked", "buy_link_clicked", "reveal_opened", "reveal_picture_saved",
     "reveal_picture_shared",
+    # the share bar (static/js/components/ShareBar.js)
+    "card_link_shared", "card_story_shared", "invite_link_shared", "invite_story_shared",
+    "invite_picture_shared", "invite_picture_saved", "share_link_copied",
 })
 ID_RE = re.compile(r"^[abcdefghjkmnpqrstuvwxyz23456789]{10}$")
 

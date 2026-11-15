@@ -49,3 +49,10 @@ def test_extra_personal_fields_are_not_logged(capsys):
     assert response.status_code == 204
     assert logged(capsys) == [{"severity": "INFO", "message": "event signed_in",
                                "event": "signed_in", "exchange_id": None}]
+
+
+def test_the_share_bar_events_are_allowed():
+    for name in ("card_link_shared", "card_story_shared", "invite_link_shared", "invite_story_shared",
+                 "invite_picture_shared", "invite_picture_saved", "share_link_copied"):
+        assert name in events.EVENTS
+        assert len(name) <= 40
