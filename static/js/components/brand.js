@@ -5,12 +5,6 @@ import { withLang } from '../lib/i18n.js';
 // example 'corgift.app'), set it here and every share picture prints it under its QR code.
 export const SHARE_HOST = '';
 
-// The old pictures still print these; Task 10 removes them once nothing does.
-export const SITE_NAME = 'Corgift';
-export function siteHost() {
-  return SHARE_HOST || location.host;
-}
-
 // Shared from Chinese, a link carries ?lang=zh, so the friends who open it start in Chinese.
 export function cardShareUrl(card) {
   return withLang(`${location.origin}/c/${card.card_id}`);

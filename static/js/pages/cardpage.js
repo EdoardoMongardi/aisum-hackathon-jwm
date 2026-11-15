@@ -27,7 +27,7 @@ export function CardPage({ id }) {
   if (!card) return html`<${Loading} />`;
   return html`<div class="card-page card-page--shared">
     <${PersonaCard} card=${card} persona=${personaFor(meta, card.type)} />
-    <${CardShare} card=${card} />
+    <${CardShare} card=${card} quiet=${true} />
     <section class="voice voice--own" aria-label=${t('Lofi says')}>
       <div class="speaker"><span class="portrait" aria-hidden="true"><img src="/static/img/campfire/scene-smile.jpg" alt="" /></span>
         <span class="speaker__name">Lofi</span></div>

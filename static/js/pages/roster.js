@@ -6,14 +6,13 @@ import { api } from '../api.js';
 import { eggState, listOf } from '../lib/campfire.js';
 import { isFinished } from '../lib/steps.js';
 import { inviteText } from '../lib/text.js';
-import { canShare, shareText } from '../lib/clipboard.js';
 import { personaName, t } from '../lib/i18n.js';
-import { CardShare, PersonaCard, PersonaMini } from '../components/index.js';
+import { CardShare, InviteShare, PersonaCard, PersonaMini } from '../components/index.js';
 import { personaFor, useMeta } from './hooks.js';
-import { CopyBox, ErrorBox } from './shared.js';
+import { ErrorBox } from './shared.js';
 import { Tools } from './campfire.js';
 import { EditExchange, RevealNamesNow } from './edit.js';
-import { BudgetIcon, CardIcon, ChevronIcon, EditIcon, InviteIcon, ReplayIcon, ShareIcon, WhoIcon } from './icons.js';
+import { BudgetIcon, CardIcon, ChevronIcon, EditIcon, InviteIcon, ReplayIcon, WhoIcon } from './icons.js';
 
 const EGGS = '/static/img/campfire/';
 const STATUS = { ready: 'Ready', partial: 'Almost done chatting', hairline: 'Chatting with Lofi', intact: 'Not started yet' };
@@ -61,12 +60,11 @@ function WhoIsHere({ ex, organizer, onEx }) {
   </div>`;
 }
 
+// The invite's share bar: the link, the invite pictures, and the long invite text.
 function InviteMore({ ex }) {
   const text = inviteText(ex, `${window.location.origin}/x/${ex.exchange_id}`);
   return html`<div class="tool-panel">
-    <p class="hint">${t('Paste this in the group chat. It reminds people to open the link in Safari or Chrome.')}</p>
-    <${CopyBox} text=${text} label="Copy invite" multiline=${true} />
-    ${canShare() && html`<button type="button" class="btn" onClick=${() => shareText(text)}><${ShareIcon} />${t('Share…')}</button>`}
+    <${InviteShare} exchangeId=${ex.exchange_id} invite=${ex} message=${text} />
   </div>`;
 }
 

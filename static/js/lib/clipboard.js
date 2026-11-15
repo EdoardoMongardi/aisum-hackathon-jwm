@@ -33,17 +33,6 @@ export function canShare() {
   return typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 }
 
-// The old invite screens still share text this way; Task 10 removes it with them.
-export async function shareText(text) {
-  if (!canShare()) return 'unsupported';
-  try {
-    await navigator.share({ text });
-    return 'shared';
-  } catch (e) {
-    return e && e.name === 'AbortError' ? 'cancelled' : 'failed';
-  }
-}
-
 // The share menu with only a link. Chat apps show the page's preview card for it.
 // 'shared' | 'cancelled' | 'failed' | 'unsupported'
 export async function shareLink(url) {
