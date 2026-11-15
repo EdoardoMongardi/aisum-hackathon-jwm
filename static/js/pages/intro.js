@@ -1,57 +1,71 @@
-// Lofi's welcome by the campfire: one line per tap of Next, and Lofi changes his expression
-// with every line, so it's clear he's the one talking. Ends with an invitation to the chat.
-// Someone who already started the chat gets a short "welcome back" instead. After "Maybe
-// later" (or on the way back), who's here and the invite are one tap away; the organizer
-// can also remove someone or edit the name and gift day before finishing their own chat.
+// Lofi's welcome by the campfire: your egg drops onto its seat, then Lofi talks you through the
+// game one line per Next, his line typing out while his mouth moves, and a strip of six beats
+// lights up as he goes. Ends with an invitation to the chat. Someone who already started the
+// chat gets a short "welcome back" instead. After "Maybe later" (or on the way back), who's
+// here, the invite and the welcome again are one tap away; the organizer can also edit.
 import { html, useState } from '../ui.js';
 import { INTRO_FACES, eggSeats, introLines } from '../lib/campfire.js';
-import { Dialog, Hud, ScenePage } from './campfire.js';
-import { GroupTools } from './roster.js';
-import { EditExchange } from './edit.js';
+import { ReadyPill, ScenePage, Voice } from './campfire.js';
+import { AroundFire, GroupTools } from './roster.js';
+import { TypedLine, useEggDrop, useTyper } from './typer.js';
+import { ChatIcon, CrackIcon, EggIcon, FlameIcon, GiftIcon, NextIcon, TicketIcon } from './icons.js';
 
-function NextIcon() {
-  return html`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6"
-    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5 L16 12 L9 19"></path></svg>`;
-}
+const BEATS = [EggIcon, ChatIcon, CrackIcon, TicketIcon, GiftIcon, FlameIcon];
+const LATER = "No rush! I'll be right here by the fire whenever you're ready for our chat.";
+const BACK = 'Welcome back! Your egg has started to crack. Shall we finish our chat? Just a few more questions.';
 
-export function IntroView({ ex, justJoined, onChat, onEx }) {
+export function IntroView({ ex, onChat, onEx }) {
+  const started = ex.members.some((m) => m.is_me && m.quiz_started);
   const [step, setStep] = useState(0);
   const [later, setLater] = useState(false);
+  const egg = useEggDrop(!started);
   const lines = introLines(ex);
   const last = lines.length - 1;
-  const started = ex.members.some((m) => m.is_me && m.quiz_started);
-  const hud = html`<${Hud} ex=${ex} chip=${`${ex.member_count} of ${ex.max_members}`} />`;
-  const seats = eggSeats(ex, { justJoined });
+  const text = started ? BACK : later ? LATER : lines[step];
+  const line = useTyper(text, step === 0 && !later && !started ? 1300 : 160);
+  const face = started ? 'talk' : later ? 'smile' : INTRO_FACES[step];
 
-  if (started || later) {
-    return html`<${ScenePage} hud=${hud} seats=${seats} expression=${later ? 'smile' : 'talk'}>
-      <${Dialog} live=${true}>
-        <p class="dialog__text">${later
-          ? "No rush! I'll be right here by the fire whenever you're ready for our chat."
-          : 'Welcome back! Your egg has started to crack. Shall we finish our chat? Just a few more questions.'}</p>
-        <button type="button" class="btn btn-primary" onClick=${onChat}>${later ? "I'm ready, let's chat" : "Let's keep chatting"}</button>
-        <${GroupTools} ex=${ex} organizer=${ex.is_organizer} onEx=${onEx} look="links">
-          ${ex.is_organizer && html`<${EditExchange} ex=${ex} onEx=${onEx} />`}
-        </${GroupTools}>
-      </${Dialog}>
-    </${ScenePage}>`;
-  }
+  const fresh = !started;
+  const seats = eggSeats(ex).map((s) => {
+    if (!s || !s.mine) return s;
+    if (fresh && egg.dropKey === 0) return null;   // your egg hasn't dropped in yet
+    return { ...s, fresh };
+  });
+  const emote = egg.landed ? 'heart' : later || started ? null : step === 3 ? 'ticket' : step === 4 ? 'gift' : null;
+  const next = () => {
+    if (line.typing) line.finish();
+    else if (step < last) setStep(step + 1);
+  };
+  const again = () => {
+    setLater(false);
+    setStep(0);
+    egg.run();
+  };
 
-  return html`<${ScenePage} hud=${hud} seats=${seats} expression=${INTRO_FACES[step]}>
-    <${Dialog} live=${true}>
-      ${step < last && html`<button type="button" class="dialog__skip" onClick=${() => setStep(last)}>Skip</button>`}
-      <p class="dialog__text dialog__text--steady">${lines[step]}</p>
-      ${step < last
-        ? html`<div class="next-row">
-            <div class="dots" aria-hidden="true">
-              ${lines.map((_, i) => html`<span key=${i} class=${i === step ? 'is-on' : ''}></span>`)}
-            </div>
-            <button type="button" class="btn btn-primary" onClick=${() => setStep(step + 1)}>Next <${NextIcon} /></button>
-          </div>`
-        : html`<div class="dialog__pair">
-            <button type="button" class="btn" onClick=${() => setLater(true)}>Maybe later</button>
-            <button type="button" class="btn btn-primary" onClick=${onChat}>Yes, let's chat</button>
-          </div>`}
-    </${Dialog}>
+  const pill = html`<${ReadyPill} part=${ex.member_count} of=${ex.max_members}>${ex.member_count} of ${ex.max_members}</${ReadyPill}>`;
+  const scene = { seats, expression: face, typing: line.typing, emote, emoteKey: `${step}-${egg.dropKey}`,
+    dropKey: egg.dropKey, landed: egg.landed, onMine: fresh ? egg.run : null };
+  const tools = ['who', 'invite', ...(ex.is_organizer ? ['edit'] : []), ...(fresh ? ['replay'] : [])];
+  const skip = !started && !later && step < last
+    ? html`<button type="button" class="btn btn--quiet speaker__skip" onClick=${() => { setStep(last); }}>Skip</button>` : null;
+
+  return html`<${ScenePage} ex=${ex} scene=${scene} pill=${pill} aside=${html`<${AroundFire} ex=${ex} />`}>
+    <${Voice} live=${true} aside=${skip}>
+      <${TypedLine} text=${text} typed=${line.typed} typing=${line.typing} steady=${!started && !later} />
+      ${started || later
+        ? html`<button type="button" class="btn btn-primary" onClick=${onChat}>${later ? "I'm ready, let's chat" : "Let's keep chatting"}</button>
+            <${GroupTools} ex=${ex} organizer=${ex.is_organizer} onEx=${onEx} tools=${tools} actions=${{ replay: again }} />`
+        : step < last
+          ? html`<div class="intro-next">
+              <div class="beats" aria-hidden="true">
+                ${BEATS.map((Icon, i) => html`<span key=${i} class=${`beat${i < step ? ' is-done' : i === step ? ' is-now' : ''}`}><${Icon} /></span>`)}
+              </div>
+              <button type="button" class="btn btn-primary btn--auto" onClick=${next}>Next <${NextIcon} /></button>
+            </div>`
+          : html`<div class="row">
+              <button type="button" class="btn" onClick=${() => setLater(true)}>Maybe later</button>
+              <button type="button" class="btn btn-primary btn--wide" onClick=${onChat}>Yes, let's chat</button>
+            </div>`}
+    </${Voice}>
   </${ScenePage}>`;
 }

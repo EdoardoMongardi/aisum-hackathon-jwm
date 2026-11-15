@@ -28,7 +28,7 @@ export function ExchangePage({ id }) {
   const [closed, setClosed] = useState(null);   // not_found | removed | drawn | full
   const [error, setError] = useState(null);
   const [local, setLocal] = useState({ chatting: false, changingVote: false, cardJustMade: null, justJoined: false,
-    atFire: false, scratched: readFlag(scratchKey), revealSeen: readFlag(hatchKey) });
+    atFire: false, tearing: false, scratched: readFlag(scratchKey), revealSeen: readFlag(hatchKey) });
   const wasMember = useRef(false);
   const seq = useRef(0);   // newer answers win over older polls
   const set = (patch) => setLocal((old) => ({ ...old, ...patch }));
@@ -127,7 +127,7 @@ export function ExchangePage({ id }) {
     observer: () => html`<${ObserverView} ex=${ex} onEx=${accept} />`,
     reveal: () => html`<${RevealView} ex=${ex} again=${local.revealSeen} scratched=${local.scratched}
       onDone=${() => { writeFlag(hatchKey); set({ revealSeen: true, atFire: false }); window.scrollTo(0, 0); }} />`,
-    pile: () => html`<${PileView} ex=${ex} reload=${reload} />`,
+    pile: () => html`<${PileView} ex=${ex} reload=${reload} onTearing=${(on) => set({ tearing: on })} />`,
     scratch: () => html`<${Scratch} ex=${ex} onBack=${toFire}
       onDone=${() => { writeFlag(scratchKey); set({ scratched: true }); window.scrollTo(0, 0); }} />`,
     recipient: () => html`<${Recipient} ex=${ex} onEx=${accept} onBack=${toFire} />`,

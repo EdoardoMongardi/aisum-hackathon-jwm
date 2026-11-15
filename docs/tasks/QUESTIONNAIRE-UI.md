@@ -14,9 +14,10 @@ The branch is for review; it has not been merged or deployed.
 - Existing eight-step sessions resume unchanged. Stored cards can still be reused.
 - Saving keeps input controls mounted; a failed request preserves the typed answer.
   Only one answer can be submitted at a time.
-- The current campfire chat, Nunito typography, theme tokens, Lofi animation,
-  budget vote and gift-day confirmation remain the presentation framework.
-  Additional styles are scoped to `.questionnaire-ui` in `quiz.css`.
+- The campfire chat in the Moon & Ember look (Fraunces and Instrument Sans, the theme tokens,
+  Lofi's reactions, the budget vote and the gift-day confirmation) is the presentation framework.
+  Fixed choices show felt-patch pictures (`patches.js`); the 1 to 10 scenarios use the warmth bar.
+  Styles are scoped to `.lofi-chat` in `quiz.css`.
 
 ## Validation
 

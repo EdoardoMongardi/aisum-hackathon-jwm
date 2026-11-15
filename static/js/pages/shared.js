@@ -5,6 +5,11 @@ import { navigate } from '../router.js';
 import { copyText } from '../lib/clipboard.js';
 import { pastKeysEnd } from '../lib/dates.js';
 
+// Corgift, with a small flame for the dot on the i.
+export function Wordmark() {
+  return html`<span aria-hidden="true">Corg<span class="wordmark__i">ı<span class="wordmark__flame"></span></span>ft</span><span class="sr-only">Corgift</span>`;
+}
+
 export function Link({ href, children, ...rest }) {
   function go(e) {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
@@ -46,7 +51,9 @@ export function ErrorBox({ error, onRetry }) {
 
 // A friendly full screen (not found, closed, removed...) that still brings a sign-in.
 export function Screen({ title, children, startOwn = true }) {
-  return html`<section class="screen card stack">
+  return html`<section class="screen">
+    <div class="speaker"><span class="portrait" aria-hidden="true"><img src="/static/img/campfire/scene-smile.jpg" alt="" /></span>
+      <span class="speaker__name">Lofi</span></div>
     <h1>${title}</h1>
     ${children}
     ${startOwn && html`<${Link} href="/new" class="btn btn-primary">Start your own exchange</${Link}>`}

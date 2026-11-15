@@ -10,7 +10,7 @@ import { nextOccasion } from '../lib/occasions.js';
 import { useAuth, useMeta } from './hooks.js';
 import { Button, ErrorBox, Link, Loading } from './shared.js';
 import { SignInButton } from './signin.js';
-import { BackIcon, LofiSays, NightHead } from './campfire.js';
+import { BackIcon, DeskHead, NightHead, Says } from './campfire.js';
 import { BudgetStep, LastStep, OccasionStep } from './createsteps.js';
 import { InviteScreen } from './invite.js';
 
@@ -35,13 +35,12 @@ const STEPS = [
 
 function StepsHead({ step }) {
   return html`<header class="setup-head">
-    <${Link} href="/" class="night-head__back" aria-label="Back to my campfires"><${BackIcon} /></${Link}>
+    <${Link} href="/" class="icon-btn" aria-label="Back to my campfires"><${BackIcon} /></${Link}>
     <div class="setup-head__main">
-      <h1>Light a campfire</h1>
-      <div class="setup-steps">
-        ${STEPS.map((_, i) => html`<span key=${i} class=${i < step ? 'is-done' : i === step ? 'is-now' : ''}></span>`)}
-        <em>Step ${step + 1} of ${STEPS.length}</em>
-      </div>
+      <h1 class="night-head__title">Light a campfire</h1>
+      <div class="setup-head__steps"><span class="steps3" aria-hidden="true">
+        ${STEPS.map((_, i) => html`<i key=${i} class=${i < step ? 'd' : i === step ? 'n' : ''}></i>`)}
+      </span>Step ${step + 1} of ${STEPS.length}</div>
     </div>
   </header>`;
 }
@@ -66,9 +65,11 @@ export function CreatePage() {
 
   if (!auth.ready) return html`<${Loading} />`;
   if (!auth.user) {
-    return html`<section class="night-page">
+    return html`<section class="night-page setup">
+      <${DeskHead} />
+      <div class="stars"></div>
       <${NightHead} title="Light a campfire" />
-      <${LofiSays}>Sign in first, so I know who's lighting the campfire.</${LofiSays}>
+      <${Says}>Sign in first, so I know who's lighting the campfire.</${Says}>
       <${SignInButton} />
     </section>`;
   }
@@ -113,14 +114,16 @@ export function CreatePage() {
 
   const last = step === STEPS.length - 1;
   return html`<form class="night-page setup" onSubmit=${submit} novalidate>
+    <${DeskHead} />
+    <div class="stars"></div>
     <${StepsHead} step=${step} />
-    <${LofiSays}>${STEPS[step].says}</${LofiSays}>
+    <${Says}>${STEPS[step].says}</${Says}>
     ${step === 0 && html`<${OccasionStep} f=${f} set=${set} meta=${meta} today=${today} show=${show} />`}
     ${step === 1 && html`<${BudgetStep} f=${f} set=${set} meta=${meta} limits=${limits} errors=${errors} show=${show} />`}
     ${last && html`<${LastStep} f=${f} set=${set} today=${today} zone=${zone()} />`}
     <${ErrorBox} error=${error} />
     <div class="setup-nav">
-      ${step > 0 && html`<button type="button" class="btn" onClick=${() => go(step - 1)}>Back</button>`}
+      ${step > 0 && html`<button type="button" class="btn btn--glass" onClick=${() => go(step - 1)}>Back</button>`}
       ${last
         ? html`<${Button} busy=${busy} busyText="Lighting the fire…">Light the campfire</${Button}>`
         : html`<button type="submit" class="btn btn-primary">Next</button>`}

@@ -37,6 +37,7 @@ NOT_FOUND_PAGE = """<!doctype html>
 <meta name="robots" content="noindex, nofollow">
 <title>Card not found · Corgift</title>
 <link rel="stylesheet" href="/static/css/theme.css">
+<link rel="stylesheet" href="/static/css/layout.css">
 <link rel="stylesheet" href="/static/css/components.css">
 </head>
 <body>

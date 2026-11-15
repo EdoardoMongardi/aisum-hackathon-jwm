@@ -1,5 +1,6 @@
 import { html, useCallback, useEffect, useRef, useState } from '../ui.js';
 import { TIERS, money } from './tiers.js';
+import { Medal } from './medals.js';
 import { MOUSE } from '../lib/pointer.js';
 
 const BRUSH = 24;            // brush radius, CSS px
@@ -12,19 +13,26 @@ function cssVar(name, fallback) {
   return v || fallback;
 }
 
+// Silver foil over the ticket's face, with a few stars and "Scratch me" in Lofi's voice.
 function paintFoil(ctx, w, h) {
   const g = ctx.createLinearGradient(0, 0, w, h);
-  g.addColorStop(0, cssVar('--foil-1', '#C9C2B8'));
-  g.addColorStop(0.5, cssVar('--foil-2', '#F1ECE4'));
-  g.addColorStop(1, cssVar('--foil-1', '#C9C2B8'));
+  g.addColorStop(0, '#CFC9DA');
+  g.addColorStop(0.5, '#F4F1F8');
+  g.addColorStop(1, '#B9B2C8');
   ctx.globalCompositeOperation = 'source-over';
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = cssVar('--foil-ink', '#6F655A');
-  ctx.font = `600 ${Math.round(h * 0.15)}px ${cssVar('--font-display', 'system-ui')}`;
+  ctx.fillStyle = 'rgba(255, 255, 255, .55)';
+  for (const [x, y, r] of [[0.16, 0.2, 2.2], [0.82, 0.16, 1.6], [0.9, 0.7, 2], [0.12, 0.78, 1.5], [0.5, 0.88, 1.4]]) {
+    ctx.beginPath();
+    ctx.arc(w * x, h * y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = '#6E6880';
+  ctx.font = `italic 600 ${Math.round(Math.min(26, h * 0.1))}px ${cssVar('--voice', 'Georgia, serif')}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('Scratch me 🐾', w / 2, h / 2);
+  ctx.fillText('Scratch me', w / 2, h / 2);
 }
 
 // Marks the grid cells the brush passed over between points a and b.
@@ -47,14 +55,15 @@ function markCells(s, a, b) {
   }
 }
 
-export function ScratchTicket({ tier, amount, onRevealed, revealed: startRevealed = false }) {
+// head and stub: [left, right] words for the ticket's top line and its tear-off stub.
+export function ScratchTicket({ tier, amount, onRevealed, revealed: startRevealed = false, head = null, stub = null }) {
   const canvasRef = useRef(null);
   const done = useRef(Boolean(startRevealed));
   const s = useRef({ ctx: null, w: 0, h: 0, down: false, last: null, cells: new Set(), moves: 0 });
   const [revealed, setRevealed] = useState(Boolean(startRevealed));
   const [canvasOk, setCanvasOk] = useState(true);
   const info = TIERS[tier];
-  const label = info ? `${info.emoji} ${info.name}` : 'Your amount';
+  const label = info ? info.name : 'Your amount';
 
   const reveal = useCallback(() => {
     if (done.current) return;
@@ -118,22 +127,27 @@ export function ScratchTicket({ tier, amount, onRevealed, revealed: startReveale
 
   return html`
     <div class="scratch">
-      <div class=${`scratch__ticket tier-${tier || 'classic'} ${revealed ? 'is-revealed' : ''}`}>
-        <div class="scratch__face" aria-hidden=${revealed ? 'false' : 'true'}>
-          <p class="scratch__tier">${label}</p>
-          <p class="scratch__amount">${money(amount)}</p>
-          ${info ? html`<p class="scratch__line">${info.line}</p>` : null}
+      <article class=${`bigticket tier-${tier || 'classic'} ${revealed ? 'is-revealed' : ''}`}>
+        ${revealed ? html`<span class="scrap scrap--a"></span><span class="scrap scrap--b"></span><span class="scrap scrap--c"></span>` : null}
+        ${head ? html`<div class="bigticket__head"><span>${head[0]}</span><span>${head[1]}</span></div>` : null}
+        <div class="bigticket__face" aria-hidden=${revealed ? 'false' : 'true'}>
+          ${info ? html`<${Medal} tier=${tier} cls="medal" size=${88} />` : null}
+          <p class="bigticket__tier">${label}</p>
+          <p class="bigticket__amount">${money(amount)}</p>
+          ${info ? html`<p class="bigticket__line">${info.line}</p>` : null}
+          ${!revealed && canvasOk
+            ? html`<canvas class="scratch__foil" ref=${canvasRef} aria-hidden="true"
+                onPointerDown=${onDown} onPointerMove=${onMove} onPointerUp=${onUp}
+                onPointerCancel=${onUp}></canvas>`
+            : null}
+          ${!revealed && !canvasOk ? html`<div class="scratch__cover" aria-hidden="true">Scratch me</div>` : null}
         </div>
-        ${!revealed && canvasOk
-          ? html`<canvas class="scratch__foil" ref=${canvasRef} aria-hidden="true"
-              onPointerDown=${onDown} onPointerMove=${onMove} onPointerUp=${onUp}
-              onPointerCancel=${onUp}></canvas>`
-          : null}
-        ${!revealed && !canvasOk ? html`<div class="scratch__cover" aria-hidden="true">🐾</div>` : null}
-      </div>
+        ${stub ? html`<div class="bigticket__stub"><span class="bigticket__notch bigticket__notch--l"></span>
+          <span class="bigticket__notch bigticket__notch--r"></span><span>${stub[0]}</span><span>${stub[1]}</span></div>` : null}
+      </article>
       <p class="sr-only" aria-live="polite">${revealed ? `You got ${label}: ${money(amount)}` : ''}</p>
       ${revealed
         ? null
-        : html`<button type="button" class="btn btn--ghost scratch__tap" onClick=${reveal}>${MOUSE ? 'Click' : 'Tap'} to reveal</button>`}
+        : html`<button type="button" class="btn btn--glass btn--auto btn--sm scratch__tap" onClick=${reveal}>${MOUSE ? 'Click' : 'Tap'} to reveal</button>`}
     </div>`;
 }

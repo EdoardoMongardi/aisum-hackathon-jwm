@@ -33,9 +33,19 @@ export function OccasionStep({ f, set, meta, today, show }) {
   </div>`;
 }
 
+// Three gold tickets fanned out, and a plain envelope.
+const TicketsArt = () => html`<svg class="mode__art" viewBox="0 0 64 48" aria-hidden="true"><defs><linearGradient id="modeTicket" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0" stop-color="#FFF1C2"></stop><stop offset=".55" stop-color="#F6C258"></stop><stop offset="1" stop-color="#DB922D"></stop></linearGradient></defs>
+  <rect x="6" y="10" width="22" height="30" rx="4" fill="url(#modeTicket)" transform="rotate(-14 17 25)"></rect>
+  <rect x="21" y="7" width="22" height="30" rx="4" fill="url(#modeTicket)"></rect>
+  <rect x="36" y="10" width="22" height="30" rx="4" fill="url(#modeTicket)" transform="rotate(14 47 25)"></rect></svg>`;
+const EnvelopeArt = () => html`<svg class="mode__art" viewBox="0 0 64 48" aria-hidden="true">
+  <rect x="12" y="10" width="40" height="28" rx="5" fill="none" stroke="#B3B8DE" stroke-width="2"></rect>
+  <path d="m13 12 19 14 19-14" fill="none" stroke="#B3B8DE" stroke-width="2" stroke-linejoin="round"></path></svg>`;
+
 const MODES = [
-  ['lucky', 'Lucky Draw', 'Everyone picks a gift ticket. Budgets start at the smallest amount, and a few lucky tickets go higher.'],
-  ['classic', 'Classic', 'Everyone gives the same amount. Simple and sweet.'],
+  ['lucky', 'Lucky Draw', 'Everyone picks a gift ticket. Budgets start at the smallest amount, and a few lucky tickets go higher.', TicketsArt],
+  ['classic', 'Classic', 'Everyone gives the same amount. Simple and sweet.', EnvelopeArt],
 ];
 
 export function BudgetStep({ f, set, meta, limits, errors, show }) {
@@ -45,7 +55,7 @@ export function BudgetStep({ f, set, meta, limits, errors, show }) {
         ? html`<${Stepper} id="floor" label="Smallest budget" what="the smallest budget" value=${f.floor}
             min=${limits.floorMin} max=${limits.floorMax} error=${show('floor')} onChange=${(floor) => set({ floor })} />
           <p class="setup-box__help">Anywhere from $${limits.floorMin} to $${limits.floorMax}. Friends pick privately
-            how high the tickets can go:</p>
+            how high the tickets can go.</p>
           <${LadderPreview} floor=${f.floor} meta=${meta} tops=${f.tops} error=${errors.tops} onTops=${(tops) => set({ tops })} />`
         : html`<${Stepper} id="classic" label="Everyone gives" what="the amount" value=${f.classic}
             min=${limits.classicMin} max=${limits.classicMax} error=${show('classic')} onChange=${(classic) => set({ classic })} />
@@ -63,11 +73,11 @@ export function LastStep({ f, set, today, zone }) {
   return html`<${OptionCards} name="style" label="How gifts change hands" value=${f.style} options=${STYLES}
       onChange=${(style) => set({ style })} />
     ${createWarnings(f, today).map((w) => html`<p key=${w} class="night-note">${w}</p>`)}
-    <label class=${f.takesPart ? 'option-card is-on' : 'option-card'}>
+    <label class=${f.takesPart ? 'mode is-on' : 'mode'}>
       <input type="checkbox" checked=${f.takesPart} onChange=${(e) => set({ takesPart: e.target.checked })} />
-      <span class="option-card__dot option-card__dot--square" aria-hidden="true"></span>
-      <span><span class="option-card__name">I'm taking part too</span>
-        <span class="option-card__help">You chat with Lofi and get a mystery friend, like everyone else.</span></span>
+      <span class="radio radio--square" aria-hidden="true"></span>
+      <span class="mode__text"><span class="mode__name">I'm taking part too</span>
+        <span class="mode__help">You chat with Lofi and get a mystery friend, like everyone else.</span></span>
     </label>
     <p class="night-note">Dates use your time zone: ${zone}.</p>`;
 }

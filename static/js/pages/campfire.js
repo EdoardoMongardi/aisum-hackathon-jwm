@@ -1,105 +1,146 @@
-// The pieces every campfire screen shares: the page around the scene, the HUD over the sky,
-// Lofi's dialog box, your Gift Personality in one row, and Lofi talking from a small face.
+// The pieces every campfire screen shares: the page around the scene, the top bar over the sky,
+// Lofi's voice panel with his portrait, the tool row, Lofi talking from a small portrait, and the
+// header on a laptop. The words for each screen live with the screen.
 import { html } from '../ui.js';
-import { CampfireScene } from '../components/index.js';
+import { CampfireScene, weatherFor } from '../components/index.js';
 import { formatDay } from '../lib/dates.js';
 import { isFinished, participants } from '../lib/steps.js';
-import { Link } from './shared.js';
+import { useAuth } from './hooks.js';
+import { Link, Wordmark } from './shared.js';
+import { BackIcon, CalendarIcon, HomeIcon, ReadyRing, TicketIcon } from './icons.js';
 
+export { BackIcon, HomeIcon };
 export const LOFI_FACE = '/static/img/lofi-sitting.jpg';
-
-export function HomeIcon() {
-  return html`<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2"
-    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11 L12 4 L20 11"></path><path d="M6 10 V19 H18 V10"></path></svg>`;
-}
-
-export function BackIcon() {
-  return html`<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4"
-    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5 L8 12 L15 19"></path></svg>`;
-}
-
-// The felt hills under the scene (decor).
-function Hills() {
-  return html`<svg class="scene-page__hills" viewBox="0 0 390 300" aria-hidden="true">
-    <path d="M0 40 Q100 10 200 30 Q300 50 390 20 L390 300 L0 300 Z" fill="#41592A"></path>
-    <path d="M0 110 Q110 85 210 100 Q310 115 390 95 L390 300 L0 300 Z" fill="#3A5024"></path>
-    <g stroke="#6D8A3F" stroke-width="3" stroke-linecap="round" fill="none">
-      <path d="M40 70 L36 58 M40 70 L40 55 M40 70 L45 58"></path>
-      <path d="M330 90 L326 78 M330 90 L330 75 M330 90 L335 78"></path>
-      <path d="M90 150 L86 138 M90 150 L90 135 M90 150 L95 138"></path>
-      <path d="M300 170 L296 158 M300 170 L300 155 M300 170 L305 158"></path>
-    </g>
-    <circle cx="62" cy="96" r="4" fill="#FFF4E2"></circle><circle cx="68" cy="102" r="3" fill="#F6B9C6"></circle>
-    <circle cx="352" cy="130" r="4" fill="#FFF4E2"></circle><circle cx="345" cy="137" r="3" fill="#FFE08A"></circle>
-    <circle cx="24" cy="180" r="3.5" fill="#F6B9C6"></circle><circle cx="200" cy="120" r="3" fill="#FFE08A"></circle>
-  </svg>`;
-}
+export const PORTRAIT = '/static/img/campfire/scene-smile.jpg';
 
 // "smallest budget $20" or "everyone gives $30"
 export function budgetWords(budget) {
   return budget.mode === 'lucky' ? `smallest budget $${budget.floor}` : `everyone gives $${budget.classic_amount}`;
 }
 
-// `sub` replaces the line under the name; null leaves it out.
-export function Hud({ ex, chip, host = false, sub }) {
-  const line = sub === undefined ? `${formatDay(ex.gift_day)} · ${budgetWords(ex.budget)}` : sub;
-  return html`<header class=${line ? 'hud' : 'hud hud--slim'}>
-    <${Link} href="/" class="hud__home" aria-label="My campfires"><${HomeIcon} /></${Link}>
-    <div class="hud__main">
-      <h1 class="hud__title">${ex.name}</h1>
-      ${line && html`<p class="hud__sub">${line}</p>`}
+// "From $20" or "$30 each": the budget in two words, for the top bar.
+export function budgetShort(budget) {
+  return budget.mode === 'lucky' ? `From $${budget.floor}` : `$${budget.classic_amount} each`;
+}
+
+// How many have finished, from the member list.
+export function readyCount(ex) {
+  const people = participants(ex);
+  return [people.filter((m) => isFinished(ex, m)).length, people.length];
+}
+
+// "4 of 6 ready"
+export function readyChip(ex) {
+  const [done, all] = readyCount(ex);
+  return `${done} of ${all} ready`;
+}
+
+// Lofi's face, cropped from the campfire picture. size: '' (42px), 'sm' (32px) or 'lg' (56px).
+export function Portrait({ size = '' }) {
+  return html`<span class=${size ? `portrait portrait--${size}` : 'portrait'} aria-hidden="true"><img src=${PORTRAIT} alt="" /></span>`;
+}
+
+export function ReadyPill({ part, of, children }) {
+  return html`<span class="ready-pill"><${ReadyRing} part=${part} of=${of} />${children}</span>`;
+}
+
+// The gift day and the budget, each with its small icon. `extra` goes first (e.g. "You're the host").
+export function Facts({ ex, extra = null, budget = true }) {
+  return html`${extra}
+    <span class="fact"><${CalendarIcon} />${formatDay(ex.gift_day)}</span>
+    ${budget && html`<span class="fact"><${TicketIcon} />${budgetShort(ex.budget)}</span>`}`;
+}
+
+// The top bar over the sky: home and the pill on row one, the name and its facts on row two.
+// On a laptop the same name and facts sit at the top of the side column instead.
+export function TopBar({ ex, pill, facts }) {
+  return html`<header class="topbar">
+    <${Link} href="/" class="icon-btn" aria-label="My campfires"><${HomeIcon} /></${Link}>
+    <div class="topbar__main">
+      <h1 class="topbar__title">${ex.name}</h1>
+      <p class="topbar__facts">${facts || html`<${Facts} ex=${ex} />`}</p>
     </div>
-    ${chip && html`<span class=${`hud__chip${host ? ' hud__chip--host' : ''}`}>${chip}</span>`}
+    ${pill}
   </header>`;
 }
 
-// "4 of 6 ready": how many have finished, from the member list.
-export function readyChip(ex) {
-  const people = participants(ex);
-  return `${people.filter((m) => isFinished(ex, m)).length} of ${people.length} ready`;
+// The laptop header: the wordmark, the way home and who's signed in.
+export function DeskHead({ card = null }) {
+  const { user } = useAuth();
+  return html`<header class="dk-head">
+    <${Link} href="/" class="wordmark dk-mark"><${Wordmark} /></${Link}>
+    <${Link} href="/" class="dk-nav">Your campfires</${Link}>
+    ${user && html`<span class="dk-me">${user.firstName}</span>
+      <span class="dk-avatar">${card
+        ? html`<img src=${card.image_url} alt=${`Your Gift Personality: ${card.persona_name}`} />`
+        : html`<span aria-hidden="true">${(user.firstName || '?').slice(0, 1)}</span>`}</span>`}
+  </header>`;
 }
 
-export function ScenePage({ hud, seats, expression = 'wave', pop = false, children }) {
-  return html`<section class="scene-page">
-    <div class="scene-page__scene"><${CampfireScene} seats=${seats} expression=${expression} pop=${pop} /></div>
-    ${hud}
-    <${Hills} />
-    <div class="scene-page__dialog">${children}</div>
+// A campfire screen: the scene with the top bar over its sky, then Lofi's panel overlapping the
+// grass. On a laptop the scene is a big stage on the left and everything else sits beside it:
+// the name, its facts and the pill at the top, then Lofi, then `aside` (laptop only).
+// scene: CampfireScene's props. top: replaces the top bar. overlay: over the sky (a toast).
+export function ScenePage({ ex, scene, pill = null, facts = null, top = null, overlay = null, aside = null, children, cls = '' }) {
+  const weather = ex ? weatherFor(ex.occasion_label) : null;
+  const factLine = facts || (ex && html`<${Facts} ex=${ex} />`);
+  return html`<section class=${`scene-page ${cls}`}>
+    <${DeskHead} card=${ex && ex.me ? ex.me.card : null} />
+    <div class="scene-page__stage">
+      <${CampfireScene} weather=${weather} ...${scene} />
+      ${top || (ex && html`<${TopBar} ex=${ex} pill=${pill} facts=${factLine} />`)}
+      ${overlay}
+    </div>
+    <div class="scene-page__side">
+      ${ex && html`<div class="dk-title-block">
+        <h1 class="dk-title">${ex.name}</h1>
+        <p class="dk-facts">${factLine}${pill}</p>
+      </div>`}
+      ${children}
+      ${aside && html`<div class="dk-only">${aside}</div>`}
+    </div>
   </section>`;
 }
 
-export function Dialog({ children, label = 'Lofi says', live = false }) {
-  return html`<section class="dialog" aria-label=${label} aria-live=${live ? 'polite' : undefined}>
-    <span class="dialog__tag">Lofi</span>
+// Lofi's voice panel. aside: something small at the right of his name (Skip, a count).
+export function Voice({ children, label = 'Lofi says', live = false, aside = null, cls = '' }) {
+  return html`<section class=${`voice ${cls}`} aria-label=${label} aria-live=${live ? 'polite' : undefined}>
+    <div class="speaker"><${Portrait} /><span class="speaker__name">Lofi</span>${aside}</div>
     ${children}
   </section>`;
 }
 
-export function PersonaRow({ card, vibe }) {
-  return html`<div class="persona-row">
-    <span class="persona-row__img"><img src=${card.image_url} alt="" /></span>
-    <span class="persona-row__text">
-      <span class="persona-row__kicker">Your Gift Personality</span>
-      <span class="persona-row__name">${card.persona_name}</span>
-      ${vibe && html`<span class="persona-row__vibe">${vibe}</span>`}
-    </span>
+// The tool row: items are [key, label, icon, onClick, on].
+export function Tools({ items }) {
+  const shown = items.filter(Boolean);
+  return html`<div class="tools" style=${`--n:${Math.max(shown.length, 3)}`}>
+    ${shown.map(([key, label, Icon, onClick, on]) => html`<button key=${key} type="button" class=${on ? 'tool is-on' : 'tool'}
+      aria-expanded=${on === undefined ? undefined : on ? 'true' : 'false'} onClick=${onClick}>
+      <span class="tool__icon"><${Icon} /></span>${label}</button>`)}
   </div>`;
 }
 
-// size: '' (64px face), 'big' (82px) or 'small' (40px face, smaller words)
-export function LofiSays({ children, size = '' }) {
-  return html`<div class=${size ? `lofi-says lofi-says--${size}` : 'lofi-says'}>
-    <span class="lofi-says__face"><img src=${LOFI_FACE} alt="Lofi" /></span>
-    <p class="lofi-says__bubble">${children}</p>
+// Lofi talking from a small portrait, outside the campfire. named: his name over the line;
+// detail: a quieter line under it; size 'sm' makes the words smaller.
+export function Says({ children, size = '', named = false, detail = null }) {
+  return html`<div class=${`says${size ? ` says--${size}` : ''}`}>
+    <${Portrait} />
+    <div class="says__body">
+      ${named && html`<p class="speaker__name says__name">Lofi</p>`}
+      <p class=${size === 'sm' ? 'says__text says__text--sm' : 'says__text'}>${children}</p>
+      ${detail && html`<p class="voice__detail says__detail">${detail}</p>`}
+    </div>
   </div>`;
 }
+export const LofiSays = Says;
 
-// The top of a night page: back to the campfire (or home), and the page's title.
-export function NightHead({ title, onBack }) {
-  return html`<div class="night-head">
+// The top of a page without the scene: back to the campfire (or home), and the page's title.
+export function NightHead({ title, onBack, aside = null }) {
+  return html`<header class="night-head">
     ${onBack
-      ? html`<button type="button" class="night-head__back" aria-label="Back to the campfire" onClick=${onBack}><${BackIcon} /></button>`
-      : html`<${Link} href="/" class="hud__home" aria-label="My campfires"><${HomeIcon} /></${Link}>`}
-    <h1>${title}</h1>
-  </div>`;
+      ? html`<button type="button" class="icon-btn" aria-label="Back to the campfire" onClick=${onBack}><${BackIcon} /></button>`
+      : html`<${Link} href="/" class="icon-btn" aria-label="My campfires"><${HomeIcon} /></${Link}>`}
+    <h1 class="night-head__title">${title}</h1>
+    ${aside}
+  </header>`;
 }

@@ -12,7 +12,7 @@ const DEFAULT_LABEL = 'Sign in with Google';
 const FOUND = detectInApp(navigator.userAgent);
 let triedAnyway = false;   // "I'm already in Safari" lasts for this page load
 
-export function SignInButton({ label = DEFAULT_LABEL, title = null, onSignedIn }) {
+export function SignInButton({ label = DEFAULT_LABEL, title = null, onSignedIn, quiet = false }) {
   const { ready } = useAuth();
   const [guard, setGuard] = useState(triedAnyway ? null : FOUND);
   const [busy, setBusy] = useState(false);
@@ -43,11 +43,11 @@ export function SignInButton({ label = DEFAULT_LABEL, title = null, onSignedIn }
     };
     return html`<${InAppGuard} found=${guard} title=${title} onTryAnyway=${tryAnyway} />`;
   }
-  return html`<div class="signin stack">
-    <button class="btn btn-primary" onClick=${tap} disabled=${!ready || busy}>
+  return html`<div class=${quiet ? 'signin signin--quiet' : 'signin'}>
+    <button class=${quiet ? 'btn btn--quiet' : 'btn btn-primary'} onClick=${tap} disabled=${!ready || busy}>
       ${!ready ? 'Getting ready…' : busy ? 'Signing in…' : label}
     </button>
-    ${label !== DEFAULT_LABEL && html`<p class="hint">You'll sign in with Google.</p>`}
+    ${label !== DEFAULT_LABEL && !quiet && html`<p class="hint signin__hint">You'll sign in with Google.</p>`}
     <${FullNotice} />
     ${error && html`<p class="error" role="alert">${error.message}</p>`}
     ${error && error.kind !== 'domain' && html`
@@ -57,5 +57,5 @@ export function SignInButton({ label = DEFAULT_LABEL, title = null, onSignedIn }
 
 // "Use another account": opens Google's account chooser straight from the tap.
 export function SwitchAccount() {
-  return html`<${SignInButton} label="Use another account" />`;
+  return html`<${SignInButton} label="Use another account" quiet=${true} />`;
 }

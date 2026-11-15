@@ -5,7 +5,7 @@ import { currentPath, matchRoute, onRouteChange } from './router.js';
 import { setSignInHandler } from './api.js';
 import { signOut } from './auth.js';
 import { useAuth } from './pages/hooks.js';
-import { ErrorBoundary, Link, Loading, Screen } from './pages/shared.js';
+import { ErrorBoundary, Link, Loading, Screen, Wordmark } from './pages/shared.js';
 import { SignInButton } from './pages/signin.js';
 import { NoticeLine } from './pages/notice.js';
 import { OfflineBanner } from './pages/offline.js';
@@ -49,7 +49,7 @@ function LazyPage({ route }) {
 
 function Header({ auth }) {
   return html`<header class="top">
-    <${Link} href="/" class="brand">Corgift</${Link}>
+    <${Link} href="/" class="wordmark"><${Wordmark} /></${Link}>
     ${auth.user && html`<span class="who">${auth.user.firstName}
       ${' '}<button class="btn-link" onClick=${() => signOut()}>Sign out</button></span>`}
   </header>`;

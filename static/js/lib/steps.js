@@ -1,6 +1,7 @@
 // Which screen a member sees on /x/{id}, and who has finished. The server's state decides;
 // `local` holds only what the server doesn't track on this phone: chatting with Lofi right
-// now, a card just made, changing the budget pick, the hatching seen, a ticket scratched.
+// now, a card just made, changing the budget pick, the hatching seen, a ticket tearing off, a
+// ticket scratched.
 export function pickStep(ex, local = {}) {
   const me = ex.me;
   if (ex.status !== 'drawn') {
@@ -18,7 +19,8 @@ export function pickStep(ex, local = {}) {
   // Everyone's eggs hatch together, once per phone; later the back arrow returns here.
   if (!local.revealSeen || local.atFire) return 'reveal';
   const tickets = ex.ladder != null && ex.ladder !== 'classic';
-  if (tickets && !me.ticket) return 'pile';
+  // While your ticket's stub tears off, stay on the pile even once the server has your ticket.
+  if (tickets && (!me.ticket || local.tearing)) return 'pile';
   if (tickets && !local.scratched) return 'scratch';
   return 'recipient';
 }

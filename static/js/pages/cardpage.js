@@ -24,13 +24,17 @@ export function CardPage({ id }) {
   }
   if (error) return html`<${ErrorBox} error=${error} onRetry=${load} />`;
   if (!card) return html`<${Loading} />`;
-  return html`<div class="stack">
+  return html`<div class="card-page card-page--shared">
     <${PersonaCard} card=${card} persona=${personaFor(meta, card.type)} />
     <${CardShare} card=${card} />
-    <h2>Want your own Gift Personality?</h2>
-    <p>Start a gift exchange with your friends. Lofi runs the quiz, the draw and the gift ideas.</p>
-    ${auth.user
-      ? html`<button class="btn btn-primary" onClick=${start}>Start your own exchange</button>`
-      : html`<${SignInButton} label="Start your own exchange" onSignedIn=${start} />`}
+    <section class="voice voice--own" aria-label="Lofi says">
+      <div class="speaker"><span class="portrait" aria-hidden="true"><img src="/static/img/campfire/scene-smile.jpg" alt="" /></span>
+        <span class="speaker__name">Lofi</span></div>
+      <h2 class="voice__title">Want your own Gift Personality?</h2>
+      <p class="voice__detail">Start a gift exchange with your friends. I run the quiz, the draw and the gift ideas.</p>
+      ${auth.user
+        ? html`<button class="btn btn-primary" onClick=${start}>Start your own exchange</button>`
+        : html`<${SignInButton} label="Start your own exchange" onSignedIn=${start} />`}
+    </section>
   </div>`;
 }

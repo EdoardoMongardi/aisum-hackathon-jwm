@@ -1,22 +1,31 @@
 // The private budget pick (J2, J3), asked by Lofi inside the chat: Chill, Spicy or Wild, each
-// meaning "up to" that ladder. Everyone's in for Chill. Only this person sees the pick, and it
-// can change until the draw.
+// meaning "up to" that ladder, each with its flame patch. Everyone's in for Chill. Only this
+// person sees the pick, and it can change until the draw.
 import { html, useState } from '../ui.js';
 import { track } from '../components/track.js';
 import { api } from '../api.js';
 import { LADDER_LABELS, pickToVote, voteToPick } from '../lib/ladders.js';
+import { MOUSE } from '../lib/pointer.js';
 import { Button, ErrorBox } from './shared.js';
 import { ChatShell } from './chat.js';
-import { OptionCards } from './createfields.js';
+import { Patch, Tick } from './patches.js';
+import { goRow, useMood } from './quizstage.js';
 
-export function BudgetQuestion({ ex, onSaved, inChat = false }) {
+export function BudgetQuestion({ ex, onSaved, inChat = false, onMood = null }) {
   const [pick, setPick] = useState(voteToPick(ex.me.vote));
+  const [bounce, setBounce] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const floor = ex.budget.floor;
   const tops = ex.budget.ladders || {};
   const options = ['chill', 'spicy', 'wild'].filter((k) => tops[k] != null)
     .map((k) => [k, LADDER_LABELS[k], `Gifts from $${floor} up to $${tops[k]}`]);
+
+  function choose(key) {
+    setPick(key);
+    setBounce((b) => (b === 'jellyA' ? 'jellyB' : 'jellyA'));
+    if (onMood) onMood({ picked: true });
+  }
 
   async function save() {
     if (busy || !pick) return;
@@ -33,19 +42,30 @@ export function BudgetQuestion({ ex, onSaved, inChat = false }) {
     }
   }
 
-  return html`<div class="chat-q">
-      <p class="chat-q__text chat-q__text--long">${inChat ? 'Two little things before I make your card. First, gift budgets! ' : ''}How high are you OK going? Everyone's in for Chill, and I'll go as high as everyone's OK with.</p>
-      <p class="chat-q__help">Tap one. Only you see your pick, and you can change it until the draw.</p>
+  return html`<div class="q">
+      ${inChat && html`<p class="q__title">Two little things before I make your card</p>`}
+      <p class="q__text">${inChat ? 'First, gift budgets! ' : ''}How high are you OK going?</p>
+      <p class="q__help">Everyone's in for Chill, and I'll go as high as everyone's OK with.</p>
+      <p class="q__help">${MOUSE ? 'Click' : 'Tap'} one. Only you see your pick, and you can change it until the draw.</p>
     </div>
-    <${OptionCards} name="budget" label="How high you're OK going" value=${pick} options=${options}
-      onChange=${setPick} />
-    <${ErrorBox} error=${error} />
-    <${Button} onClick=${save} busy=${busy} busyText="Saving…" disabled=${!pick}>That's my pick</${Button}>`;
+    <div class="answers">
+      <div class="tiles" role="radiogroup" aria-label="How high you're OK going">
+        ${options.map(([key, name, help]) => html`<label key=${key}
+          class=${['tile tile--wide tile--budget', pick === key && 'is-on', pick === key && bounce].filter(Boolean).join(' ')}>
+          <input type="radio" class="tile__radio" name="budget" value=${key} checked=${pick === key} onChange=${() => choose(key)} />
+          <span class="tile__pic"><${Patch} art=${key} /><${Tick} /></span>
+          <span class="tile__words">${name}<span class="tile__sub">${help}</span></span>
+        </label>`)}
+      </div>
+      <${ErrorBox} error=${error} />
+      ${goRow(html`<${Button} onClick=${save} busy=${busy} busyText="Saving…" disabled=${!pick}>That's my pick</${Button}>`)}
+    </div>`;
 }
 
 // On its own: changing the pick later, or someone who finished the chat without one.
 export function VoteStep({ ex, onSaved, onBack }) {
-  return html`<${ChatShell} label="Your budget pick" emote="gift" onBack=${onBack} short=${true} talkKey="vote">
-    <${BudgetQuestion} ex=${ex} onSaved=${onSaved} />
+  const [mood, tell] = useMood('budget', 'gift');
+  return html`<${ChatShell} ex=${ex} label="Your budget pick" onBack=${onBack} mood=${mood}>
+    <div class="lc-chat"><${BudgetQuestion} ex=${ex} onSaved=${onSaved} onMood=${tell} /></div>
   </${ChatShell}>`;
 }

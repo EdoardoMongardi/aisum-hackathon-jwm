@@ -1,46 +1,45 @@
 // Back at the campfire after the chat (journey 6.2 step 6, S1): your egg is ready to hatch,
-// Lofi says who's still chatting, and your card is one tap from saving or sharing.
-// The organizer gets their own view with the draw (organizer.js).
+// Lofi says who's still chatting, a toast says when a friend finishes, and your card is one tap
+// away. The card moment right after the chat is its own page. The organizer gets their own
+// view with the draw (organizer.js).
 import { html } from '../ui.js';
 import { formatDay } from '../lib/dates.js';
-import { eggSeats, stillGoing } from '../lib/campfire.js';
+import { stillGoing } from '../lib/campfire.js';
+import { readyCount, DeskHead, ReadyPill, ScenePage, Says, Voice } from './campfire.js';
 import { CardStep } from './cardstep.js';
-import { GroupTools, MyCard } from './roster.js';
+import { AroundFire, GroupTools } from './roster.js';
 import { HostView } from './organizer.js';
-import { Dialog, Hud, ScenePage, readyChip } from './campfire.js';
+import { ReadyCount, Toast, progressSeats, useProgress } from './progress.js';
 
-// Right after the chat your egg is done, even before the server's next answer says so.
-function seatsWithMineReady(ex) {
-  return eggSeats(ex).map((s) => (s && s.mine ? { ...s, state: 'ready' } : s));
-}
-
-// The card moment: Lofi shows the new card by the fire, then it's back to waiting.
+// The card moment: Lofi shows the new card, then it's back to the fire.
 export function CardView({ ex, card, onContinue }) {
-  const hud = html`<${Hud} ex=${ex} chip=${readyChip(ex)} />`;
-  return html`<${ScenePage} hud=${hud} seats=${seatsWithMineReady(ex)} expression="joy">
-    <${Dialog} live=${true}>
-      <p class="dialog__text">All done, thank you! Here's your Gift Personality. Your egg is ready to hatch,
-        and everyone's eggs hatch together at the draw.</p>
-      <${CardStep} card=${card} onContinue=${onContinue} />
-    </${Dialog}>
-  </${ScenePage}>`;
+  return html`<section class="night-page night-page--glow card-page">
+    <${DeskHead} card=${card} />
+    <div class="stars"></div>
+    <${Says} named=${true} detail="Your egg is ready to hatch. Everyone's eggs hatch together at the draw.">
+      All done, thank you! Here's your Gift Personality.</${Says}>
+    <${CardStep} card=${card} onContinue=${onContinue} />
+    <p class="sr-only">${ex.name}</p>
+  </section>`;
 }
 
 export function WaitingView({ ex, onEx, onChangeVote }) {
-  if (ex.is_organizer) return html`<${HostView} ex=${ex} onEx=${onEx} onChangeVote=${onChangeVote} />`;
+  const news = useProgress(ex);
+  if (ex.is_organizer) return html`<${HostView} ex=${ex} onEx=${onEx} onChangeVote=${onChangeVote} news=${news} />`;
   const me = ex.me;
-  const hud = html`<${Hud} ex=${ex} chip=${readyChip(ex)} />`;
-  return html`<${ScenePage} hud=${hud} seats=${eggSeats(ex)} expression="joy">
-    <${Dialog}>
-      <p class="dialog__text">All done, thank you! Your egg is ready to hatch. Everyone's eggs hatch together
-        at the draw, so it stays a surprise.</p>
-      <p class="dialog__small">${stillGoing(ex) || `Everyone's ready! ${ex.organizer_first_name} can start the draw any time now.`}</p>
-      ${me.personal_date && html`<p class="dialog__small">You asked for your gift by ${formatDay(me.personal_date)}.</p>`}
-      <${MyCard} ex=${ex} />
-      <${GroupTools} ex=${ex} onEx=${onEx} />
-      ${ex.budget.mode === 'lucky' && html`<div class="dialog__links">
-        <button type="button" class="btn-link" onClick=${onChangeVote}>Change my budget pick</button>
-      </div>`}
-    </${Dialog}>
+  const [done, all] = readyCount(ex);
+  const pill = html`<${ReadyPill} part=${done} of=${all}><${ReadyCount} ex=${ex} news=${news} /></${ReadyPill}>`;
+  const still = stillGoing(ex);
+  const tools = ['who', 'invite', 'card', ...(ex.budget.mode === 'lucky' ? ['budget'] : [])];
+  return html`<${ScenePage} ex=${ex} pill=${pill} overlay=${html`<${Toast} news=${news} />`}
+    scene=${{ seats: progressSeats(ex, news, true), expression: 'joy' }} aside=${html`<${AroundFire} ex=${ex} />`}>
+    <${Voice}>
+      <p class="voice__line">All done, thank you! Your egg is ready to hatch.</p>
+      <p class="voice__detail">${still
+        ? `${still} Everyone's eggs hatch together at the draw.`
+        : `Everyone's ready! ${ex.organizer_first_name} can start the draw any time now.`}</p>
+      ${me.personal_date && html`<p class="voice__detail">You asked for your gift by ${formatDay(me.personal_date)}.</p>`}
+      <${GroupTools} ex=${ex} onEx=${onEx} tools=${tools} actions=${{ budget: onChangeVote }} withCard=${true} />
+    </${Voice}>
   </${ScenePage}>`;
 }

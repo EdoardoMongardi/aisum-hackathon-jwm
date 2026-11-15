@@ -1,6 +1,6 @@
 // Right after the quiz: the new Gift Personality card, to save or share (K3, K4).
-// PersonaCard only shows it; CardShare (right under it) makes the picture and saves or shares.
-// It sits inside Lofi's dialog by the fire (waiting.js, CardView).
+// PersonaCard shows it (it tilts under your finger); CardShare, right under it, makes the
+// picture and saves or shares it. The page around it is waiting.js (CardView).
 import { html, useRef, useState } from '../ui.js';
 import { CardShare, PersonaCard } from '../components/index.js';
 import { personaFor, useMeta } from './hooks.js';
@@ -25,12 +25,14 @@ export function CardStep({ card, onContinue }) {
       setBusy(false);
     }
   }
-  return html`<div class="card-moment stack">
+  return html`<div class="card-moment">
     <${PersonaCard} card=${card} persona=${personaFor(meta, card.type)} />
-    <${CardShare} card=${card} />
-    <p class="dialog__small">Friends who open your card can start their own exchange. It shows your Gift
-      Personality and my line about you, never your answers.</p>
-    <${ErrorBox} error=${error} />
-    <${Button} busy=${busy} busyText="Heading back to the fire…" onClick=${next}>Back to the fire</${Button}>
+    <div class="card-moment__tools">
+      <${CardShare} card=${card} />
+      <p class="card-moment__note">Friends who open your card can start their own exchange. It shows your Gift
+        Personality and my line about you, never your answers.</p>
+      <${ErrorBox} error=${error} />
+      <${Button} kind="quiet" busy=${busy} busyText="Heading back to the fire…" onClick=${next}>Back to the fire</${Button}>
+    </div>
   </div>`;
 }

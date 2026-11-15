@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="color-scheme" content="light only">
-<meta name="theme-color" content="#1B2450">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0D1130">
 <title>Corgift: gift exchanges run by Lofi the corgi</title>
 <meta name="description" content="Start a gift exchange in one link. Lofi the corgi runs the quiz, the lucky draw and the gift ideas.">
 <link rel="stylesheet" href="/static/css/theme.css">
@@ -12,13 +12,16 @@
 <link rel="stylesheet" href="/static/css/components.css">
 <link rel="stylesheet" href="/static/css/campfire.css">
 <link rel="stylesheet" href="/static/css/quiz.css">
+<link rel="stylesheet" href="/static/css/friend.css">
 <link rel="stylesheet" href="/static/css/laptop.css">
+<link rel="preload" href="/static/img/fonts/instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/img/fonts/fraunces-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="modulepreload" href="/static/js/app.js">
 </head>
 <body>
 <!-- Shown until the app starts; app.js removes it. Keeps the notice on screen from the first paint. -->
 <div id="boot" class="boot">
-  <p class="brand">Corgift</p>
+  <p class="brand" aria-label="Corgift"><span aria-hidden="true">Corg<span class="wordmark__i">ı<span class="wordmark__flame"></span></span>ft</span></p>
   <p class="loading">Lofi is fetching your page…</p>
   <button class="btn btn-primary" disabled>Sign in with Google</button>
   <!-- Required notice: do not remove (AGENTS.md hard rule 5). -->
