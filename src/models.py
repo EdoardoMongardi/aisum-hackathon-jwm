@@ -15,6 +15,7 @@ TierName = Literal["golden", "silver", "bronze", "puppy"]
 Style = Literal["in_person", "mailing"]
 BudgetMode = Literal["lucky", "classic"]
 ExchangeStatus = Literal["open", "drawn"]
+Lang = Literal["en", "zh"]   # English, or Simplified Chinese (src/i18n.py)
 
 
 class TierView(BaseModel):
@@ -51,6 +52,7 @@ class ExchangeDoc(BaseModel):
     tiers: list[TierView] | None = None    # after a Lucky Draw draw (T1)
     draw_amount: int | None = None         # after a Classic or fallback draw: what everyone spends
     removed_uids: list[str] = Field(default_factory=list)   # removed before the draw; can't rejoin
+    names_revealed_at: datetime | None = None   # the host showed every giver their recipient's name early
 
 
 class Vote(BaseModel):
@@ -86,6 +88,11 @@ class Profile(BaseModel):
     hints: list[str]                        # exactly 3, for their giver (H1)
     traits: list[str]                       # non-identifying interests, for gift search
     avoid: list[str]                        # things they can't stand or are allergic to (G6)
+    # The giver's notes in Chinese, written when the quiz was taken in Chinese. Shown to a
+    # giver using Chinese; summary, hints and avoid above stay English for Lofi's searches.
+    summary_zh: str | None = None
+    hints_zh: list[str] = Field(default_factory=list)
+    avoid_zh: list[str] = Field(default_factory=list)   # lined up with avoid; "" = no label
 
 
 class Product(BaseModel):
@@ -128,6 +135,7 @@ class MemberDoc(BaseModel):
     llm_calls: int = 0
     emails_sent: dict[str, datetime] = Field(default_factory=dict)   # P1
     revealed_at: datetime | None = None     # when they tapped their gift-day reveal (V1)
+    lang: Lang = "en"                       # the language they last used here, for emails
 
 
 class TicketDoc(BaseModel):

@@ -9,6 +9,7 @@ from datetime import date
 from starlette.concurrency import run_in_threadpool
 
 from ..errors import ExchangeDrawn, Invalid, NotFound, NotMember
+from ..i18n import EN, ZH, ZH_STYLE, Lang, has_cjk, remember, words
 from ..models import ExchangeDoc, MemberDoc, QuizTurn
 from ..schemas import QuizAnswerIn, QuizOut
 from . import llm as lofi_llm
@@ -21,15 +22,18 @@ from .safety import copies_raw, identity_words, scrub_answer, unsafe
 FOLLOW_UP_TIMEOUT_S = 10
 FOLLOW_UP_BUSY = Busy()
 _ASKS_WHAT_THEY_WANT = re.compile(
-    r"\b(want|wants|wish|wishlist|gift|gifts|present|presents|receive|buy you|get you)\b", re.I)
+    r"\b(want|wants|wish|wishlist|gift|gifts|present|presents|receive|buy you|get you)\b"
+    r"|想要|礼物|心愿|愿望|收到|送你|买给你", re.I)
 
-FOLLOW_UP_SYSTEM = (
+_FOLLOW_UP_RULES = (
     "You are Lofi, a chill, playful corgi running a quick personality quiz for a gift "
     "exchange. Write ONE short follow-up question (at most 20 words) that builds on the "
     "person's earlier answers and learns more about their hobbies, tastes or favorite things. "
     "Never ask what they want, wish for or would like as a gift. Never ask for names, school, "
-    "location, contact details, health, mood, religion or relationships. English only. "
-    + lofi_llm.DATA_RULE + '\nReply with JSON only: {"question": "..."}')
+    "location, contact details, health, mood, religion or relationships. ")
+_FOLLOW_UP_REPLY = lofi_llm.DATA_RULE + '\nReply with JSON only: {"question": "..."}'
+FOLLOW_UP_SYSTEM = _FOLLOW_UP_RULES + "English only. " + _FOLLOW_UP_REPLY
+FOLLOW_UP_SYSTEM_ZH = _FOLLOW_UP_RULES + f"Write it in {ZH_STYLE}. " + _FOLLOW_UP_REPLY
 
 
 def load_member(store, exchange_id: str, uid: str) -> tuple[ExchangeDoc, MemberDoc]:
@@ -44,11 +48,12 @@ def load_member(store, exchange_id: str, uid: str) -> tuple[ExchangeDoc, MemberD
     return ex, member
 
 
-async def answer(store, llm, clock, exchange_id: str, uid: str, body: QuizAnswerIn) -> QuizOut:
+async def answer(store, llm, clock, exchange_id: str, uid: str, body: QuizAnswerIn,
+                 lang: Lang = EN) -> QuizOut:
     """Step 0 resumes without a model call; a fresh opted-in quiz records its version.
     A page load or reload resumes the saved quiz. Answer steps save that answer and return what's
     next. Store calls run in the thread pool, so the blocking Firestore client never stalls
-    the event loop."""
+    the event loop. Questions come in `lang`; each answer also records it on the member."""
     ex, member = await run_in_threadpool(load_member, store, exchange_id, uid)
     if member.quiz.done:
         return QuizOut(question=None, card=await run_in_threadpool(profile.card_for, store, member))
@@ -60,23 +65,25 @@ async def answer(store, llm, clock, exchange_id: str, uid: str, body: QuizAnswer
     adaptive = questionnaire.ADAPTIVE_STEP if member.quiz.version == 2 else ADAPTIVE_STEP
     current = min(max(member.quiz.step, 1), total)
     if body.step == 0:
-        return QuizOut(question=question(current, ex, member), card=None)
+        return QuizOut(question=question(current, ex, member, lang), card=None)
     if body.version != member.quiz.version:
         raise Invalid("The questionnaire changed. Reload to continue your saved questions.")
     if not 1 <= body.step <= current:
         raise Invalid("Let's take the questions in order.")
     clean = questionnaire.normalize if member.quiz.version == 2 else normalize
     value = clean(body.step, body.answer, ex, exchange_today(ex, clock()))
-    asked = question(body.step, ex, member).text
-    member = await run_in_threadpool(store.update_member, exchange_id, uid,
-                                     lambda e, m: _save_turn(e, m, body.step, asked, value, body.version))
+    asked = question(body.step, ex, member).text   # the English wording, whatever was shown
+    member = await run_in_threadpool(
+        store.update_member, exchange_id, uid,
+        lambda e, m: _save_turn(e, m, body.step, asked, value, body.version, lang))
     if member.quiz.done:
         return QuizOut(question=None, card=await run_in_threadpool(profile.card_for, store, member))
     if body.step == adaptive - 1 and member.quiz.follow_up is None:
-        member = await _ensure_follow_up(store, llm, clock, exchange_id, member)
+        member = await _ensure_follow_up(store, llm, clock, exchange_id, member, lang)
     if body.step == total:
-        return QuizOut(question=None, card=await profile.finalize(store, llm, clock, ex, member))
-    return QuizOut(question=question(body.step + 1, ex, member), card=None)
+        return QuizOut(question=None,
+                       card=await profile.finalize(store, llm, clock, ex, member, lang))
+    return QuizOut(question=question(body.step + 1, ex, member, lang), card=None)
 
 
 def _start_revised(e, m):
@@ -87,13 +94,16 @@ def _start_revised(e, m):
     return m
 
 
-def _save_turn(ex: ExchangeDoc, m: MemberDoc, step: int, asked: str, value, version=None) -> MemberDoc:
+def _save_turn(ex: ExchangeDoc, m: MemberDoc, step: int, asked: str, value, version=None,
+               lang: Lang | None = None) -> MemberDoc:
     if m.quiz.done:
         return m
     if ex.status == "drawn":
         raise ExchangeDrawn("The draw already happened, so the quiz is closed.")
     if version is not None and version != m.quiz.version:
         raise Invalid("The questionnaire changed. Reload to continue your saved questions.")
+    if lang is not None:
+        remember(m, lang)   # emails follow the language they last used
     turns = [t for t in m.quiz.turns if t.step != step]   # one answer per step
     turns.append(QuizTurn(step=step, question=asked, answer=value))
     m.quiz.turns = sorted(turns, key=lambda t: t.step)
@@ -104,7 +114,8 @@ def _save_turn(ex: ExchangeDoc, m: MemberDoc, step: int, asked: str, value, vers
     return m
 
 
-async def _ensure_follow_up(store, llm, clock, exchange_id: str, member: MemberDoc) -> MemberDoc:
+async def _ensure_follow_up(store, llm, clock, exchange_id: str, member: MemberDoc,
+                           lang: Lang = EN) -> MemberDoc:
     key = (exchange_id, member.uid)
     if not FOLLOW_UP_BUSY.try_start(key):
         await FOLLOW_UP_BUSY.wait(key)
@@ -113,7 +124,7 @@ async def _ensure_follow_up(store, llm, clock, exchange_id: str, member: MemberD
         fresh = await run_in_threadpool(store.get_member, exchange_id, member.uid) or member
         if fresh.quiz.follow_up is not None or fresh.quiz.done:
             return fresh
-        text = await write_follow_up(store, llm, clock, fresh)
+        text = await write_follow_up(store, llm, clock, fresh, lang)
         return await run_in_threadpool(store.update_member, exchange_id, member.uid,
                                        lambda e, m: _set_follow_up(m, text))
     finally:
@@ -126,8 +137,10 @@ def _set_follow_up(m: MemberDoc, text: str) -> MemberDoc:
     return m
 
 
-async def write_follow_up(store, llm, clock, member: MemberDoc) -> str:
-    """One follow-up from the saved questionnaire, or a fixed question when unusable."""
+async def write_follow_up(store, llm, clock, member: MemberDoc, lang: Lang = EN) -> str:
+    """One follow-up from the saved questionnaire, in `lang`, or a fixed question when unusable.
+    The fixed one is returned (and stored) in English; question() shows it in the reader's
+    language."""
     identity = identity_words(member.first_name, member.email)
     fallback = questionnaire.PROMPTS[13] if member.quiz.version == 2 else FALLBACK_FOLLOW_UP
     source = questionnaire.model_items(member) if member.quiz.version == 2 else [
@@ -136,7 +149,7 @@ async def write_follow_up(store, llm, clock, member: MemberDoc) -> str:
     earlier = [{**item, "answer": scrub_answer(item["answer"], identity)} for item in source]
     if not earlier:
         return fallback
-    system = FOLLOW_UP_SYSTEM
+    system = FOLLOW_UP_SYSTEM_ZH if lang == ZH else FOLLOW_UP_SYSTEM
     if member.quiz.version == 2:
         system += (
             " Build on a concrete detail or unresolved preference. Do not infer hidden "
@@ -150,7 +163,11 @@ async def write_follow_up(store, llm, clock, member: MemberDoc) -> str:
     text = " ".join(text.split())
     raw = (questionnaire.raw_texts(profile.answers(member)) if member.quiz.version == 2
            else profile.raw_texts(profile.answers(member)))
-    if (not 8 <= len(text) <= 160 or len(text.split()) > 20
+    chinese = has_cjk(text)
+    if (not (5 if chinese else 8) <= len(text) <= 160 or words(text) > 20
+            or (lang == ZH and not chinese)
             or _ASKS_WHAT_THEY_WANT.search(text) or unsafe(text, identity) or copies_raw(text, raw)):
         return fallback
-    return text if text.endswith("?") else text + "?"
+    if text.endswith(("?", "？")):
+        return text
+    return text + ("？" if chinese else "?")

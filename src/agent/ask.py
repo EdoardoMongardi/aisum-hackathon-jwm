@@ -9,6 +9,7 @@ import re
 from starlette.concurrency import run_in_threadpool
 
 from ..errors import CorgiftError, LimitReached, LofiUnavailable
+from ..i18n import CJK, EN, ZH, ZH_STYLE, Lang, cjk_runs, has_cjk, remember, words
 from ..limits import QUESTIONS_PER_GIVER, RETIRED_MESSAGE, lofi_retired
 from ..models import MemberDoc, Profile
 from ..schemas import QuestionOut
@@ -27,26 +28,34 @@ _COMMON = {"about", "and", "any", "anything", "are", "buy", "can", "could", "did
            "some", "something", "stuff", "that", "the", "their", "them", "they", "thing",
            "think", "this", "use", "want", "was", "what", "which", "who", "why", "will",
            "with", "would", "you", "your"}
+# Two-character pieces of a Chinese question that say nothing about the person.
+_COMMON_ZH = {"什么", "喜欢", "礼物", "东西", "可以", "应该", "怎么", "有没", "没有", "是不",
+              "不是", "会不", "不会", "一个", "这个", "那个", "他们", "她们", "我们", "你们",
+              "适合", "觉得", "买什", "送什", "推荐", "合适", "会喜", "欢什", "么样", "哪些"}
 log = logging.getLogger("corgift.lofi")
 
-ASK_SYSTEM = (
+_ASK_RULES = (
     "You are Lofi, a chill, playful corgi. A friend is buying a gift for a mystery person and "
     "asks you about them. Answer in 1 or 2 short sentences (at most 40 words) using only the "
     "notes. If the notes don't say, say you're not sure and suggest what fits their vibe. "
     "Never say or guess who they are, never confirm or deny a guess about who they are or "
     "about their health, and never add details that aren't in the notes. Never name "
-    "products, brands, stores or prices. English only. "
-    + lofi_llm.DATA_RULE + '\nReply with JSON only: {"answer": "..."}')
+    "products, brands, stores or prices. ")
+_ASK_REPLY = lofi_llm.DATA_RULE + '\nReply with JSON only: {"answer": "..."}'
+ASK_SYSTEM = _ASK_RULES + "English only. " + _ASK_REPLY
+ASK_SYSTEM_ZH = _ASK_RULES + f"Answer in {ZH_STYLE}. " + _ASK_REPLY
 
 
 class QuestionBusy(CorgiftError):
     status, code = 409, "QUESTION_IN_PROGRESS"
 
 
-def _reserve(m: MemberDoc) -> MemberDoc:
+def _reserve(m: MemberDoc, lang: Lang | None = None) -> MemberDoc:
     if m.questions_used >= QUESTIONS_PER_GIVER:
         raise LimitReached("You've asked Lofi 5 questions. Trust your gut!")
     m.questions_used += 1
+    if lang is not None:
+        remember(m, lang)   # the name-reveal email follows the giver's last use
     return m
 
 
@@ -56,8 +65,11 @@ def _refund(m: MemberDoc) -> MemberDoc:
 
 
 def _keywords(text: str) -> set[str]:
-    return {word.removesuffix("s") for word in _WORDS.findall(text.casefold())
-            if len(word) >= 3 and word not in _COMMON}
+    """Words worth matching. Chinese has no spaces, so it counts in two-character pieces."""
+    found = {word.removesuffix("s") for word in _WORDS.findall(CJK.sub(" ", text).casefold())
+             if len(word) >= 3 and word not in _COMMON}
+    found.update(run[i:i + 2] for run in cjk_runs(text) for i in range(len(run) - 1))
+    return found - _COMMON_ZH
 
 
 # When the model didn't answer, Lofi says why first (the question didn't count), then shares
@@ -68,16 +80,33 @@ NO_MODEL_LINES = {
     lofi_llm.FAILED: ("Lofi couldn't think that one through, so this question didn't count.",
                       "Try asking again."),
 }
+NO_MODEL_LINES_ZH = {
+    lofi_llm.OUT_FOR_TODAY: ("Lofi 今天的脑力用完啦，这个问题不算次数。", "明天再来问吧！"),
+    lofi_llm.FAILED: ("Lofi 没想明白这个问题，这次不算次数。", "再问一次试试？"),
+}
+BLOCKED_ANSWER = "Lofi can share gift clues. Try asking about their hobbies or style."
+BLOCKED_ANSWER_ZH = "Lofi 只能分享送礼线索哦。试试问问 ta 的爱好或风格？"
 
 
-def template_answer(prof: Profile, question: str, identity: list[str], why: str) -> str:
+def template_answer(prof: Profile, question: str, identity: list[str], why: str,
+                    lang: Lang = EN) -> str:
     """Share a relevant safe clue, or say the saved profile doesn't answer the question.
-    `why` is why the model didn't answer (lofi_llm.SAVING, OUT_FOR_TODAY or FAILED)."""
+    `why` is why the model didn't answer (lofi_llm.SAVING, OUT_FOR_TODAY or FAILED).
+    In Chinese the clues also come from the Chinese notes, when the profile has them."""
     keywords = _keywords(question)
-    clues = [note for note in (*prof.hints, *prof.traits, prof.summary)
-             if clean_answer({"answer": note}, identity)]
+    notes = (*prof.hints, *prof.traits, prof.summary)
+    if lang == ZH:
+        notes = (*prof.hints_zh, *([prof.summary_zh] if prof.summary_zh else []), *notes)
+    clues = [note for note in notes if clean_answer({"answer": note}, identity)]
     best = max(clues, key=lambda note: len(keywords & _keywords(note)), default="")
-    clue = best.rstrip(".!?") if best and keywords & _keywords(best) else ""
+    clue = best.rstrip(".!?。！？") if best and keywords & _keywords(best) else ""
+    if lang == ZH:
+        if why in NO_MODEL_LINES_ZH:
+            status, next_step = NO_MODEL_LINES_ZH[why]
+            return status + (f"不过有条线索：{clue}。" if clue else next_step)
+        if clue:
+            return f"Lofi 有条线索：{clue}。"
+        return "这个 Lofi 暂时还没有线索。试试问问 ta 送礼人格里的爱好或风格？"
     if why in NO_MODEL_LINES:
         status, next_step = NO_MODEL_LINES[why]
         return f"{status} " + (f"One clue it has: {clue}." if clue else next_step)
@@ -95,19 +124,24 @@ def ask_user(prof: Profile, question: str, identity: list[str]) -> str:
                       lofi_llm.wrap_data("giver_question", question)])
 
 
-def clean_answer(data, identity: list[str]) -> str | None:
+def clean_answer(data, identity: list[str], lang: Lang = EN) -> str | None:
+    """A model answer that passes the checks, or None. For a giver using Chinese, the answer
+    must be in Chinese."""
     text = data.get("answer") if isinstance(data, dict) else None
     if not isinstance(text, str):
         return None
     text = " ".join(text.split())
-    if not text or len(text) > 300 or len(text.split()) > 40:
+    if not text or len(text) > 300 or words(text) > 40:
+        return None
+    if lang == ZH and not has_cjk(text):
         return None
     if _PRICEY.search(text) or unsafe(text, identity):
         return None
     return text
 
 
-async def ask_lofi(store, llm, clock, exchange_id: str, uid: str, question: str) -> QuestionOut:
+async def ask_lofi(store, llm, clock, exchange_id: str, uid: str, question: str,
+                   lang: Lang = EN) -> QuestionOut:
     if lofi_retired(clock):   # AISUM's keys have ended: no model call, no question counted
         raise LofiUnavailable(RETIRED_MESSAGE)
     _, _, recipient = await run_in_threadpool(load_giver, store, exchange_id, uid)
@@ -118,25 +152,26 @@ async def ask_lofi(store, llm, clock, exchange_id: str, uid: str, question: str)
         everyone = await run_in_threadpool(store.list_members, exchange_id)
         identity = sorted({word for m in everyone for word in identity_words(m.first_name, m.email)})
         giver = await run_in_threadpool(store.update_member, exchange_id, uid,
-                                        lambda e, m: _reserve(m))   # count first
+                                        lambda e, m: _reserve(m, lang))   # count first
         data, why = None, None
         blocked = unsafe(question, identity)
         if not blocked:
             data, why = await lofi_llm.ask_json_why(
-                llm, store, clock, uid, ASK_SYSTEM, ask_user(recipient.profile, question, identity),
+                llm, store, clock, uid, ASK_SYSTEM_ZH if lang == ZH else ASK_SYSTEM,
+                ask_user(recipient.profile, question, identity),
                 timeout_s=ASK_TIMEOUT_S, purpose="ask_lofi")
-        answer = clean_answer(data, identity)
+        answer = clean_answer(data, identity, lang)
         if answer is None:   # a fixed answer doesn't use up a question
             giver = await run_in_threadpool(store.update_member, exchange_id, uid,
                                             lambda e, m: _refund(m))
             if blocked:
                 log.info("lofi ask_lofi: question blocked by privacy checks")
-                answer = "Lofi can share gift clues. Try asking about their hobbies or style."
+                answer = BLOCKED_ANSWER_ZH if lang == ZH else BLOCKED_ANSWER
             else:
                 if data is not None:
                     log.info("lofi ask_lofi: model answer did not pass validation")
                 answer = template_answer(recipient.profile, question, identity,
-                                         why or lofi_llm.FAILED)
+                                         why or lofi_llm.FAILED, lang)
         return QuestionOut(answer=answer,
                            remaining=max(0, QUESTIONS_PER_GIVER - giver.questions_used))
     finally:

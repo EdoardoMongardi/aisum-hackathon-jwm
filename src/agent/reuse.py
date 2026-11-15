@@ -3,6 +3,7 @@ and skip the quiz. They still confirm the gift day, which is per exchange."""
 from __future__ import annotations
 
 from ..errors import ExchangeDrawn, NotFound
+from ..i18n import EN, Lang, remember
 from ..models import MemberDoc
 from ..schemas import MyCardOut, QuizOut
 from ..store.base import Store
@@ -29,7 +30,8 @@ def latest_card(store: Store, uid: str) -> MyCardOut | None:
     return None
 
 
-def reuse_card(store: Store, exchange_id: str, uid: str, from_exchange_id: str) -> QuizOut:
+def reuse_card(store: Store, exchange_id: str, uid: str, from_exchange_id: str,
+               lang: Lang = EN) -> QuizOut:
     ex, member = load_member(store, exchange_id, uid)
     if member.quiz.done:
         return QuizOut(question=None, card=card_for(store, member))
@@ -45,6 +47,7 @@ def reuse_card(store: Store, exchange_id: str, uid: str, from_exchange_id: str) 
         if e.status == "drawn":
             raise ExchangeDrawn("The draw already happened, so the quiz is closed.")
         m.profile, m.card_id = source.profile, source.card_id
+        remember(m, lang)   # emails follow the language they last used
         # Reusing a card still needs this exchange's gift-day check.
         m.quiz.step = questionnaire.GIFT_DAY_STEP if m.quiz.version == 2 else GIFT_DAY_STEP
         return m
@@ -52,4 +55,4 @@ def reuse_card(store: Store, exchange_id: str, uid: str, from_exchange_id: str) 
     member = store.update_member(exchange_id, uid, change)
     if member.quiz.done:
         return QuizOut(question=None, card=card_for(store, member))
-    return QuizOut(question=question(member.quiz.step, ex, member), card=None)
+    return QuizOut(question=question(member.quiz.step, ex, member, lang), card=None)

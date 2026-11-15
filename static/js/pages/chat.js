@@ -1,37 +1,79 @@
-// The face-to-face chat page: Lofi by the fire up close (his mouth moves when he asks
-// something new), a small emote over his head, progress, then the conversation below.
-import { html } from '../ui.js';
-import { BackIcon } from './campfire.js';
+// Lofi's chat, face to face. On a phone: Lofi up close at the top with a small emote by his
+// head (a question mark while he asks, a heart that pops with every pick, his happiest face when
+// a set is complete), how far along you are over the sky, then the words. On a laptop: the big
+// campfire stage on the left, with your egg in the circle and the same emotes over Lofi, and the
+// words beside it. An ember button throws a few sparks where it was tapped.
+import { html, useState } from '../ui.js';
+import { CampfireScene, Sparks, weatherFor } from '../components/index.js';
+import { eggSeats } from '../lib/campfire.js';
+import { t } from '../lib/i18n.js';
+import { BackIcon, DeskHead } from './campfire.js';
+import { useWide } from './quizstage.js';
+import { SoundButton } from './soundbtn.js';
 
-const SMILE = '/static/img/campfire/scene-smile.jpg';
-const TALK = '/static/img/campfire/scene-talk.jpg';
+const BASE = '/static/img/campfire/';
+const STAGE_LABEL = 'The campfire at night: Lofi the corgi by the fire, and your egg in the circle';
 
 const EMOTES = {
-  question: () => html`<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#B94735" stroke-width="2.6"
-    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 8.5 C8.5 6.3 10.1 5 12 5 C14 5 15.5 6.3 15.5 8.2 C15.5 10.6 12 11 12 13.6"></path><path d="M12 18.2 V18.4"></path></svg>`,
-  gift: () => html`<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#B94735" stroke-width="2"
-    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2" fill="#FFE7A3"></rect><path d="M3 10 H21"></path><path d="M12 10 V20"></path><path d="M12 10 C10.5 6.5 7 6 7 8.2 C7 10 12 10 12 10 C12 10 17 10 17 8.2 C17 6 13.5 6.5 12 10 Z"></path></svg>`,
-  heart: () => html`<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 20 C12 20 4 15 4 9.5 C4 6.9 6 5 8.4 5 C10 5 11.3 5.9 12 7.1 C12.7 5.9 14 5 15.6 5 C18 5 20 6.9 20 9.5 C20 15 12 20 12 20 Z" fill="#F08A9B"></path></svg>`,
+  question: () => html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"
+    stroke-linejoin="round"><path d="M9 9a3 3 0 1 1 4.2 2.7c-.8.4-1.2 1-1.2 1.8v.5"></path><path d="M12 17.4v.2"></path></svg>`,
+  heart: () => html`<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 20s-7.5-4.6-7.5-10.1A4.1 4.1 0 0 1 12 7.6a4.1 4.1 0 0 1 7.5 2.3C19.5 15.4 12 20 12 20z"></path></svg>`,
+  gift: () => html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+    stroke-linejoin="round"><rect x="4" y="9" width="16" height="11" rx="2"></rect><path d="M3.5 9h17M12 9v11"></path>
+    <path d="M12 9c-1.5-3.5-5-4-5-1.8C7 9 12 9 12 9s5 0 5-1.8C17 5 13.5 5.5 12 9z"></path></svg>`,
 };
 
-// total: how many questions (0 shows no progress bar, for screens that aren't a question).
-export function ChatShell({ step = 1, total = 0, label, emote = 'question', onBack, short = false, talkKey, children }) {
-  const bars = Array.from({ length: total }, (_, i) => (i + 1 < step ? 'is-done' : i + 1 === step ? 'is-now' : ''));
-  return html`<section class=${`chat-page${short ? ' chat-page--short' : ''}`}>
-    <div class="chat-hero" aria-hidden="true">
-      <img src=${SMILE} alt="" />
-      <img key=${talkKey} class="chat-hero__talk" src=${TALK} alt="" />
+// "6 of 15", "about 5 minutes" and one ember per question; or just a label on other screens
+// (in English, shown through t()).
+function Progress({ step, total, label, left }) {
+  if (!total) return html`<div class="progress"><p class="progress__label">${t(label)}</p></div>`;
+  return html`<div class="progress">
+    <p class="progress__label"><span class="sr-only">${t('Question {step} of {total}', { step, total })}</span><span
+      aria-hidden="true">${t('{step} of {total}', { step, total })}</span> ${left && html`<span class="progress__left">${left}</span>`}</p>
+    <div class="embers" aria-hidden="true">
+      ${Array.from({ length: total }, (_, i) => html`<i key=${i} class=${i + 1 < step ? 'd' : i + 1 === step ? 'n' : undefined}></i>`)}
     </div>
-    <span class="chat-emote" aria-hidden="true">${(EMOTES[emote] || EMOTES.question)()}</span>
-    <div class="chat-hud">
-      ${onBack && html`<button type="button" class="hud__home" aria-label="Back to the campfire" onClick=${onBack}><${BackIcon} /></button>`}
-      <div class="chat-hud__progress">
-        <p class="chat-hud__label">${label}</p>
-        ${total > 0 && html`<div class="chat-hud__bar" style=${`--n:${total}`} aria-hidden="true">
-          ${bars.map((c, i) => html`<span key=${i} class=${c}></span>`)}
-        </div>`}
+  </div>`;
+}
+
+// step/total: the question count (total 0 shows `label` instead). left: "about 5 minutes".
+// mood: { emote, key, joy } from useMood. joyable: this screen can make Lofi beam, so his
+// happiest picture loads early.
+export function ChatShell({ ex, step = 0, total = 0, label = '', left = '', onBack = null, mood = null,
+  joyable = false, children }) {
+  const wide = useWide();
+  const [spark, setSpark] = useState(null);
+  const emote = (mood && mood.emote) || 'question';
+  const key = mood ? mood.key : 0;
+  const joy = Boolean(mood && mood.joy);
+  // Caught on the way down, before the button's own click marks it busy.
+  function sparkle(e) {
+    const button = e.target && e.target.closest ? e.target.closest('.btn--ember, .btn-primary') : null;
+    if (!button || button.disabled) return;
+    const box = button.getBoundingClientRect();
+    const page = e.currentTarget.getBoundingClientRect();
+    setSpark((old) => ({ x: box.left - page.left + box.width / 2, y: box.top - page.top + box.height / 2, n: old ? old.n + 1 : 1 }));
+  }
+  return html`<section class=${joy ? 'lofi-chat is-joy' : 'lofi-chat'} onClickCapture=${sparkle}>
+    <div class="stars" aria-hidden="true"></div>
+    <${DeskHead} card=${ex && ex.me ? ex.me.card : null} />
+    <div class="lc-face" aria-hidden="true">
+      <img class="lc-face__img" src=${`${BASE}scene-smile.jpg`} alt="" />
+      ${(joyable || joy) && html`<img class="lc-face__img lc-face__img--joy" src=${`${BASE}scene-joy.jpg`} alt="" />`}
+      <span key=${`${emote}-${key}`} class=${emote === 'heart' ? 'emote emote--react' : 'emote'}>${(EMOTES[emote] || EMOTES.question)()}</span>
+    </div>
+    ${wide && ex && html`<div class="lc-stage">
+      <${CampfireScene} seats=${eggSeats(ex)} expression=${joy ? 'joy' : 'smile'} emote=${emote} emoteKey=${key}
+        weather=${weatherFor(ex.occasion_label)} label=${STAGE_LABEL} />
+    </div>`}
+    <div class="lc-side">
+      <div class="chat-top">
+        ${onBack && html`<button type="button" class="icon-btn" aria-label=${t('Back to the campfire')} onClick=${onBack}><${BackIcon} /></button>`}
+        <${Progress} step=${step} total=${total} label=${label} left=${left} />
+        <${SoundButton} />
       </div>
+      ${children}
     </div>
-    <div class="chat-col">${children}</div>
+    ${spark && html`<span key=${spark.n} class="lc-burst" style=${`left:${spark.x}px;top:${spark.y}px`}><${Sparks} /></span>`}
   </section>`;
 }

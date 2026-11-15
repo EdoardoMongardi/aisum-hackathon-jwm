@@ -164,8 +164,9 @@ def create_app(store=None, llm=None, mcp=None, clock=None, rng=None) -> FastAPI:
         return FileResponse(INDEX, headers={"Cache-Control": "no-cache"})
 
     @app.get("/", include_in_schema=False)
-    def landing_page():
-        return shell()
+    def landing_page(request: Request):
+        # The same app shell, plus chat-app link previews (D's cards.app_page).
+        return cards.app_page(request)
 
     @app.get("/new", include_in_schema=False)
     def new_page():

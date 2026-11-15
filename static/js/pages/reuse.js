@@ -1,10 +1,16 @@
 // Quiz reuse (P1): someone with a card from another exchange can keep it and skip the quiz.
-// They still confirm the gift day, which the quiz endpoint asks next.
+// They still confirm the gift day, which the quiz endpoint asks next. Lofi greets them with a
+// heart and shows the card he remembers, as a small paper keepsake.
 import { html, useEffect, useState } from '../ui.js';
 import { api } from '../api.js';
+import { personaName, t } from '../lib/i18n.js';
 import { Button, ErrorBox, Loading } from './shared.js';
 import { Quiz } from './quiz.js';
 import { ChatShell } from './chat.js';
+import { Paws } from './patches.js';
+import { goRow } from './quizstage.js';
+
+const GLAD = { emote: 'heart', key: 0, joy: false };
 
 export function QuizOrReuse({ ex, onDone, onEx, onBack }) {
   const id = ex.exchange_id;
@@ -40,15 +46,30 @@ export function QuizOrReuse({ ex, onDone, onEx, onBack }) {
 
   if (takeQuiz || offer === null) return html`<${Quiz} ex=${ex} onDone=${onDone} onEx=${onEx} onBack=${onBack} />`;
   if (offer === undefined) {
-    return html`<${ChatShell} label="Lofi is getting ready…" onBack=${onBack} talkKey="reuse"><${Loading} /></${ChatShell}>`;
+    return html`<${ChatShell} ex=${ex} label=${t('Chat with Lofi')} onBack=${onBack}>
+      <div class="lc-chat"><div class="q lc-wait"><${Paws} /><${Loading} text=${t('Lofi is getting ready…')} /></div></div>
+    </${ChatShell}>`;
   }
-  return html`<${ChatShell} label="Welcome back to the campfire" emote="heart" onBack=${onBack} short=${true} talkKey="reuse">
-    <div class="chat-q">
-      <p class="chat-q__text">I remember you! You're ${offer.card.persona_name} from ${offer.exchange_name}.</p>
-      <p class="chat-q__help">Keep that card and skip the questions? You'll just confirm the gift day.</p>
+  const card = offer.card;
+  const persona = personaName(card.type, card.persona_name);
+  return html`<${ChatShell} ex=${ex} label=${t('Welcome back to the campfire')} onBack=${onBack} mood=${GLAD}>
+    <div class="lc-chat">
+      <div class="q">
+        <p class="q__text">${t("I remember you! You're {persona} from {campfire}.", { persona, campfire: offer.exchange_name })}</p>
+        <p class="q__help">${t("Keep that card and skip the questions? You'll just confirm the gift day.")}</p>
+      </div>
+      <div class="answers">
+        <div class="lc-keep">
+          <span class="lc-keep__img"><img src=${card.image_url} alt="" /></span>
+          <span class="lc-keep__words">
+            <span class="lc-keep__name">${persona}</span>
+            ${card.personal_line && html`<span class="lc-keep__line">${card.personal_line}</span>`}
+          </span>
+        </div>
+        <${ErrorBox} error=${error} />
+        ${goRow(html`<${Button} onClick=${reuse} busy=${busy}>${t('Use my {persona} card', { persona })}</${Button}>`,
+          html`<button type="button" class="btn btn--quiet lc-skip" disabled=${busy} onClick=${() => setTakeQuiz(true)}>${t('Take the quiz again')}</button>`)}
+      </div>
     </div>
-    <${ErrorBox} error=${error} />
-    <${Button} onClick=${reuse} busy=${busy}>Use my ${offer.card.persona_name} card</${Button}>
-    <button type="button" class="btn-link chat-skip" disabled=${busy} onClick=${() => setTakeQuiz(true)}>Take the quiz again</button>
   </${ChatShell}>`;
 }

@@ -5,11 +5,12 @@ import { currentPath, matchRoute, onRouteChange } from './router.js';
 import { setSignInHandler } from './api.js';
 import { signOut } from './auth.js';
 import { useAuth } from './pages/hooks.js';
-import { ErrorBoundary, Link, Loading, Screen } from './pages/shared.js';
+import { ErrorBoundary, Link, Loading, Screen, Wordmark } from './pages/shared.js';
 import { SignInButton } from './pages/signin.js';
 import { NoticeLine } from './pages/notice.js';
 import { OfflineBanner } from './pages/offline.js';
 import { WrapUpBanner } from './pages/wrapup.js';
+import { startLang, t } from './lib/i18n.js';
 
 const FULL_SCREEN = ['landing', 'exchange', 'create'];
 
@@ -35,12 +36,12 @@ function LazyPage({ route }) {
     };
   }, [route.name]);
   if (!PAGES[route.name]) {
-    return html`<${Screen} title="Nothing here"><p>This link doesn't go anywhere.</p></${Screen}>`;
+    return html`<${Screen} title=${t('Nothing here')}><p>${t("This link doesn't go anywhere.")}</p></${Screen}>`;
   }
   if (failed) {
-    return html`<${Screen} title="This page didn't load" startOwn=${false}>
-      <p>Check your connection, then refresh.</p>
-      <button class="btn btn-primary" onClick=${() => window.location.reload()}>Refresh</button>
+    return html`<${Screen} title=${t("This page didn't load")} startOwn=${false}>
+      <p>${t('Check your connection, then refresh.')}</p>
+      <button class="btn btn-primary" onClick=${() => window.location.reload()}>${t('Refresh')}</button>
     </${Screen}>`;
   }
   if (!Page) return html`<${Loading} />`;
@@ -49,9 +50,9 @@ function LazyPage({ route }) {
 
 function Header({ auth }) {
   return html`<header class="top">
-    <${Link} href="/" class="brand">Corgift</${Link}>
+    <${Link} href="/" class="wordmark"><${Wordmark} /></${Link}>
     ${auth.user && html`<span class="who">${auth.user.firstName}
-      ${' '}<button class="btn-link" onClick=${() => signOut()}>Sign out</button></span>`}
+      ${' '}<button class="btn-link" onClick=${() => signOut()}>${t('Sign out')}</button></span>`}
   </header>`;
 }
 
@@ -81,12 +82,12 @@ function App() {
     ${!bare && html`<${Header} auth=${auth} />`}
     <${OfflineBanner} />
     <${WrapUpBanner} />
-    ${auth.error && html`<p class="error" role="alert">${auth.error}</p>`}
+    ${auth.error && html`<p class="error" role="alert">${t(auth.error)}</p>`}
     <main>
       <${ErrorBoundary} key=${path}>
         ${needSignIn
-          ? html`<${Screen} title="Please sign in" startOwn=${false}>
-              <p>Your sign-in ended. Sign in again to keep going.</p><${SignInButton} />
+          ? html`<${Screen} title=${t('Please sign in')} startOwn=${false}>
+              <p>${t('Your sign-in ended. Sign in again to keep going.')}</p><${SignInButton} />
             </${Screen}>`
           : html`<${LazyPage} route=${route} />`}
       </${ErrorBoundary}>
@@ -95,6 +96,9 @@ function App() {
   </div>`;
 }
 
-render(html`<${App} />`, document.getElementById('app'));
-const boot = document.getElementById('boot');
-if (boot) boot.remove();
+// The language comes first, so the first screen is already in the right words.
+startLang().finally(() => {
+  render(html`<${App} />`, document.getElementById('app'));
+  const boot = document.getElementById('boot');
+  if (boot) boot.remove();
+});

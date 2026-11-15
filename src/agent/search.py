@@ -12,6 +12,7 @@ from datetime import datetime
 from typing import Awaitable, Callable
 
 from ..catalog import Persona
+from ..i18n import EN, ZH, Lang, has_cjk
 from ..limits import lofi_retired
 from ..mcp_client import McpError
 from ..models import ExchangeDoc, Profile
@@ -111,12 +112,13 @@ def _dedupe(queries: list[str]) -> list[str]:
 
 def clean_queries(data, avoid: list[str]) -> list[str]:
     """The model's search queries, minus anything excluded or on the avoid list. Each may be
-    a string or {"q": "...", "for": "..."} (what it's for, see gifts.query_clues)."""
+    a string or {"q": "...", "for": "..."} (what it's for, see gifts.query_clues).
+    AISUM's catalog is English, so a query with Chinese in it is dropped too."""
     raw = data.get("queries") if isinstance(data, dict) else None
     if not isinstance(raw, list):
         return []
     raw = [item.get("q") if isinstance(item, dict) else item for item in raw]
-    usable = [q for q in raw if isinstance(q, str) and not is_excluded(q)
+    usable = [q for q in raw if isinstance(q, str) and not has_cjk(q) and not is_excluded(q)
               and not hits_avoid(q, avoid)]
     return _dedupe(usable)[:MAX_QUERIES]
 
@@ -327,9 +329,15 @@ def spread(ranked: list[Candidate], window: Window, n: int) -> list[Candidate]:
     return (_taking_turns(inside) + _taking_turns(outside))[:n]
 
 
-def skips_text(total: int, skips: Skips) -> str:
+def skips_text(total: int, skips: Skips, lang: Lang = EN) -> str:
     """A G8 step in plain words, from counts only (never the raw query)."""
     parts = []
+    if lang == ZH:
+        if skips.budget:
+            parts.append(f"{skips.budget} 件超出预算的")
+        if skips.blocked:
+            parts.append(f"{skips.blocked} 件在 Lofi 禁选清单上的")
+        return f"看了 {total} 件商品" + (f"，跳过了 {'和 '.join(parts)}。" if parts else "。")
     if skips.budget:
         parts.append(f"{skips.budget} outside your budget")
     if skips.blocked:

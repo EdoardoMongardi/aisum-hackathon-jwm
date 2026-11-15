@@ -1,48 +1,36 @@
-// The giver's mystery friend (H1) on a night page: their Gift Personality only, the amount
-// and due date, Lofi's summary, hints and the avoid line, then Lofi's gift ideas and
-// questions. The name appears only once the server sends it (H4).
+// The giver's mystery friend (H1): who they're gifting (their Gift Personality only, never the name
+// before the reveal), Lofi's clues and gift ideas, Ask Lofi, the name reveal (H4) and, on their own
+// gift day, the way into their gift-day reveal. On a phone it fits one screen: a deck of ideas,
+// steering chips, and Ask Lofi pinned to the bottom. On a laptop: the friend on the left, all three
+// ideas in the middle, Ask Lofi on the right. The friend's name shows only once the server sends it.
 import { html, useEffect, useState } from '../ui.js';
 import { api } from '../api.js';
-import { formatDay, formatMoment } from '../lib/dates.js';
-import { groupNote } from '../lib/campfire.js';
-import { TIERS } from '../components/index.js';
+import { personaVibe, t } from '../lib/i18n.js';
 import { ErrorBox, Loading } from './shared.js';
-import { LofiSays, NightHead } from './campfire.js';
-import { Rounds } from './rounds.js';
+import { DeskHead, NightHead } from './campfire.js';
+import { personaFor, useMeta } from './hooks.js';
+import { useWide } from './sheet.js';
+import { Clues, WhoDesk, WhoMini } from './friendcard.js';
+import { useRounds } from './rounds.js';
+import { PhoneIdeas, SavedPill, WideIdeas } from './deck.js';
+import { EarlierRounds, SavedSheet } from './saved.js';
+import { SteerSheet } from './steer.js';
 import { AskLofi } from './ask.js';
-import { NameReveal } from './namereveal.js';
-import { GiftDayReveal } from './reveal.js';
-import { EditExchange } from './edit.js';
+import { NameReveal, useNamed } from './namereveal.js';
+import { GiftDayEntry, GiftDayScreen, useGiftDay } from './reveal.js';
 
-function ShieldIcon() {
-  return html`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"
-    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 L19 6 V11 C19 15.5 16 19 12 21 C8 19 5 15.5 5 11 V6 Z"></path></svg>`;
-}
-
-function Friend({ r, ticket }) {
-  const tier = ticket ? TIERS[ticket.tier] : null;
-  return html`<section class="friend">
-    <div class="friend__img">
-      <img src=${r.persona.image_url} alt=${`${r.persona.persona_name}, your mystery friend's Gift Personality`} />
-    </div>
-    <div class="friend__info">
-      <p class="friend__kicker">${r.name ? `You're gifting ${r.name}, a` : "You're gifting a"}</p>
-      <p class="friend__name">${r.persona.persona_name}</p>
-      <div class="pills">
-        <span class=${`pill tier-chip tier-${ticket ? ticket.tier : 'classic'}`}>$${r.amount}${tier ? ` · ${tier.name}` : ''}</span>
-        <span class="pill">${formatDay(r.due_date)} · ${r.style === 'mailing' ? 'mail it' : 'in person'}</span>
-      </div>
-      <p class="friend__line">${r.name
-        ? `Their name: ${r.name}`
-        : `Their name: Lofi whispers it on ${formatMoment(r.name_reveal_at)}`}</p>
-    </div>
-  </section>`;
-}
-
-export function Recipient({ ex, onEx, onBack }) {
+export function Recipient({ ex, onBack }) {
   const id = ex.exchange_id;
+  const wide = useWide();
   const [r, setR] = useState(null);
   const [error, setError] = useState(null);
+  const [sheet, setSheet] = useState(null);         // 'saved' or 'steer'
+  const [savedRound, setSavedRound] = useState(null);
+  const [view, setView] = useState('friend');       // 'friend' or 'giftday'
+  const g = useRounds(ex);
+  const gift = useGiftDay(ex);
+  const named = useNamed(id);
+  const { meta } = useMeta();
   const load = () => {
     setError(null);
     api.get(`/api/exchanges/${id}/recipient`).then(setR, setError);
@@ -50,37 +38,70 @@ export function Recipient({ ex, onEx, onBack }) {
   useEffect(() => {
     load();
     const wake = () => {
-      if (document.visibilityState === 'visible') load();
+      if (document.visibilityState !== 'visible') return;
+      load();
+      gift.load();
     };
     document.addEventListener('visibilitychange', wake);
     return () => document.removeEventListener('visibilitychange', wake);
   }, [id]);
 
-  const head = html`<${NightHead} title="Your mystery friend" onBack=${onBack} />`;
-  if (error && !r) return html`<section class="night-page">${head}<${ErrorBox} error=${error} onRetry=${load} /></section>`;
-  if (!r) return html`<section class="night-page">${head}<${Loading} text="Lofi is fetching your mystery friend…" /></section>`;
-  const note = groupNote(ex);
-  // On a phone these groups are one list, in this order. On a laptop (laptop.css) the gift
-  // ideas get the main column, and the friend and Ask Lofi sit beside them.
-  return html`<section class="night-page recipient">
+  const go = (next) => {
+    setView(next);
+    window.scrollTo(0, 0);
+  };
+  const openSaved = (round = null) => {
+    setSavedRound(round);
+    setSheet('saved');
+  };
+  const head = html`<${NightHead} title=${t('Your mystery friend')} onBack=${onBack} aside=${wide
+    ? html`<span class="mf-head__camp">${ex.name}</span><${DeskHead} card=${ex.me.card} />`
+    : r && html`<${SavedPill} g=${g} onOpen=${() => openSaved()} />`} />`;
+  const cls = wide ? 'mf mf--wide' : 'mf';
+  if (!r) {
+    return html`<section class=${cls}><div class="stars" aria-hidden="true"></div>${head}
+      <div class="mf-wait">${error ? html`<${ErrorBox} error=${error} onRetry=${load} />` : html`<${Loading} text=${t('Lofi is fetching your mystery friend…')} />`}</div>
+    </section>`;
+  }
+
+  const ticket = ex.me.ticket;
+  const showName = Boolean(r.name) && named.seen;   // behind the reveal sheet, the name stays hidden
+  const away = view === 'giftday';                   // the friend stays mounted, so nothing is lost
+  const close = () => setSheet(null);
+  const entry = html`<${GiftDayEntry} gift=${gift} onOpen=${() => go('giftday')} />`;
+  const layers = !away && html`
+    ${sheet === 'saved' && html`<${SavedSheet} g=${g} round=${savedRound} onClose=${close} />`}
+    ${sheet === 'steer' && html`<${SteerSheet} g=${g} onClose=${close} />`}
+    ${r.name && !named.seen && html`<${NameReveal} r=${r} onDone=${named.done} />`}`;
+  const giftDay = away && html`<${GiftDayScreen} gift=${gift} onBack=${() => go('friend')} />`;
+  if (wide) {
+    const persona = personaFor(meta, r.persona.type);
+    return html`<section class=${cls} hidden=${away}>
+      <div class="stars" aria-hidden="true"></div>
+      ${head}
+      <div class="mf-cols">
+        <aside class="mf-side" aria-label=${t("Who you're gifting")}>
+          ${entry}
+          <${WhoDesk} r=${r} ticket=${ticket} named=${showName} vibe=${persona ? personaVibe(r.persona.type, persona.vibe) : ''} />
+          <${Clues} r=${r} inline=${false} />
+        </aside>
+        <${WideIdeas} g=${g} onSaved=${() => openSaved()} />
+        <aside class="mf-right" aria-label=${t('Ask Lofi')}>
+          <${AskLofi} ex=${ex} summary=${r.summary} wide=${true} />
+          <${EarlierRounds} g=${g} onOpen=${openSaved} />
+        </aside>
+      </div>
+      ${layers}
+    </section>${giftDay}`;
+  }
+  return html`<section class=${cls} hidden=${away}>
+    <div class="stars" aria-hidden="true"></div>
     ${head}
-    <${GiftDayReveal} ex=${ex} />
-    <${NameReveal} exchangeId=${id} name=${r.name} />
-    <div class="recipient__cols">
-      <div class="recipient__about">
-        <${Friend} r=${r} ticket=${ex.me.ticket} />
-        <${LofiSays} size="small">${r.summary}</${LofiSays}>
-        ${r.hints.length > 0 && html`<ul class="hint-chips hint-chips--row" aria-label="What they might like">${r.hints.map((hint, i) => html`<li key=${i}>${hint}</li>`)}</ul>`}
-        ${r.avoid.length > 0 && html`<p class="avoid-line"><${ShieldIcon} /> Please avoid: ${r.avoid.join(', ')}</p>`}
-      </div>
-      <div class="recipient__main">
-        <${Rounds} ex=${ex} />
-      </div>
-      <div class="recipient__side">
-        <${AskLofi} ex=${ex} />
-        ${note && html`<p class="night-note">${note}</p>`}
-        ${ex.is_organizer && html`<div class="night-links"><${EditExchange} ex=${ex} onEx=${onEx} /></div>`}
-      </div>
-    </div>
-  </section>`;
+    ${entry}
+    <${WhoMini} r=${r} ticket=${ticket} named=${showName} />
+    <${Clues} r=${r} inline=${true} />
+    <${PhoneIdeas} g=${g} onSay=${() => setSheet('steer')} />
+    <${AskLofi} ex=${ex} summary=${r.summary} wide=${false} />
+    ${layers}
+  </section>${giftDay}`;
 }

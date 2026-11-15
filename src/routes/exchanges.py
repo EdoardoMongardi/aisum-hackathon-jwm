@@ -7,12 +7,14 @@ from datetime import datetime, timedelta
 from fastapi import APIRouter, Depends, Request
 
 from ..auth import User, require_user
-from ..catalog import OCCASION_BY_KEY, OCCASIONS, PERSONAS, occasion_label, suggested_gift_day
+from ..catalog import (OCCASION_BY_KEY, OCCASION_ZH, OCCASIONS, PERSONAS, occasion_label,
+                       suggested_gift_day)
 from ..config import APP_URL
 from ..domain.dates import PT, check_gift_day, draws_open, local_today, valid_timezone
 from ..domain.draw import (LADDER_MULTIPLIERS, MAX_PARTICIPANTS, MIN_PARTICIPANTS,
                            ladder_tops)
-from ..errors import (ExchangeDrawn, Invalid, NotLucky, NotMember, NotOrganizer, TooLate)
+from ..errors import (ExchangeDrawn, Invalid, NotDrawn, NotLucky, NotMember, NotOrganizer, TooLate)
+from ..i18n import EN, ZH, Lang, fmt_day, get_lang, remember, with_lang
 from ..models import ExchangeDoc, MemberDoc, Vote
 from ..schemas import (CLASSIC_MAX, CLASSIC_MIN, FLOOR_MAX, FLOOR_MIN, CreateExchangeIn,
                        CreateExchangeOut, ExchangeOut, MetaOut, OccasionOut, PersonalDateIn,
@@ -85,8 +87,10 @@ def new_exchange(body: CreateExchangeIn, user: User, t: datetime) -> ExchangeDoc
         member_count=1 if body.organizer_participates else 0, created_at=t)
 
 
-def invite_text(ex: ExchangeDoc, url: str) -> str:
+def invite_text(ex: ExchangeDoc, url: str, lang: Lang = EN) -> str:
     """The ready-to-paste group-chat message (C7). It says to open the link in a browser."""
+    if lang == ZH:
+        return invite_text_zh(ex, url)
     label = occasion_label(ex.occasion, ex.custom_occasion)
     title = f'"{ex.name}"' if label == "Gift exchange" else f'"{ex.name}" ({label})'
     day = f"{ex.gift_day:%a, %b} {ex.gift_day.day}"
@@ -99,19 +103,38 @@ def invite_text(ex: ExchangeDoc, url: str) -> str:
             f"Open this link in Safari or Chrome, not inside WeChat or Instagram: {url}")
 
 
+def invite_text_zh(ex: ExchangeDoc, url: str) -> str:
+    """The invite for a group chat that reads Chinese. A custom occasion stays as typed."""
+    if ex.occasion == "custom":
+        label = (ex.custom_occasion or "").strip()
+    else:
+        label = OCCASION_ZH[ex.occasion]
+    theme = f"主题：{label}。" if label else ""
+    if ex.budget_mode == "lucky":
+        budget = (f"每人抽一张 ${ex.floor} 到 ${ex.tops['chill']} 的礼物签，"
+                  "大家都想玩大点的话还能更高。")
+    else:
+        budget = f"每人送 ${ex.classic_amount} 的礼物。"
+    return (f"🎁 来 Corgift 加入我们的礼物交换“{ex.name}”吧！{theme}"
+            f"送礼日：{fmt_day(ex.gift_day, ZH)}。{budget}\n"
+            f"请用 Safari 或 Chrome 打开，不要在微信里直接打开：{url}")
+
+
 @router.post("/api/exchanges", response_model=CreateExchangeOut)
 def create_exchange(body: CreateExchangeIn, request: Request,
                     user: User = Depends(require_user)):
-    st, t = store(request), now(request)
+    st, t, lang = store(request), now(request), get_lang(request)
     if not draws_open(t):
         raise TooLate("Corgift wraps up on Dec 3, so new exchanges are closed. Thanks for playing!")
     ex = new_exchange(body, user, t)
     st.bump_user_counter(user.uid, f"create:{t.date().isoformat()}", MAX_NEW_EXCHANGES_PER_DAY)
     organizer = MemberDoc(uid=user.uid, first_name=user.first_name, email=user.email,
-                          participates=body.organizer_participates, joined_at=t)
+                          participates=body.organizer_participates, joined_at=t, lang=lang)
     st.create_exchange(ex, organizer)
-    url = f"{APP_URL or str(request.base_url).rstrip('/')}/x/{ex.id}"
-    return CreateExchangeOut(exchange_id=ex.id, invite_url=url, invite_text=invite_text(ex, url))
+    # A Chinese creator's group chat probably reads Chinese: the link opens in Chinese too.
+    url = with_lang(f"{APP_URL or str(request.base_url).rstrip('/')}/x/{ex.id}", lang)
+    return CreateExchangeOut(exchange_id=ex.id, invite_url=url,
+                             invite_text=invite_text(ex, url, lang))
 
 
 @router.get("/api/exchanges/{exchange_id}/preview", response_model=PreviewOut)
@@ -132,12 +155,15 @@ def name_in_group(user: User, members: list[MemberDoc]) -> str:
 
 @router.post("/api/exchanges/{exchange_id}/join", response_model=ExchangeOut)
 def join(exchange_id: str, request: Request, user: User = Depends(require_user)):
-    """Join, or come back: joining twice returns the same membership (A6)."""
-    st = store(request)
+    """Join, or come back: joining twice returns the same membership (A6). Either way the
+    member's language follows X-Lang, so their emails match how they last used Corgift."""
+    st, lang = store(request), get_lang(request)
     name = name_in_group(user, st.list_members(exchange_id))
     member = MemberDoc(uid=user.uid, first_name=name, email=user.email,
-                       joined_at=now(request))
-    st.join(exchange_id, member, MAX_PARTICIPANTS)
+                       joined_at=now(request), lang=lang)
+    _, joined = st.join(exchange_id, member, MAX_PARTICIPANTS)
+    if joined.lang != lang:     # came back in the other language: one small write
+        st.update_member(exchange_id, user.uid, lambda ex, m: remember(m, lang))
     return exchange_view(st, exchange_id, user.uid)
 
 
@@ -232,9 +258,28 @@ def names_revealed(ex: ExchangeDoc, members: list[MemberDoc], t: datetime) -> bo
         them = by_uid.get(giver.recipient_uid or "")
         if giver.in_draw and them is not None:
             due = due_date(ex.gift_day, them.personal_date)
-            if name_reveal_at(due, ex.style, ex.timezone, ex.drawn_at) <= t:
+            if name_reveal_at(due, ex.style, ex.timezone, ex.drawn_at, ex.names_revealed_at) <= t:
                 return True
     return False
+
+
+@router.post("/api/exchanges/{exchange_id}/reveal-names", response_model=ExchangeOut)
+def reveal_names(exchange_id: str, request: Request, user: User = Depends(require_user)):
+    """The host shows every giver their recipient's name now, instead of on the usual morning.
+    Optional, for a group too curious to wait. Can't be undone; asking twice changes nothing."""
+    t = now(request)
+
+    def change(ex: ExchangeDoc) -> ExchangeDoc:
+        if ex.organizer_uid != user.uid:
+            raise NotOrganizer("Only the organizer can reveal the names.")
+        if ex.status != "drawn":
+            raise NotDrawn("Draw the names first.")
+        if ex.names_revealed_at is not None:
+            return ex
+        return ex.model_copy(update={"names_revealed_at": t})
+    st = store(request)
+    st.update_exchange(exchange_id, change)
+    return exchange_view(st, exchange_id, user.uid)
 
 
 @router.patch("/api/exchanges/{exchange_id}", response_model=ExchangeOut)

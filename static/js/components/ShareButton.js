@@ -1,6 +1,7 @@
 import { html, useEffect, useMemo, useState } from '../ui.js';
 import { track } from './track.js';
 import { MOUSE } from '../lib/pointer.js';
+import { t } from '../lib/i18n.js';
 
 async function copyText(text) {
   try {
@@ -54,34 +55,35 @@ export function ShareButton({ blob, url, text, filename = 'corgift.jpg', kind = 
     try {
       if (file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
         await navigator.share({ files: [file], text: message });
-        setMsg('Shared!');
+        setMsg(t('Shared!'));
         track(kind === 'reveal' ? 'reveal_picture_shared' : 'card_shared');
         return;
       }
       if (!preview) throw new Error('Picture is not ready');
       download(preview, filename);
-      setMsg('Saved to your downloads.');
+      setMsg(t('Saved to your downloads.'));
       track(kind === 'reveal' ? 'reveal_picture_saved' : 'card_saved');
     } catch (e) {
       if (e && e.name === 'AbortError') return;   // they closed the share sheet
-      setMsg(`Sharing didn’t work here. ${MOUSE ? 'Right-click' : 'Press and hold'} the picture below to save it.`);
+      setMsg(MOUSE ? t('Sharing didn’t work here. Right-click the picture below to save it.')
+        : t('Sharing didn’t work here. Press and hold the picture below to save it.'));
     }
   }
 
   async function onCopy() {
-    setMsg((await copyText(url)) ? 'Link copied.' : `Copy this link: ${url}`);
+    setMsg((await copyText(url)) ? t('Link copied.') : t('Copy this link: {url}', { url }));
   }
 
   return html`
     <div class="share">
       <button type="button" class="btn btn--primary" disabled=${!blob} onClick=${onShare}>
-        ${blob ? 'Save or share' : 'Getting your picture ready…'}</button>
-      ${url ? html`<button type="button" class="btn btn--ghost" onClick=${onCopy}>Copy link</button>` : null}
+        ${blob ? t('Save or share') : t('Getting your picture ready…')}</button>
+      ${url ? html`<button type="button" class="btn btn--ghost" onClick=${onCopy}>${t('Copy link')}</button>` : null}
       <p class="share__msg" aria-live="polite">${msg}</p>
       ${preview
         ? html`<figure class="share__preview">
-            <img src=${preview} alt="Your picture, ready to save" />
-            <figcaption>Or ${MOUSE ? 'right-click' : 'press and hold'} the picture to save it.</figcaption>
+            <img src=${preview} alt=${t('Your picture, ready to save')} />
+            <figcaption>${MOUSE ? t('Or right-click the picture to save it.') : t('Or press and hold the picture to save it.')}</figcaption>
           </figure>`
         : null}
     </div>`;

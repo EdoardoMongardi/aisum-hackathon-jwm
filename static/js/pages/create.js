@@ -6,11 +6,12 @@ import { track } from '../components/track.js';
 import { api } from '../api.js';
 import { todayISO } from '../lib/dates.js';
 import { checkCreate, limitsFrom, toCreateBody } from '../lib/forms.js';
+import { t } from '../lib/i18n.js';
 import { nextOccasion } from '../lib/occasions.js';
 import { useAuth, useMeta } from './hooks.js';
 import { Button, ErrorBox, Link, Loading } from './shared.js';
 import { SignInButton } from './signin.js';
-import { BackIcon, LofiSays, NightHead } from './campfire.js';
+import { BackIcon, DeskHead, NightHead, Says } from './campfire.js';
 import { BudgetStep, LastStep, OccasionStep } from './createsteps.js';
 import { InviteScreen } from './invite.js';
 
@@ -25,7 +26,7 @@ function zone() {
 const START = { name: '', occasion: '', custom: '', gift_day: '', style: 'in_person', mode: 'lucky',
   floor: '20', classic: '30', takesPart: true, tops: null };   // tops null: the suggested ones
 
-// What Lofi asks on each step, and the form fields that step checks.
+// What Lofi asks on each step (in English, shown through t()), and the form fields that step checks.
 const STEPS = [
   { says: "Let's light a campfire! What's the occasion, and what shall we call it?",
     keys: ['name', 'occasion', 'custom', 'gift_day'] },
@@ -35,13 +36,12 @@ const STEPS = [
 
 function StepsHead({ step }) {
   return html`<header class="setup-head">
-    <${Link} href="/" class="night-head__back" aria-label="Back to my campfires"><${BackIcon} /></${Link}>
+    <${Link} href="/" class="icon-btn" aria-label=${t('Back to my campfires')}><${BackIcon} /></${Link}>
     <div class="setup-head__main">
-      <h1>Light a campfire</h1>
-      <div class="setup-steps">
-        ${STEPS.map((_, i) => html`<span key=${i} class=${i < step ? 'is-done' : i === step ? 'is-now' : ''}></span>`)}
-        <em>Step ${step + 1} of ${STEPS.length}</em>
-      </div>
+      <h1 class="night-head__title">${t('Light a campfire')}</h1>
+      <div class="setup-head__steps"><span class="steps3" aria-hidden="true">
+        ${STEPS.map((_, i) => html`<i key=${i} class=${i < step ? 'd' : i === step ? 'n' : ''}></i>`)}
+      </span>${t('Step {n} of {total}', { n: step + 1, total: STEPS.length })}</div>
     </div>
   </header>`;
 }
@@ -66,9 +66,11 @@ export function CreatePage() {
 
   if (!auth.ready) return html`<${Loading} />`;
   if (!auth.user) {
-    return html`<section class="night-page">
-      <${NightHead} title="Light a campfire" />
-      <${LofiSays}>Sign in first, so I know who's lighting the campfire.</${LofiSays}>
+    return html`<section class="night-page setup">
+      <${DeskHead} />
+      <div class="stars"></div>
+      <${NightHead} title=${t('Light a campfire')} />
+      <${Says}>${t("Sign in first, so I know who's lighting the campfire.")}</${Says}>
       <${SignInButton} />
     </section>`;
   }
@@ -113,17 +115,19 @@ export function CreatePage() {
 
   const last = step === STEPS.length - 1;
   return html`<form class="night-page setup" onSubmit=${submit} novalidate>
+    <${DeskHead} />
+    <div class="stars"></div>
     <${StepsHead} step=${step} />
-    <${LofiSays}>${STEPS[step].says}</${LofiSays}>
+    <${Says}>${t(STEPS[step].says)}</${Says}>
     ${step === 0 && html`<${OccasionStep} f=${f} set=${set} meta=${meta} today=${today} show=${show} />`}
     ${step === 1 && html`<${BudgetStep} f=${f} set=${set} meta=${meta} limits=${limits} errors=${errors} show=${show} />`}
     ${last && html`<${LastStep} f=${f} set=${set} today=${today} zone=${zone()} />`}
     <${ErrorBox} error=${error} />
     <div class="setup-nav">
-      ${step > 0 && html`<button type="button" class="btn" onClick=${() => go(step - 1)}>Back</button>`}
+      ${step > 0 && html`<button type="button" class="btn btn--glass" onClick=${() => go(step - 1)}>${t('Back')}</button>`}
       ${last
-        ? html`<${Button} busy=${busy} busyText="Lighting the fire…">Light the campfire</${Button}>`
-        : html`<button type="submit" class="btn btn-primary">Next</button>`}
+        ? html`<${Button} busy=${busy} busyText=${t('Lighting the fire…')}>${t('Light the campfire')}</${Button}>`
+        : html`<button type="submit" class="btn btn-primary">${t('Next')}</button>`}
     </div>
   </form>`;
 }

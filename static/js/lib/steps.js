@@ -1,6 +1,9 @@
 // Which screen a member sees on /x/{id}, and who has finished. The server's state decides;
 // `local` holds only what the server doesn't track on this phone: chatting with Lofi right
-// now, a card just made, changing the budget pick, the hatching seen, a ticket scratched.
+// now, a card just made, changing the budget pick, the hatching seen, a ticket tearing off, a
+// ticket scratched.
+import { t } from './i18n.js';
+
 export function pickStep(ex, local = {}) {
   const me = ex.me;
   if (ex.status !== 'drawn') {
@@ -18,7 +21,8 @@ export function pickStep(ex, local = {}) {
   // Everyone's eggs hatch together, once per phone; later the back arrow returns here.
   if (!local.revealSeen || local.atFire) return 'reveal';
   const tickets = ex.ladder != null && ex.ladder !== 'classic';
-  if (tickets && !me.ticket) return 'pile';
+  // While your ticket's stub tears off, stay on the pile even once the server has your ticket.
+  if (tickets && (!me.ticket || local.tearing)) return 'pile';
   if (tickets && !local.scratched) return 'scratch';
   return 'recipient';
 }
@@ -28,11 +32,13 @@ export function isFinished(ex, m) {
   return Boolean(m.quiz_done && (ex.budget.mode !== 'lucky' || m.voted));
 }
 
+const MISSING = { 'vote quiz': 'needs vote and quiz', vote: 'needs vote', quiz: 'needs quiz', '': 'ready' };
+
 export function missingText(ex, m) {
   const parts = [];
   if (ex.budget.mode === 'lucky' && !m.voted) parts.push('vote');
   if (!m.quiz_done) parts.push('quiz');
-  return parts.length ? `needs ${parts.join(' and ')}` : 'ready';
+  return t(MISSING[parts.join(' ')]);
 }
 
 // Members taking part in the draw. An organizer who opted out is left out.

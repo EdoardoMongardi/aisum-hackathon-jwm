@@ -121,7 +121,8 @@ def exchange_out(ex: ExchangeDoc, members: list[MemberDoc], tickets: list[Ticket
         tickets_left=sum(1 for t in tickets if t.holder_uid is None) if lucky_drawn else None,
         draw_amount=ex.draw_amount,
         circle=circle_out(ex, people),
-        me=my_state)
+        me=my_state,
+        names_revealed_early=ex.names_revealed_at is not None)
 
 
 def exchange_view(st: Store, exchange_id: str, uid: str) -> ExchangeOut:
@@ -139,7 +140,9 @@ def exchange_view(st: Store, exchange_id: str, uid: str) -> ExchangeOut:
 # The giver's view of their mystery recipient (Task A7).
 from datetime import datetime  # noqa: E402
 
+from .catalog import AVOID_ZH  # noqa: E402
 from .domain.dates import name_reveal_at  # noqa: E402
+from .i18n import EN, ZH, Lang  # noqa: E402
 from .models import Profile  # noqa: E402
 from .schemas import RecipientOut  # noqa: E402
 
@@ -148,20 +151,37 @@ _NO_PROFILE = Profile(
     type=BROAD_KEYS[0], personal_line="",
     summary="Sunny and easy to please: think fun, cozy crowd-pleasers.",
     hints=["Loves a good hangout", "Into cozy things", "Happy with something fun"],
-    traits=[], avoid=[])
+    traits=[], avoid=[],
+    summary_zh="阳光又好哄：有趣、温馨的人见人爱款就对了。",
+    hints_zh=["喜欢和朋友聚一聚", "爱温馨的小东西", "有点好玩的就很开心"])
+
+
+def giver_notes(profile: Profile, lang: Lang = EN) -> tuple[str, list[str], list[str]]:
+    """Lofi's summary, hints and avoid list for the giver, in their language. The stored avoid
+    list stays English (it filters gift searches); a giver using Chinese sees its Chinese
+    labels: Lofi's fixed ones first, then the ones written with the profile, else as stored."""
+    if lang != ZH:
+        return profile.summary, profile.hints, profile.avoid
+    hints = profile.hints_zh if len(profile.hints_zh) == len(profile.hints) else profile.hints
+    labels = profile.avoid_zh
+    if len(labels) != len(profile.avoid):
+        labels = [""] * len(profile.avoid)
+    avoid = [AVOID_ZH.get(item) or label or item for item, label in zip(profile.avoid, labels)]
+    return profile.summary_zh or profile.summary, hints, avoid
 
 
 def recipient_out(ex: ExchangeDoc, giver: MemberDoc, recipient: MemberDoc,
-                  now: datetime) -> RecipientOut:
+                  now: datetime, lang: Lang = EN) -> RecipientOut:
     """Persona type, Lofi's summary, hints and avoid line, the amount and the due date.
     Never the recipient's uid, personal line, MBTI, zodiac or card. The name only once
-    the name reveal time has passed (H4)."""
+    the name reveal time has passed (H4). Lofi's notes come in the giver's `lang`."""
     profile = recipient.profile or _NO_PROFILE
     due = due_date(ex.gift_day, recipient.personal_date)
-    reveal_at = name_reveal_at(due, ex.style, ex.timezone, ex.drawn_at)
+    reveal_at = name_reveal_at(due, ex.style, ex.timezone, ex.drawn_at, ex.names_revealed_at)
+    summary, hints, avoid = giver_notes(profile, lang)
     return RecipientOut(
-        persona=persona_face(profile.type), summary=profile.summary, hints=profile.hints,
-        avoid=profile.avoid, amount=giver.amount, due_date=due, style=ex.style,
+        persona=persona_face(profile.type), summary=summary, hints=hints,
+        avoid=avoid, amount=giver.amount, due_date=due, style=ex.style,
         name=recipient.first_name if now >= reveal_at else None, name_reveal_at=reveal_at)
 
 

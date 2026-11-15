@@ -20,6 +20,7 @@ from typing import Callable
 
 from ..domain.reveals import (GiftDayMail, NameRevealMail, SealedRevealMail,
                               due_gift_day_reveals, due_name_reveals, due_wrap_up)
+from ..i18n import ZH, fmt_day, with_lang
 from ..models import OutboxDoc
 from .email import DeliveryUncertain, Mail, render
 
@@ -31,17 +32,24 @@ PER_RUN_CAP = 100            # keeps one run well inside Cloud Run's request tim
 MAX_FAILURES_IN_A_ROW = 3    # Gmail is down or refusing: stop, the next run tries again
 TIER_LABELS = {"golden": "🏆 Golden Corgi", "silver": "🥈 Silver Corgi",
                "bronze": "🥉 Bronze Corgi", "puppy": "🐾 Puppy"}
+TIER_LABELS_ZH = {"golden": "🏆 金柯基", "silver": "🥈 银柯基", "bronze": "🥉 铜柯基",
+                  "puppy": "🐾 柯基宝宝"}
+# Each email is written in its reader's language (MemberDoc.lang, stored when they join or
+# answer the quiz). Subjects never hold a name or an amount: lock screens show them.
 
 
-def _day(d: date) -> str:
-    return f"{d:%A, %B} {d.day}"
+def _day(d: date, lang: str = "en") -> str:
+    return fmt_day(d, ZH) if lang == ZH else f"{d:%A, %B} {d.day}"
 
 
-def _link(app_url: str, exchange_id: str) -> str:
-    return f"{app_url}/x/{exchange_id}"
+def _link(app_url: str, exchange_id: str, lang: str = "en") -> str:
+    """The exchange page; it opens in Chinese for a Chinese reader (?lang=zh)."""
+    return with_lang(f"{app_url}/x/{exchange_id}", lang)
 
 
 def name_mail(item: NameRevealMail, app_url: str) -> Mail:
+    if item.lang == ZH:
+        return _name_mail_zh(item, app_url)
     lines = [f"Hi {item.giver_first_name},",
              f"Your mystery recipient in “{item.exchange_name}” is {item.recipient_first_name}."]
     if item.amount is not None:
@@ -55,7 +63,28 @@ def name_mail(item: NameRevealMail, app_url: str) -> Mail:
                 subject="Lofi has your mystery recipient's name 🐾", text=text, html=page)
 
 
+def _name_mail_zh(item: NameRevealMail, app_url: str) -> Mail:
+    lines = [f"嗨，{item.giver_first_name}！",
+             f"你在“{item.exchange_name}”里的神秘好友是 {item.recipient_first_name}。"]
+    if item.amount is not None:
+        lines.append(f"你的礼物金额：${item.amount}。")
+    lines.append(f"ta 的礼物截止日：{_day(item.due_date, ZH)}。")
+    if item.after_wrap_up:
+        lines.append("Corgift 会在 12月3日 收官，所以这是 Lofi 关于这次交换的最后一封邮件。")
+    lines.append("送礼日之前要保密哦！")
+    text, page = render(lines, _link(app_url, item.exchange_id, ZH), lang=ZH)
+    return Mail(key=item.key, to=item.to, kind="name",
+                subject="Lofi 拿到你神秘好友的名字啦 🐾", text=text, html=page)
+
+
 def ready_mail(item: GiftDayMail, app_url: str) -> Mail:
+    if item.lang == ZH:
+        lines = [f"嗨，{item.first_name}！", f"“{item.exchange_name}”的送礼日到啦。",
+                 "打开 Corgift，点一下揭晓，看看是谁送你的礼物。"]
+        text, page = render(lines, _link(app_url, item.exchange_id, ZH), link_label="打开我的揭晓",
+                            lang=ZH)
+        return Mail(key=item.key, to=item.to, kind=item.kind,
+                    subject="你的送礼日揭晓准备好啦 🎁", text=text, html=page)
     lines = [f"Hi {item.first_name},",
              f"It's gift day for “{item.exchange_name}”.",
              "Open Corgift and tap “I got my gift, reveal!” to see who gave to you."]
@@ -66,6 +95,8 @@ def ready_mail(item: GiftDayMail, app_url: str) -> Mail:
 
 def sealed_mail(item: SealedRevealMail, app_url: str) -> Mail:
     due = item.due_date
+    if item.lang == ZH:
+        return _sealed_mail_zh(item, app_url)
     lines = [f"Hi {item.first_name},",
              "Corgift wraps up on Dec 3, so Lofi is sending your gift-day reveal for "
              f"“{item.exchange_name}” now, sealed.",
@@ -78,6 +109,23 @@ def sealed_mail(item: SealedRevealMail, app_url: str) -> Mail:
     text, page = render(lines, _link(app_url, item.exchange_id), sealed=sealed)
     return Mail(key=item.key, to=item.to, kind="sealed",
                 subject=f"Don't open until {due:%b} {due.day} 🎁 Your Corgift reveal",
+                text=text, html=page)
+
+
+def _sealed_mail_zh(item: SealedRevealMail, app_url: str) -> Mail:
+    due = item.due_date
+    lines = [f"嗨，{item.first_name}！",
+             f"Corgift 会在 12月3日 收官，所以 Lofi 现在就把你在“{item.exchange_name}”的"
+             "送礼日揭晓密封寄给你。",
+             f"{_day(due, ZH)}之前，先别往下滑哦。"]
+    sealed = [f"送你礼物的是 {item.giver_first_name}。"]
+    if item.tier and item.amount is not None:
+        sealed.append(f"ta 抽到了 {TIER_LABELS_ZH.get(item.tier, '')} · ${item.amount}。")
+    elif item.amount is not None:
+        sealed.append(f"ta 的礼物金额是 ${item.amount}。")
+    text, page = render(lines, _link(app_url, item.exchange_id, ZH), sealed=sealed, lang=ZH)
+    return Mail(key=item.key, to=item.to, kind="sealed",
+                subject=f"{due.month}月{due.day}日前别打开 🎁 你的 Corgift 揭晓",
                 text=text, html=page)
 
 

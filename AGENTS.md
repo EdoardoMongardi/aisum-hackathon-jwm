@@ -93,7 +93,9 @@ Owners are assigned at kickoff.
 | `src/budget.py` | `python -m src.budget`: LLM budget left | — |
 | `src/limits.py`, `tests/test_limits.py` | Lofi's daily model call limit, low-budget switch, and gift round and question caps | B |
 | `src/errors.py`, `src/models.py`, `src/schemas.py` | Error codes, stored documents, API shapes (shared contracts) | Edoardo (A) |
-| `src/catalog.py` | The 16 personas and the occasions | B (content) |
+| `src/catalog.py` | The 16 personas and the occasions, and their Chinese words (`PERSONA_ZH`, `AVOID_ZH`) | B (content) |
+| `src/i18n.py`, `tests/test_i18n.py` | The caller's language from the `X-Lang` header (English unless `zh`), kept on the member so emails follow it; Chinese dates and `?lang=zh` links. Rules and glossary: `docs/i18n.md` | Edoardo (A) |
+| `static/js/lib/i18n.js`, `static/js/i18n/`, `static/js/pages/langswitch.js`, `docs/i18n.md` | The page in English or Simplified Chinese: which language a visitor sees, `t()` keyed by the English text, the Chinese words (downloaded only for Chinese), the 中文/EN switch, and the rules and glossary every Chinese line follows | Edoardo (A) |
 | `src/domain/draw.py` | Ladder choice, tiers, ticket pile, gift loop | Edoardo (A) |
 | `src/domain/dates.py` | Due dates, name reveal and gift-day reveal times, the Dec 2/Dec 3 wrap-up times | Edoardo (A) |
 | `src/domain/draw_plan.py` | The draw as one atomic plan: rules, ladder, tiers, pile, loop | Edoardo (A) |
@@ -101,7 +103,7 @@ Owners are assigned at kickoff.
 | `src/store/` | `Store` interface; `MemoryStore` (tests, local) and `FirestoreStore` (Cloud Run) | Edoardo (A) |
 | `src/agent/__init__.py`, `src/agent/safety.py`, `src/agent/guard.py` | Lofi package, gift and text safety checks, and protection against duplicate work | B |
 | `src/agent/questionnaire.py`, `tests/test_questionnaire.py` | Version two question copy, strict scale validation, preferences, migration and privacy regressions | B/D |
-| `static/css/quiz.css`, `tests/questionnaire_ui.mjs`, `tests/questionnaire_flow.mjs`, `tests/test_questionnaire_frontend.py` | Campfire-compatible controls, retry and budget handoff regressions | C/D |
+| `static/css/quiz.css`, `static/js/pages/quizstage.js`, `quizpicks.js`, `quizscale.js`, `quizdate.js`, `patches.js`, `tests/questionnaire_ui.mjs`, `tests/questionnaire_flow.mjs`, `tests/test_questionnaire_frontend.py` | The chat with Lofi: the campfire stage on a laptop, picture choices with felt patches for the fixed answer lists, the warmth bar for 1 to 10, the gift-day step; retry and budget handoff regressions | C/D |
 | `src/agent/quiz_steps.py`, `tests/test_quiz_steps.py`, `tests/lofi_support.py` | Lofi's quiz questions, answer rules, and shared test helpers | B |
 | `src/agent/profile.py`, `tests/test_profile.py` | Lofi's Gift Personality card and notes shared with the giver | B |
 | `src/agent/quiz.py`, `tests/test_quiz.py` | Lofi's quiz progress, follow-up question, and card completion | B |
@@ -115,12 +117,13 @@ Owners are assigned at kickoff.
 | `tests/test_lofi_safety.py` | Checks Lofi's safety rules and duplicate-work guard | B |
 | `src/views.py` | Builds every exchange response and every public card (`card_out`, `shared_card_out`); the privacy rules live here | Edoardo (A) |
 | `src/routes/common.py` | Route helpers: store, clock, random, load exchange or member, new ids | Edoardo (A) |
-| `src/routes/exchanges.py` | Meta, ladders, create, preview, join, view, vote, personal date, remove, draw, organizer edits; custom ladder tops (C4) | Edoardo (A) |
+| `src/routes/exchanges.py` | Meta, ladders, create, preview, join, view, vote, personal date, remove, draw, organizer edits; custom ladder tops (C4); the host revealing every name early (`reveal-names`, `tests/test_reveal_names.py`) | Edoardo (A) |
 | `src/routes/tickets.py` | Ticket pile, picking a ticket, the mystery recipient | Edoardo (A) |
 | `src/routes/me.py` | `GET /api/me/exchanges`: the caller's exchanges | Edoardo (A) |
 | `src/routes/reveal.py` | The recipient's gift-day reveal: status and the tap | Edoardo (A) |
 | `src/routes/agent.py`, `tests/test_agent_routes.py` | Lofi's signed-in quiz, card reuse, gift-round, question, and favorites endpoints and route tests | B |
-| `src/routes/cards.py` | Public card data and the card share page | D |
+| `src/routes/cards.py` | Public card data, the card share page, and the link previews (Open Graph and X tags, English or Chinese with `?lang=zh`) for `/`, invites and cards | D |
+| `scripts/make_link_previews.py`, `static/img/og/`, `static/img/icons/` | Link-preview pictures (1200×630, English and Chinese) and app icons, drawn with Playwright | D |
 | `static/js/components/cardImage.js`, `canvasKit.js`, `brand.js`, `CardShare.js`, `ShareButton.js` | D3 browser-only image rendering and sharing; integrated through the shared component barrel | D |
 | `static/index.html`, `static/css/layout.css` | Mobile app shell, first-paint notice and page layout | C |
 | `static/js/ui.js`, `static/js/router.js`, `static/js/app.js` | Shared Preact import, routing and lazy page loading | C |
@@ -132,11 +135,13 @@ Owners are assigned at kickoff.
 | `tests/helpers.py` | API test shortcuts: create, join, vote, finish_quiz, ready_group, draw | Edoardo (A) |
 | `scripts/` | `check.sh`, `scan-secrets.sh`, guarded `deploy.sh`, `deploy_env.py` serializer | Shared; D owns deploy |
 | `scripts/smoke_lofi.py` | Manual check of one real personality profile and gift round, requires `--yes` | B |
-| `static/css/theme.css`, `static/img/`, `tests/test_images.py` | D1 theme tokens, locally served Nunito and Inter fonts (with their licenses) and persona/mascot images | D |
-| `static/js/components/`, `static/css/components.css`, `static/dev.html`, `scripts/preview_components.py` | D2 visual components and isolated preview; production UI module belongs to C | D |
-| `static/css/campfire.css`, `static/img/campfire/`, `static/img/lofi-sitting.jpg`, `static/js/components/CampfireScene.js`, `static/js/lib/campfire.js` | The campfire redesign: the night scene with 16 grass seats (eggs that crack before the draw, everyone's faces after), Lofi's expressions, and the words for each seat | Edoardo (A) |
-| `static/js/pages/campfire.js`, `intro.js`, `chat.js`, `roster.js`, `homeart.js`, `createsteps.js` | Campfire pages: the HUD and Lofi's dialog, the welcome, the face-to-face chat, who's here and invites, Home's drawings, the 3 setup steps | Edoardo (A) |
-| `static/css/laptop.css`, `static/js/lib/pointer.js` | The laptop and desktop layout (900px and wider): the scene or Lofi beside the dialog, gift ideas beside the friend and Ask Lofi, hover effects; `MOUSE` switches "tap" and "finger" wording to click and mouse | Edoardo (A) |
+| `static/css/theme.css`, `static/img/`, `tests/test_images.py` | D1 theme tokens (the Moon & Ember colors, and the older ones the team page still uses), locally served Fraunces, Instrument Sans, Nunito and Inter fonts (with their licenses) and persona/mascot images | D |
+| `static/js/components/`, `static/css/components.css`, `static/dev.html`, `scripts/preview_components.py` | D2 visual components and isolated preview (the Gift Personality card that tilts, the ticket fan, the big scratch ticket, `medals.js` for the tier medals); production UI module belongs to C | D |
+| `static/css/campfire.css`, `static/img/campfire/`, `static/img/lofi-sitting.jpg`, `static/js/components/CampfireScene.js`, `static/js/lib/campfire.js` | The campfire in the Moon & Ember look: the night scene with 16 grass seats measured to the rings (eggs that crack before the draw, everyone's faces after), Lofi's expressions and moving mouth, embers and the occasion's weather, the Hatch, and the words for each seat | Edoardo (A) |
+| `static/js/pages/campfire.js`, `icons.js`, `typer.js`, `progress.js`, `intro.js`, `chat.js`, `roster.js`, `homeart.js`, `createsteps.js` | Campfire pages: the top bar, Lofi's voice panel and portrait, the tool row, the laptop header; line icons; Lofi's line typing out and your egg landing; who just finished (toast and rolling count); the welcome, the face-to-face chat, who's here and invites, Home's rows, the 3 setup steps | Edoardo (A) |
+| `static/js/lib/sound.js`, `static/js/lib/music.js`, `static/js/pages/soundbtn.js` | Sound, off until someone turns it on (remembered per device): Lofi's campfire music loop and about 25 short effects, all made live with Web Audio (no audio files); it starts only on a tap or key press, rests in a hidden tab, and the music code downloads only once sound is on; the speaker button at the end of each header | Edoardo (A) |
+| `static/css/friend.css`, `static/js/pages/deck.js`, `steer.js`, `saved.js`, `sheet.js`, `friendcard.js`, `revealpic.js` | The mystery friend on one screen: the gift deck (save or pass), the Saved sheet and earlier rounds, one-tap chips for the next round, Ask Lofi as a bottom bar and sheet, the name reveal and the gift-day screen; three columns on a laptop | C |
+| `static/css/laptop.css`, `static/js/lib/pointer.js` | The laptop and desktop layout (900px and wider): the header row, the campfire as a big stage beside Lofi's column, Home and setup in the same frame, hover effects; `MOUSE` switches "tap" and "finger" wording to click and mouse | Edoardo (A) |
 | `src/team_stats.py`, `src/routes/team.py`, `tests/test_team_stats.py` | `GET /api/team/stats` for `TEAM_EMAILS` only (set it in `.env` before deploying, or nobody gets in): sign-ins from the Firebase sign-in list, how far people get, campfires, the LLM budget and its hourly spend notes. Counts and times only, team accounts left out | Edoardo (A) |
 | `static/team.html`, `static/js/team/`, `static/css/team.css` | `/team`, the team's stats page: the score, sign-ins over the window, drop-off steps, campfires and the budget; its own page, so the app's router stays as it is | Edoardo (A) |
 | `src/notify/email.py`, `tests/test_email.py` | D7 email templates and lazy Gmail sender | D |

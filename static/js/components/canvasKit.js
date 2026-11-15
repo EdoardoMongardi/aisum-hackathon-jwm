@@ -4,7 +4,8 @@ export const COLORS = {
   bg: '#FAF8F5', surface: '#FFFFFF', ink: '#242423', inkSoft: '#5F5E59',
   accent: '#B94735', corgiSoft: '#F9D9B8', line: '#E5E2DC',
 };
-export const FONT = '"Inter", ui-rounded, system-ui, sans-serif';
+// Chinese letters come from the Chinese fonts after the Latin ones; English text never reaches them.
+export const FONT = '"Inter", ui-rounded, system-ui, "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif';
 
 // Waits for the heading font (at most 1.5 s), so pictures don't use a fallback font.
 export async function fontsReady() {
@@ -57,15 +58,29 @@ export function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
+// Chinese has no spaces and may break between any two characters, so each Chinese character is a
+// piece of its own, glued to the one before. A closing mark (，。！？” and the like) never starts a
+// line: it hangs at the end of the line before.
+const CJK = '\u3000-\u303f\u3400-\u9fff\uf900-\ufaff\uff00-\uffef';
+const PIECE = new RegExp(`[${CJK}]|[^${CJK}]+`, 'g');
+const NO_START = /^[，。！？、；：）》」』”’…—～]/;
+
+function pieces(text) {
+  const out = [];   // [piece, glued]: a glued piece follows the one before without a space
+  for (const word of String(text || '').split(/\s+/).filter(Boolean)) {
+    word.match(PIECE).forEach((piece, i) => out.push([piece, i > 0]));
+  }
+  return out;
+}
+
 // Draws text in lines that fit maxWidth, at most maxLines (the last one ends with …).
 // Returns the baseline of the last line drawn.
 export function wrapText(ctx, text, x, y, maxWidth, lineHeight, maxLines = 3) {
-  const words = String(text || '').split(/\s+/).filter(Boolean);
   const lines = [];
   let line = '';
-  for (const word of words) {
-    const next = line ? `${line} ${word}` : word;
-    if (ctx.measureText(next).width <= maxWidth) { line = next; continue; }
+  for (const [word, glued] of pieces(text)) {
+    const next = line ? `${line}${glued ? '' : ' '}${word}` : word;
+    if (ctx.measureText(next).width <= maxWidth || (line && glued && NO_START.test(word))) { line = next; continue; }
     if (line) { lines.push(line); line = ''; }
     for (const char of Array.from(word)) {
       if (line && ctx.measureText(line + char).width > maxWidth) { lines.push(line); line = ''; }

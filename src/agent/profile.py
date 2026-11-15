@@ -7,21 +7,25 @@ import secrets
 
 from starlette.concurrency import run_in_threadpool
 
-from ..catalog import PERSONA_BY_KEY, PERSONAS, Persona
+from ..catalog import PERSONA_BY_KEY, PERSONA_ZH, PERSONAS, Persona
+from ..i18n import EN, ZH, ZH_STYLE, Lang, has_cjk
 from ..models import CardDoc, ExchangeDoc, MemberDoc, Profile
 from ..schemas import SharedCardOut
 from ..views import shared_card_out
 from . import llm as lofi_llm
 from . import questionnaire
 from .guard import Busy
-from .quiz_steps import (FRIENDS_TYPES, MBTI, OBSESSIONS, SATURDAY_TYPES, TOTAL, ZODIAC)
+from .quiz_steps import (FRIENDS_TYPES, MBTI, OBSESSIONS, OBSESSIONS_ZH, SATURDAY_TYPES, TOTAL,
+                         ZODIAC)
 from .safety import AVOID_TRIGGERS, copies_raw, identity_words, scrub, scrub_answer, unsafe
 
 ID_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"
 FINALIZE_TIMEOUT_S = 20
 FINALIZE_BUSY = Busy()
 GENDER_TRAITS = {"Woman": "womenswear", "Man": "menswear"}
-NOTHING = {"no", "none", "nope", "nothing", "n/a", "na", "nah", "-", "not really", "nothing really"}
+ZH_LINE_MAX = 36   # characters in a Chinese card line: about the room 15 English words take
+NOTHING = {"no", "none", "nope", "nothing", "n/a", "na", "nah", "-", "not really", "nothing really",
+           "没有", "无", "没", "没什么", "都行", "都可以"}
 
 PERSONAL_LINES = {
     "golden_retriever": "Brings the fun, the snacks and the good vibes everywhere.",
@@ -40,6 +44,25 @@ PERSONAL_LINES = {
     "academic_weapon": "Color-coded notes and a top-of-the-curve glow.",
     "skincare_era": "Ten steps, zero shortcuts, all glow.",
     "smells_expensive": "Effortlessly put-together, and you can tell from across the room.",
+}
+
+PERSONAL_LINES_ZH = {
+    "golden_retriever": "走到哪儿都自带快乐、零食和好心情。",
+    "black_cat": "群里话不多，但一辈子靠得住。",
+    "certified_chill": "零压力，舒适感拉满，一年四季都是卫衣季。",
+    "treat_yo_self": "小小奢侈，大大快乐，绝不内疚。",
+    "main_character": "走到哪儿都是一场戏，主角永远是 ta。",
+    "snack_goblin": "每种心情都有对应的零食，还愿意分享。大部分时候。",
+    "let_them_cook": "开火，放歌，人人都能吃饱。",
+    "iced_coffee_era": "全靠冰美式和一腔热情续命。",
+    "gym_rat": "自律上头，练腿日从不缺席。",
+    "gorpcore": "穿得像要登顶，其实是去上课。",
+    "ball_knowledge": "比分、数据、八卦，全都门儿清。",
+    "final_boss": "从没输过，从不慌张，永远想再来一局。",
+    "gadget_goblin": "只要能充电，ta 永远第一个排队。",
+    "academic_weapon": "彩色笔记加持，自带学霸光环。",
+    "skincare_era": "十步护肤从不偷懒，皮肤好到发光。",
+    "smells_expensive": "随手一搭就很精致，高级感隔老远都闻得到。",
 }
 
 FINAL_SYSTEM = (
@@ -65,6 +88,11 @@ FINAL_SYSTEM = (
     + lofi_llm.DATA_RULE
     + '\nReply with JSON only: {"type": "...", "personal_line": "...", "summary": "...", '
     '"hints": ["...", "...", "..."], "traits": ["..."], "avoid": ["..."]}')
+# Added in Chinese. The English notes stay: Lofi's searches, questions and filters read them.
+FINAL_SYSTEM_ZH = (
+    f'\nChinese: write personal_line in {ZH_STYLE}. Also add "summary_zh", "hints_zh" (3) and '
+    '"avoid_zh" (one per avoid item, same order): summary, hints and avoid in that Chinese. '
+    "Every other field stays English.")
 
 
 def card_for(store, member: MemberDoc | None) -> SharedCardOut | None:
@@ -131,7 +159,8 @@ def rule_based_type(ans: dict) -> str:
 
 def rule_based_avoid(text) -> list[str]:
     """The fixed version of the avoid line. Unclear answers play safe: no edible or scented gifts."""
-    if not isinstance(text, str) or text.strip().lower().strip(".!") in NOTHING or not text.strip():
+    if (not isinstance(text, str) or not text.strip()
+            or text.strip().lower().strip(".!。！") in NOTHING):
         return []
     low = text.lower()
     out = []
@@ -151,11 +180,25 @@ def template_notes(persona: Persona, interests: list[str]) -> tuple[str, list[st
     return summary, [f"Gift lane: {lane}.", f"Vibe check: {vibe}.", third]
 
 
+def template_notes_zh(key: str, interests: list[str]) -> tuple[str, list[str]]:
+    """template_notes in Chinese, for a giver who reads Chinese. `interests` are Chinese words."""
+    _, vibe, lane = PERSONA_ZH[key]
+    short, _, examples = lane.partition("：")
+    summary = f"{vibe}。Lofi 觉得{short}准能送到 ta 心坎上。"
+    third = ("喜欢" + "、".join(interests[:3]) + "。") if interests else \
+        "任何让 ta 觉得“这是专门为我挑的”的东西。"
+    return summary, [f"礼物方向：{short}" + (f"（{examples}）" if examples else "") + "。",
+                     f"气质速览：{vibe}。", third]
+
+
 def rule_based(ans: dict) -> dict:
     key = rule_based_type(ans)
-    summary, hints = template_notes(PERSONA_BY_KEY[key], [c.lower() for c in obsession_chips(ans)])
+    chips = obsession_chips(ans)
+    summary, hints = template_notes(PERSONA_BY_KEY[key], [c.lower() for c in chips])
+    summary_zh, hints_zh = template_notes_zh(key, [OBSESSIONS_ZH.get(c, c) for c in chips])
     return {"type": key, "personal_line": PERSONAL_LINES[key], "summary": summary,
-            "hints": hints, "traits": chip_traits(ans), "avoid": rule_based_avoid(ans.get(7))}
+            "hints": hints, "traits": chip_traits(ans), "avoid": rule_based_avoid(ans.get(7)),
+            "summary_zh": summary_zh, "hints_zh": hints_zh}
 
 
 def _text(value, max_len: int) -> str | None:
@@ -174,7 +217,8 @@ def _text_list(value, max_items: int, max_len: int) -> list[str] | None:
 
 
 def shape_model_profile(data) -> dict | None:
-    """The model's answer, strictly checked. None sends the quiz to the rule-based version."""
+    """The model's answer, strictly checked. None sends the quiz to the rule-based version.
+    The Chinese notes are optional: a bad one is dropped, and make_safe uses a template."""
     if not isinstance(data, dict):
         return None
     key = data.get("type")
@@ -182,7 +226,8 @@ def shape_model_profile(data) -> dict | None:
         return None
     line, summary = _text(data.get("personal_line"), 120), _text(data.get("summary"), 320)
     hints = data.get("hints")
-    if not line or len(line.split()) > 15 or not summary:
+    # A Chinese card line too long for the card only loses itself (_add_chinese), not the profile.
+    if not line or (len(line.split()) > 15 and not has_cjk(line)) or not summary:
         return None
     if not isinstance(hints, list) or len(hints) != 3:
         return None
@@ -190,8 +235,20 @@ def shape_model_profile(data) -> dict | None:
     traits, avoid = _text_list(data.get("traits"), 8, 40), _text_list(data.get("avoid"), 6, 40)
     if not all(hints) or traits is None or avoid is None:
         return None
+    hints_zh = data.get("hints_zh")
+    hints_zh = [_text(h, 120) for h in hints_zh] if isinstance(hints_zh, list) else []
     return {"type": key, "personal_line": line, "summary": summary, "hints": hints,
-            "traits": traits, "avoid": avoid}
+            "traits": traits, "avoid": avoid, "summary_zh": _text(data.get("summary_zh"), 320),
+            "hints_zh": hints_zh if len(hints_zh) == 3 and all(hints_zh) else None,
+            "avoid_zh": _avoid_pairs(data.get("avoid"), data.get("avoid_zh"))}
+
+
+def _avoid_pairs(avoid, avoid_zh) -> dict[str, str]:
+    """English avoid item -> its Chinese label, when the model gave one per item, in order."""
+    if not isinstance(avoid, list) or not isinstance(avoid_zh, list) or len(avoid) != len(avoid_zh):
+        return {}
+    pairs = ((_text(en, 40), _text(zh, 40)) for en, zh in zip(avoid, avoid_zh))
+    return {en: zh for en, zh in pairs if en and zh}
 
 
 def _avoid_clash(type_key: str, avoid: list[str]) -> str:
@@ -204,14 +261,15 @@ def _avoid_clash(type_key: str, avoid: list[str]) -> str:
     return type_key
 
 
-def make_safe(draft: dict, ans: dict, identity: list[str]) -> Profile:
-    """Code checks on every line, whoever wrote it (H2, K5): bad lines become templates."""
+def make_safe(draft: dict, ans: dict, identity: list[str], lang: Lang = EN) -> Profile:
+    """Code checks on every line, whoever wrote it (H2, K5): bad lines become templates.
+    In Chinese the card line is Chinese and the giver's notes gain Chinese copies."""
     raw = raw_texts(ans)
 
     def ok(text: str) -> bool:
         return not unsafe(text, identity) and not copies_raw(text, raw)
 
-    avoid = [a for a in draft["avoid"] if ok(a) and "allerg" not in a.lower()]
+    avoid = [a for a in draft["avoid"] if ok(a) and "allerg" not in a.lower() and "过敏" not in a]
     raw_avoid = ans.get(7)
     if not avoid or (isinstance(raw_avoid, str) and any(
         term in raw_avoid.lower() for triggers in AVOID_TRIGGERS.values() for term in triggers
@@ -232,15 +290,38 @@ def make_safe(draft: dict, ans: dict, identity: list[str]) -> Profile:
         if t and t not in traits and ok(t):
             traits.append(t)
     badges = _as_list(ans.get(1))
-    return Profile(type=key, mbti=next((b for b in badges if b in MBTI), None),
+    prof = Profile(type=key, mbti=next((b for b in badges if b in MBTI), None),
                    zodiac=next((b for b in badges if b in ZODIAC), None), personal_line=line,
                    summary=summary, hints=hints, traits=traits[:7], avoid=avoid)
+    if lang == ZH:
+        _add_chinese(prof, draft if same else {}, ok,
+                     [OBSESSIONS_ZH.get(c, c) for c in obsession_chips(ans)])
+    return prof
+
+
+def _add_chinese(prof: Profile, draft: dict, ok, interests: list[str]) -> None:
+    """The Chinese card line and the giver's Chinese notes, under the same checks. A line that
+    isn't actually Chinese, or fails a check, becomes its Chinese template."""
+    def fine(text) -> bool:
+        return isinstance(text, str) and has_cjk(text) and "过敏" not in text and ok(text)
+
+    t_summary, t_hints = template_notes_zh(prof.type, interests)
+    line = draft.get("personal_line")
+    fits = isinstance(line, str) and len(line) <= ZH_LINE_MAX
+    prof.personal_line = line if fits and fine(line) else PERSONAL_LINES_ZH[prof.type]
+    summary = draft.get("summary_zh")
+    prof.summary_zh = summary if fine(summary) else t_summary
+    hints = draft.get("hints_zh") or [None] * 3
+    prof.hints_zh = [h if fine(h) else t for h, t in zip(hints, t_hints)]
+    labels = draft.get("avoid_zh") or {}
+    prof.avoid_zh = [labels[a] if fine(labels.get(a)) else "" for a in prof.avoid]
 
 
 def revised_fallback(ans):
     preferences = questionnaire.preferences(ans)
-    interests = [v.lower() for v in ans.get(1, []) or []
-                 if v in questionnaire.INTERESTS and v != "Something else"]
+    picked = [v for v in ans.get(1, []) or []
+              if v in questionnaire.INTERESTS and v != "Something else"]
+    interests = [v.lower() for v in picked]
     # Broad character cues only; a hobby chip never decides the entire card.
     key = "golden_retriever"
     if type(ans.get(6)) is int and ans[6] >= 8:
@@ -250,15 +331,23 @@ def revised_fallback(ans):
     elif type(ans.get(4)) is int and ans[4] <= 3:
         key = "certified_chill"
     summary, hints = template_notes(PERSONA_BY_KEY[key], interests)
+    summary_zh, hints_zh = template_notes_zh(key, [questionnaire.INTERESTS_ZH[v] for v in picked])
     if preferences:
         summary = "Their preferences lean toward " + ", ".join(preferences[:3]) + "."
         hints = [f"Consider {v}." for v in preferences[:3]]
         hints += ["Stay close to their stated interests."] * (3-len(hints))
+        leanings = [questionnaire.PREFERENCES_ZH.get(v, v) for v in preferences[:3]]
+        summary_zh = "ta 的偏好更接近：" + "、".join(leanings) + "。"
+        hints_zh = [f"可以往“{v}”这个方向挑。" for v in leanings]
+        hints_zh += ["贴近 ta 说过的兴趣就好。"] * (3 - len(hints_zh))
     return {"type": key, "personal_line": PERSONAL_LINES[key], "summary": summary,
-            "hints": hints, "traits": interests[:3] + preferences[:3], "avoid": []}
+            "hints": hints, "traits": interests[:3] + preferences[:3], "avoid": [],
+            "summary_zh": summary_zh, "hints_zh": hints_zh}
 
 
-async def build_profile(store, llm, clock, member: MemberDoc) -> Profile:
+async def build_profile(store, llm, clock, member: MemberDoc, lang: Lang = EN) -> Profile:
+    """The profile from the saved answers. In Chinese (`lang`), the card line is Chinese and
+    the giver's notes also get Chinese copies; type, traits and avoid always stay English."""
     ans = answers(member)
     identity = identity_words(member.first_name, member.email)
     revised = member.quiz.version == 2
@@ -282,12 +371,15 @@ async def build_profile(store, llm, clock, member: MemberDoc) -> Profile:
                 "Only explicitly stated interests may justify a specialized persona. "
                 "Summarize safe usage context and preferences in summary, hints and traits. "
                 "Explicit exclusions always override other evidence.")
+        if lang == ZH:
+            system += FINAL_SYSTEM_ZH
         data = await lofi_llm.ask_json(
             llm, store, clock, member.uid, system, lofi_llm.wrap_data("quiz_answers", items),
             timeout_s=FINALIZE_TIMEOUT_S, purpose="quiz_finalize")
         draft = shape_model_profile(data)
     fallback = revised_fallback(ans) if revised else rule_based(ans)
-    prof = make_safe(draft or fallback, safe_ans, identity)
+    prof = make_safe(draft or fallback, safe_ans, identity, lang)
+    labels = dict(zip(prof.avoid, prof.avoid_zh))
     if revised:
         mandatory = [questionnaire.AVOID_MAP[v] for v in ans.get(14, []) or []
                      if v in questionnaire.AVOID_MAP]
@@ -296,6 +388,11 @@ async def build_profile(store, llm, clock, member: MemberDoc) -> Profile:
         if key != prof.type:
             prof.type, prof.personal_line = key, PERSONAL_LINES[key]
             prof.summary, prof.hints = template_notes(PERSONA_BY_KEY[key], [])
+            if lang == ZH:
+                prof.personal_line = PERSONAL_LINES_ZH[key]
+                prof.summary_zh, prof.hints_zh = template_notes_zh(key, [])
+    if lang == ZH:
+        prof.avoid_zh = [labels.get(a, "") for a in prof.avoid]   # still lined up with avoid
     return prof
 
 
@@ -307,8 +404,9 @@ def _finish(m: MemberDoc, prof: Profile, card_id: str) -> MemberDoc:
     return m
 
 
-async def finalize(store, llm, clock, ex: ExchangeDoc, member: MemberDoc) -> SharedCardOut | None:
-    """Write the profile and card once. Repeats and double taps get the same card."""
+async def finalize(store, llm, clock, ex: ExchangeDoc, member: MemberDoc,
+                   lang: Lang = EN) -> SharedCardOut | None:
+    """Write the profile and card once, in `lang`. Repeats and double taps get the same card."""
     key = (ex.id, member.uid)
     if not FINALIZE_BUSY.try_start(key):
         await FINALIZE_BUSY.wait(key)
@@ -321,7 +419,7 @@ async def finalize(store, llm, clock, ex: ExchangeDoc, member: MemberDoc) -> Sha
         if fresh.profile and fresh.card_id:   # a reused card (P1, Task B15): nothing new to write
             prof, card_id = fresh.profile, fresh.card_id
         else:
-            prof = await build_profile(store, llm, clock, fresh)
+            prof = await build_profile(store, llm, clock, fresh, lang)
             card = CardDoc(card_id=new_card_id(), type=prof.type, mbti=prof.mbti,
                            zodiac=prof.zodiac, personal_line=prof.personal_line,
                            created_at=clock())

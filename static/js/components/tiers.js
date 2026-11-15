@@ -1,3 +1,6 @@
+import { tierName } from '../lib/i18n.js';
+
+// English names and lines; tierName/tierLine (lib/i18n.js) give the Chinese.
 export const TIERS = {
   golden: { emoji: '🏆', name: 'Golden Corgi', line: "Someone's getting spoiled" },
   silver: { emoji: '🥈', name: 'Silver Corgi', line: 'Big generous energy' },
@@ -7,7 +10,7 @@ export const TIERS = {
 
 export function tierLabel(tier) {
   const t = TIERS[tier];
-  return t ? `${t.emoji} ${t.name}` : '';
+  return t ? `${t.emoji} ${tierName(tier, t.name)}` : '';
 }
 
 export function money(n) {

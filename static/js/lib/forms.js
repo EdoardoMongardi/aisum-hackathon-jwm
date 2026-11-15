@@ -1,6 +1,7 @@
 // Rules for the create form. The server checks the same ones (src/schemas.py); these give
 // instant feedback. Limits come from GET /api/meta.
 import { addDays, daysBetween } from './dates.js';
+import { t } from './i18n.js';
 
 export const WRAP_UP_DAY = '2026-12-03';
 export const TOP_MAX = 1500;   // the highest ladder top, the same as TOP_MAX in src/schemas.py
@@ -22,7 +23,8 @@ export function checkTops(floor, tops) {
   for (const name of LADDERS) {
     const text = String(tops[name] ?? '').trim();
     if (!/^\d+$/.test(text) || Number(text) <= below || Number(text) > TOP_MAX) {
-      return `Each top is a whole-dollar amount above the one before it (the floor is $${floor}), up to $${TOP_MAX}.`;
+      return t('Each top is a whole-dollar amount above the one before it (the floor is ${floor}), up to ${max}.',
+        { floor, max: TOP_MAX });
     }
     below = Number(text);
   }
@@ -33,21 +35,21 @@ export function checkTops(floor, tops) {
 export function checkCreate(f, today, limits) {
   const errors = {};
   const name = f.name.trim();
-  if (!name) errors.name = 'Give your exchange a name.';
-  else if (name.length > 60) errors.name = 'Keep the name to 60 characters.';
-  if (!f.occasion) errors.occasion = 'Pick an occasion.';
-  if (f.occasion === 'custom' && f.custom.trim().length > 40) errors.custom = 'Keep it to 40 characters.';
-  if (!f.gift_day) errors.gift_day = 'Pick a gift day.';
-  else if (f.gift_day < addDays(today, 1)) errors.gift_day = 'Pick a gift day from tomorrow on.';
+  if (!name) errors.name = t('Give your exchange a name.');
+  else if (name.length > 60) errors.name = t('Keep the name to 60 characters.');
+  if (!f.occasion) errors.occasion = t('Pick an occasion.');
+  if (f.occasion === 'custom' && f.custom.trim().length > 40) errors.custom = t('Keep it to 40 characters.');
+  if (!f.gift_day) errors.gift_day = t('Pick a gift day.');
+  else if (f.gift_day < addDays(today, 1)) errors.gift_day = t('Pick a gift day from tomorrow on.');
   if (f.mode === 'lucky' && !wholeIn(f.floor, limits.floorMin, limits.floorMax)) {
-    errors.floor = `Pick a whole-dollar floor from $${limits.floorMin} to $${limits.floorMax}.`;
+    errors.floor = t('Pick a whole-dollar floor from ${min} to ${max}.', { min: limits.floorMin, max: limits.floorMax });
   }
   if (f.mode === 'lucky' && f.tops && !errors.floor) {
     const problem = checkTops(f.floor, f.tops);
     if (problem) errors.tops = problem;
   }
   if (f.mode === 'classic' && !wholeIn(f.classic, limits.classicMin, limits.classicMax)) {
-    errors.classic = `Pick a whole-dollar amount from $${limits.classicMin} to $${limits.classicMax}.`;
+    errors.classic = t('Pick a whole-dollar amount from ${min} to ${max}.', { min: limits.classicMin, max: limits.classicMax });
   }
   return errors;
 }
@@ -57,8 +59,8 @@ export function createWarnings(f, today) {
   const out = [];
   if (!f.gift_day || f.gift_day <= today) return out;
   const days = daysBetween(today, f.gift_day);
-  if (days < (f.style === 'mailing' ? 10 : 5)) out.push('Heads up: online orders may not arrive in time.');
-  if (f.gift_day > WRAP_UP_DAY) out.push('Corgift wraps up Dec 3: draw by Dec 2 so Lofi can pick gifts.');
+  if (days < (f.style === 'mailing' ? 10 : 5)) out.push(t('Heads up: online orders may not arrive in time.'));
+  if (f.gift_day > WRAP_UP_DAY) out.push(t('Corgift wraps up Dec 3: draw by Dec 2 so Lofi can pick gifts.'));
   return out;
 }
 

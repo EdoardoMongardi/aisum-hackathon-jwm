@@ -4,9 +4,10 @@
 //   sees in the member list: started the chat, answered the budget question, finished.
 // - After the draw, faces come from `circle`, a sorted list tied to no one, and take seats in
 //   a different order than the eggs did, so no face sits where a known egg sat.
+import { isZh, personaName, t } from './i18n.js';
 import { MOUSE } from './pointer.js';
 import { isFinished, participants } from './steps.js';
-import { groupResult, tiersLine } from './ladders.js';
+import { classicAmount, groupResult, ladderLabel, tiersLine } from './ladders.js';
 
 export const SEATS = 16;
 // Eggs fill seats in join order: the front first, then around, Lofi's head and feet last.
@@ -56,55 +57,79 @@ export function figureSeats(ex) {
     const [mine] = faces.splice(at, 1);
     const myIndex = participants(ex).findIndex((m) => m.is_me);
     mySeat = EGG_SEATS[Math.max(0, myIndex)];
-    seats[mySeat] = { kind: 'face', img: mine.image_url, name: mine.persona_name, mine: true };
+    seats[mySeat] = { kind: 'face', img: mine.image_url, name: personaName(mine.type, mine.persona_name), mine: true };
   }
   const free = FIGURE_SEATS.filter((s) => s !== mySeat);
   faces.slice(0, free.length).forEach((f, i) => {
-    seats[free[i]] = { kind: 'face', img: f.image_url, name: f.persona_name, mine: false };
+    seats[free[i]] = { kind: 'face', img: f.image_url, name: personaName(f.type, f.persona_name), mine: false };
   });
   return seats;
 }
 
-// "Sam", "Sam and Ben", "Sam, Ben and Ana"
+// "Sam", "Sam and Ben", "Sam, Ben and Ana" (Chinese: "Sam、Ben 和 Ana")
 export function nameList(names) {
   if (names.length < 2) return names.join('');
-  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+  const zh = isZh();
+  return `${names.slice(0, -1).join(zh ? '、' : ', ')}${zh ? ' 和 ' : ' and '}${names[names.length - 1]}`;
 }
 
-// Who the group is still waiting for, gently, from the member list's own flags.
+// A short list without "and": "host, you" (Chinese: "发起人、你").
+export const listOf = (items) => items.join(isZh() ? '、' : ', ');
+
+// Sentences one after another: a space between them in English, none in Chinese.
+export const sentences = (...parts) => parts.filter(Boolean).join(isZh() ? '' : ' ');
+
+// Who the group is still waiting for, gently, from the member list's own flags:
+// STILL[how many are chatting][how many haven't started], each '', 'one' or 'many'.
+const STILL = {
+  '': { '': '', one: "{b} hasn't started yet.", many: "{b} haven't started yet." },
+  one: { '': '{a} is still chatting with me.', one: "{a} is still chatting with me, and {b} hasn't started yet.",
+    many: "{a} is still chatting with me, and {b} haven't started yet." },
+  many: { '': '{a} are still chatting with me.', one: "{a} are still chatting with me, and {b} hasn't started yet.",
+    many: "{a} are still chatting with me, and {b} haven't started yet." },
+};
+const howMany = (list) => (list.length === 0 ? '' : list.length === 1 ? 'one' : 'many');
+
 export function stillGoing(ex) {
   const others = participants(ex).filter((m) => !m.is_me && !isFinished(ex, m));
   const begun = (m) => m.quiz_started || m.quiz_done || m.voted;
   const chatting = others.filter(begun).map((m) => m.first_name);
   const notYet = others.filter((m) => !begun(m)).map((m) => m.first_name);
-  const parts = [];
-  if (chatting.length) parts.push(`${nameList(chatting)} ${chatting.length === 1 ? 'is' : 'are'} still chatting with me`);
-  if (notYet.length) parts.push(`${nameList(notYet)} ${notYet.length === 1 ? "hasn't" : "haven't"} started yet`);
-  return parts.length ? `${parts.join(', and ')}.` : '';
+  const line = STILL[howMany(chatting)][howMany(notYet)];
+  return line ? t(line, { a: nameList(chatting), b: nameList(notYet) }) : '';
 }
 
 // When a giver learns the name (A3): the morning of the gift day in person, a week before
 // when mailing, and Dec 3 at the latest, when Corgift wraps up.
-export function nameRevealWords(ex) {
-  if (ex.gift_day > '2026-12-03') return 'until Dec 3';
-  return ex.style === 'mailing' ? 'until a week before the gift day' : 'until the morning of the gift day';
-}
+const revealWhen = (ex) => (ex.gift_day > '2026-12-03' ? 'late' : ex.style === 'mailing' ? 'mailing' : 'in_person');
+const REVEAL_WORDS = { late: 'until Dec 3', mailing: 'until a week before the gift day',
+  in_person: 'until the morning of the gift day' };
+export const nameRevealWords = (ex) => t(REVEAL_WORDS[revealWhen(ex)]);
 
 // Lofi's welcome, one line per tap of Next, and his expression for each line.
 export const INTRO_FACES = ['wave', 'talk', 'bow', 'talk2', 'joy', 'talk'];
+const SECRET = {
+  late: "After that, I'll help you find something lovely for your mystery friend. Their name stays a secret until Dec 3.",
+  mailing: "After that, I'll help you find something lovely for your mystery friend. Their name stays a secret "
+    + 'until a week before the gift day.',
+  in_person: "After that, I'll help you find something lovely for your mystery friend. Their name stays a secret "
+    + 'until the morning of the gift day.',
+};
 
 export function introLines(ex) {
-  const host = ex.is_organizer ? 'you start' : `${ex.organizer_first_name} starts`;
   return [
-    "Welcome to the campfire! See the golden egg that just popped up on the grass? That's you.",
-    "Here's how it goes. Everyone has a cozy little chat with me, and I find their Gift Personality.",
-    `As we chat, your egg starts to crack. Once everyone's done, ${host} the draw and all the eggs hatch together!`,
+    t("Welcome to the campfire! See the golden egg that just popped up on the grass? That's you."),
+    t("Here's how it goes. Everyone has a cozy little chat with me, and I find their Gift Personality."),
+    ex.is_organizer
+      ? t("As we chat, your egg starts to crack. Once everyone's done, you start the draw and all the eggs hatch together!")
+      : t("As we chat, your egg starts to crack. Once everyone's done, {name} starts the draw and all the eggs hatch together!",
+        { name: ex.organizer_first_name }),
     ex.budget.mode === 'lucky'
-      ? 'Then I hand out the gift tickets. You pick one and scratch it to see your gift budget.'
-      : `Then everyone gives the same: $${ex.budget.classic_amount}. Simple and sweet.`,
-    `After that, I'll help you find something lovely for your mystery friend. Their name stays a secret ${nameRevealWords(ex)}.`,
-    "Shall we have our chat now? A few little scenarios, and a few things only you can tell me. "
-      + "About five minutes, no right answers, and you can skip anything you like.",
+      ? t('Then I hand out the gift tickets. You pick one and scratch it to see your gift budget.')
+      : t('Then everyone gives the same: ${amount}. Simple and sweet.', { amount: ex.budget.classic_amount }),
+    t(SECRET[revealWhen(ex)]),
+    t('Shall we have our chat now? A few little scenarios, and a few things only you can tell me. '
+      + 'About five minutes, no right answers, and you can skip anything you like.'),
   ];
 }
 
@@ -112,8 +137,41 @@ export function introLines(ex) {
 export function drawLine(ex) {
   const line = groupResult(ex);
   if (!line || ex.ladder === 'classic' || !ex.tiers || !ex.tiers.length) return line;
-  const amounts = ex.tiers.map((t) => t.amount);
-  return `${line}: gifts from $${Math.min(...amounts)} up to $${Math.max(...amounts)}`;
+  const amounts = ex.tiers.map((x) => x.amount);
+  return t('{result}: gifts from ${low} up to ${high}', { result: line, low: Math.min(...amounts), high: Math.max(...amounts) });
+}
+
+// The same result as a heading and the sentence under it: ["Your group went Spicy",
+// "Gifts from $20 up to $100."], or ["Your group went Classic", "Everyone gives $30."].
+export function drawParts(ex) {
+  if (!ex.ladder) return [null, ''];
+  if (ex.ladder === 'classic') {
+    return [t('Your group went {ladder}', { ladder: ladderLabel('classic') }),
+      t('Everyone gives ${amount}.', { amount: classicAmount(ex) })];
+  }
+  const amounts = (ex.tiers || []).map((x) => x.amount);
+  if (!amounts.length) return [groupResult(ex), ''];
+  return [groupResult(ex), t('Gifts from ${low} up to ${high}.', { low: Math.min(...amounts), high: Math.max(...amounts) })];
+}
+
+// What Lofi says after the draw to someone who isn't in it.
+const OBSERVER = {
+  host: {
+    tickets: "Everyone hatched, and the draw is done! You're organizing this one without taking part, so sit back "
+      + 'by the fire while everyone picks their tickets and shops.',
+    flat: "Everyone hatched, and the draw is done! You're organizing this one without taking part, so sit back "
+      + 'by the fire while everyone shops for their mystery friend.',
+  },
+  out: {
+    tickets: "Everyone hatched, and the draw is done! You're not in this draw, so sit back by the fire while "
+      + 'everyone picks their tickets and shops.',
+    flat: "Everyone hatched, and the draw is done! You're not in this draw, so sit back by the fire while "
+      + 'everyone shops for their mystery friend.',
+  },
+};
+export function observerLine(ex) {
+  const tickets = ex.ladder != null && ex.ladder !== 'classic';
+  return t(OBSERVER[ex.is_organizer ? 'host' : 'out'][tickets ? 'tickets' : 'flat']);
 }
 
 // "Your group went Spicy · 1 × $100 · 2 × $45 · 3 tickets left"
@@ -132,6 +190,10 @@ const TIER_CHEERS = {
 };
 
 export function scratchLine(ticket, revealed) {
-  if (!revealed) return `Your very own gift ticket! Scratch it with your ${MOUSE ? 'mouse' : 'finger'} to see your gift budget.`;
-  return TIER_CHEERS[ticket.tier] || `You're giving $${ticket.amount}. Simple and sweet.`;
+  if (!revealed) {
+    return MOUSE ? t('Your very own gift ticket! Scratch it with your mouse to see your gift budget.')
+      : t('Your very own gift ticket! Scratch it with your finger to see your gift budget.');
+  }
+  const cheer = TIER_CHEERS[ticket.tier];
+  return cheer ? t(cheer) : t("You're giving ${amount}. Simple and sweet.", { amount: ticket.amount });
 }

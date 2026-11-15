@@ -5,6 +5,7 @@ import { html, useCallback, useEffect, useRef, useState } from '../ui.js';
 import { track } from '../components/track.js';
 import { api } from '../api.js';
 import { pickStep } from '../lib/steps.js';
+import { t } from '../lib/i18n.js';
 import { readFlag, useAuth, usePolling, writeFlag } from './hooks.js';
 import { ErrorBox, Loading } from './shared.js';
 import { Closed } from './closed.js';
@@ -28,7 +29,7 @@ export function ExchangePage({ id }) {
   const [closed, setClosed] = useState(null);   // not_found | removed | drawn | full
   const [error, setError] = useState(null);
   const [local, setLocal] = useState({ chatting: false, changingVote: false, cardJustMade: null, justJoined: false,
-    atFire: false, scratched: readFlag(scratchKey), revealSeen: readFlag(hatchKey) });
+    atFire: false, tearing: false, scratched: readFlag(scratchKey), revealSeen: readFlag(hatchKey) });
   const wasMember = useRef(false);
   const seq = useRef(0);   // newer answers win over older polls
   const set = (patch) => setLocal((old) => ({ ...old, ...patch }));
@@ -125,15 +126,15 @@ export function ExchangePage({ id }) {
     }} />`,
     waiting: () => html`<${WaitingView} ex=${ex} onEx=${accept} onChangeVote=${() => set({ changingVote: true })} />`,
     observer: () => html`<${ObserverView} ex=${ex} onEx=${accept} />`,
-    reveal: () => html`<${RevealView} ex=${ex} again=${local.revealSeen} scratched=${local.scratched}
+    reveal: () => html`<${RevealView} ex=${ex} again=${local.revealSeen} scratched=${local.scratched} onEx=${accept}
       onDone=${() => { writeFlag(hatchKey); set({ revealSeen: true, atFire: false }); window.scrollTo(0, 0); }} />`,
-    pile: () => html`<${PileView} ex=${ex} reload=${reload} />`,
+    pile: () => html`<${PileView} ex=${ex} reload=${reload} onTearing=${(on) => set({ tearing: on })} />`,
     scratch: () => html`<${Scratch} ex=${ex} onBack=${toFire}
       onDone=${() => { writeFlag(scratchKey); set({ scratched: true }); window.scrollTo(0, 0); }} />`,
     recipient: () => html`<${Recipient} ex=${ex} onEx=${accept} onBack=${toFire} />`,
   };
   return html`<div class="exchange">
-    ${error && html`<p class="notice-soft" role="status">Reconnecting…</p>`}
+    ${error && html`<p class="notice-soft" role="status">${t('Reconnecting…')}</p>`}
     ${views[step]()}
   </div>`;
 }

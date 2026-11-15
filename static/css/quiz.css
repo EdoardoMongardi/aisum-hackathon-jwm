@@ -1,31 +1,251 @@
-/* Questionnaire additions, in the campfire's own vocabulary: raised felt buttons, golden
-   when chosen, the gold focus ring from theme.css, and the small print under each box. */
-.questionnaire-ui { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
-.questionnaire-ui .quiz-title { margin: 0 0 var(--space-2); font-size: var(--text-sm); color: var(--ink-soft); }
-.questionnaire-ui .chat-history { display: flex; flex-direction: column; }
-.questionnaire-ui .quiz-input { gap: var(--space-3); }
-.questionnaire-ui .chip { min-height: var(--tap); }
-.questionnaire-ui .quiz-answer-label { font-size: var(--text-sm); font-weight: 800; }
-.questionnaire-ui textarea { resize: vertical; min-height: 96px; }
-.questionnaire-ui .notice-line { margin: 0; font-size: 11px; line-height: 1.4; }
-.questionnaire-ui .chat-skip { margin-top: -4px; }
+/* Lofi's chat, Moon & Ember. On a phone: Lofi up close at the top with an emote by his head,
+   how far along you are over the sky, then the chat bubbles, the question and the answers. On a
+   laptop: the campfire stage on the left and the same words beside it. Picture choices wear
+   felt patches; the 1 to 10 scenarios are a warmth bar. Everything is scoped to .lofi-chat, and
+   cqw sizes follow the 390-wide phone design. */
 
-/* 1-10 scenarios: the two ends, then ten numbers like the setup steppers' buttons */
-.questionnaire-ui .quiz-scale-ends { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-4); }
-.questionnaire-ui .quiz-scale-ends p { margin: 0; font-size: var(--text-sm); color: var(--ink-soft); }
-.questionnaire-ui .quiz-scale-ends p:last-child { text-align: right; }
-.questionnaire-ui .quiz-rating-group { margin-top: 0; }
-.questionnaire-ui .quiz-ratings { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
-.questionnaire-ui .quiz-rating { position: relative; display: grid; place-items: center; min-height: var(--tap);
-  border-radius: 16px; background: #FFFFFF; color: var(--ink); cursor: pointer;
-  font: 900 17px/1 var(--font-display); font-variant-numeric: tabular-nums;
-  box-shadow: inset 0 0 0 2px #E6D3BE, 0 3px 0 #E6D3BE; -webkit-tap-highlight-color: transparent; }
-.questionnaire-ui .quiz-rating input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0;
-  opacity: 0; cursor: pointer; }
-.questionnaire-ui .quiz-rating:active { transform: translateY(2px); }
-.questionnaire-ui .quiz-rating.is-selected { background: var(--gold-paper);
-  box-shadow: inset 0 0 0 3px var(--gold), 0 3px 0 var(--gold-deep); }
-.questionnaire-ui .quiz-rating:has(input:focus-visible) { outline: 3px solid var(--gold); outline-offset: 2px; }
-.questionnaire-ui .quiz-rating:has(input:disabled) { opacity: .55; cursor: default; }
-.questionnaire-ui .quiz-scale .chip { align-self: flex-start; background: #FFFFFF; }
-.questionnaire-ui .quiz-scale .chip.chip-on { background: var(--gold-paper); }
+.lofi-chat { position: relative; min-height: 100vh; min-height: 100svh; padding-bottom: calc(28px + env(safe-area-inset-bottom));
+  background: var(--midnight); color: var(--moonlight); }
+.lofi-chat > .stars { display: none; }
+.lofi-chat :where(p) { margin: 0; }
+
+/* ---------- Lofi up close, fading into the night ---------- */
+.lofi-chat .lc-face { position: relative; height: 64.615cqw; overflow: hidden; }
+.lofi-chat .lc-face__img { position: absolute; display: block; max-width: none; width: 166.667cqw; height: 166.667cqw;
+  left: -43.59cqw; top: -46.667cqw;
+  -webkit-mask-image: linear-gradient(#000 45%, rgba(0, 0, 0, .4) 57%, transparent 66%);
+  mask-image: linear-gradient(#000 45%, rgba(0, 0, 0, .4) 57%, transparent 66%); }
+.lofi-chat .lc-face__img--joy { opacity: 0; transition: opacity .35s ease; }
+.lofi-chat.is-joy .lc-face__img--joy { opacity: 1; }
+.lofi-chat .emote { position: absolute; z-index: 4; left: 78.462cqw; top: 25.641cqw; display: grid; place-items: center;
+  width: 40px; height: 40px; border-radius: 50%; background: var(--paper); color: var(--ribbon);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, .4); }
+.lofi-chat .emote svg { width: 22px; height: 22px; }
+.lofi-chat .emote--react { animation: emoteIn .5s cubic-bezier(.3, 1.6, .5, 1) both; }
+
+/* ---------- back, and how far along, over the sky ---------- */
+.lofi-chat .chat-top { position: absolute; z-index: 5; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 12px;
+  padding: 14px 16px; }
+.lofi-chat .chat-top::before { content: ""; position: absolute; inset: 0 0 -30px 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(rgba(8, 11, 34, .7), rgba(8, 11, 34, 0)); }
+.lofi-chat .progress { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.lofi-chat .progress__label { font: 600 12.5px/1 var(--ui); color: var(--moonlight); }
+.lofi-chat .progress__left { color: var(--haze); font-weight: 500; }
+.lofi-chat .embers { display: flex; align-items: center; gap: 5px; }
+.lofi-chat .embers i { display: block; flex: none; width: 7px; height: 7px; border-radius: 50%; background: rgba(242, 240, 250, .24); }
+.lofi-chat .embers i.d { background: var(--ember); box-shadow: 0 0 8px var(--ember-glow); }
+.lofi-chat .embers i.n { width: 18px; border-radius: 4px; background: var(--moonlight); }
+
+/* ---------- the chat: your last answer, Lofi's question ---------- */
+.lofi-chat .lc-chat { position: relative; z-index: 3; display: flex; flex-direction: column; }
+.lofi-chat .history { display: flex; flex-direction: column; gap: 6px; margin-top: -44px; padding: 0 16px 14px; }
+.lofi-chat .bub { max-width: 84%; margin: 0; padding: 8px 12px; border-radius: 16px; font: 500 13px/1.4 var(--ui);
+  white-space: pre-wrap; overflow-wrap: anywhere; }
+.lofi-chat .bub--lofi { align-self: flex-start; color: var(--haze); background: rgba(255, 255, 255, .05); border-bottom-left-radius: 5px; }
+.lofi-chat .bub--me { align-self: flex-end; color: #FFE2B0; background: rgba(255, 181, 71, .13); border-bottom-right-radius: 5px; }
+.lofi-chat .just-you { display: inline-flex; align-items: center; gap: 6px; width: fit-content; padding: 5px 10px 5px 8px;
+  border-radius: 999px; background: rgba(255, 181, 71, .14); box-shadow: inset 0 0 0 1px rgba(255, 181, 71, .5);
+  color: var(--ember-hi); font: 600 12px/1 var(--ui); white-space: nowrap; }
+.lofi-chat .just-you svg { width: 14px; height: 14px; flex: none; }
+.lofi-chat .bub .just-you { display: flex; margin-bottom: 6px; padding: 4px 8px 4px 6px; font-size: 11px; }
+.lofi-chat .bub .just-you svg { width: 12px; height: 12px; }
+.lofi-chat .lc-thinking { display: flex; align-items: center; gap: 9px; animation: fadeIn .25s ease both; }
+
+.lofi-chat .q { position: relative; margin-top: -30px; padding: 0 20px; }
+.lofi-chat .history + .q { margin-top: 6px; }
+.lofi-chat .q > .just-you { margin-bottom: 10px; }
+.lofi-chat .q__title { margin-bottom: 8px; font: 600 13px/1.2 var(--ui); color: var(--ember-hi); }
+.lofi-chat .q__text { font: 450 24px/1.27 var(--voice); font-variation-settings: "SOFT" 100, "WONK" 0; letter-spacing: -.01em;
+  text-wrap: balance; overflow-wrap: anywhere; }
+.lofi-chat .q__help { margin-top: 10px; font: 500 14px/1.45 var(--ui); color: var(--haze); }
+.lofi-chat .q__help + .q__help { margin-top: 6px; }
+.lofi-chat .lc-wait { display: flex; align-items: center; gap: 12px; min-height: 40px; }
+.lofi-chat .lc-wait .loading { padding: 0; text-align: left; font: italic 450 19px/1.35 var(--voice);
+  font-variation-settings: "SOFT" 100, "WONK" 0; color: var(--moonlight); }
+.lofi-chat .lc-chat > .error { margin: 16px 16px 0; }
+.lofi-chat .lc-chat > .error:first-child { margin-top: -10px; }
+
+/* While Lofi thinks: the question and its answers rest, and his reply bubble arrives */
+.lofi-chat .lc-chat.is-busy > .q, .lofi-chat .lc-chat.is-busy > .answers { opacity: .4; pointer-events: none;
+  transition: opacity .25s ease; }
+.lofi-chat .lc-chat.is-final > .q, .lofi-chat .lc-chat.is-final > .answers { opacity: .2; }
+.lofi-chat .lc-chat.is-final .lc-thinking { max-width: 100%; padding: 10px 14px; font: italic 450 16px/1.4 var(--voice);
+  font-variation-settings: "SOFT" 100, "WONK" 0; color: var(--moonlight); }
+
+/* Three paw prints stepping in turn */
+.lofi-chat .paws { display: inline-flex; flex: none; gap: 5px; }
+.lofi-chat .paws svg { width: 15px; height: 15px; color: var(--ember); opacity: .2; animation: quizPaw 1.2s ease-in-out infinite; }
+.lofi-chat .paws svg:nth-child(2) { animation-delay: .2s; }
+.lofi-chat .paws svg:nth-child(3) { animation-delay: .4s; }
+
+/* ---------- answers ---------- */
+.lofi-chat .answers { padding: 18px 16px 0; }
+.lofi-chat .lc-go { display: flex; flex-direction: column; gap: 4px; margin-top: 16px; }
+.lofi-chat .lc-go > .spark-host { display: block; }
+.lofi-chat .lc-burst { position: absolute; z-index: 30; width: 0; height: 0; pointer-events: none; }
+.lofi-chat .lc-burst .sparks { left: 0; top: 0; }
+
+/* picture tiles: a felt patch and the choice's own words */
+.lofi-chat .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.lofi-chat .tile { position: relative; display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 66px; margin: 0;
+  padding: 8px 12px 8px 8px; border: 0; border-radius: 18px; background: rgba(255, 255, 255, .05);
+  box-shadow: inset 0 0 0 1px var(--hairline); color: var(--moonlight); font: 600 14.5px/1.2 var(--ui); text-align: left;
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: opacity .25s ease, background-color .2s ease, box-shadow .2s ease; }
+.lofi-chat .tile:disabled { cursor: default; }
+.lofi-chat .tile.is-on { background: rgba(255, 181, 71, .1); box-shadow: inset 0 0 0 1.5px rgba(255, 181, 71, .8); }
+.lofi-chat .tile.is-dim { opacity: .45; }
+.lofi-chat .tile--wide { grid-column: 1 / -1; }
+.lofi-chat .tile__pic { position: relative; flex: none; width: 50px; height: 50px; }
+.lofi-chat .patch { display: block; width: 50px; height: 50px; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .35));
+  transition: transform .35s cubic-bezier(.3, 1.6, .5, 1); }
+.lofi-chat .tile.is-on .patch { transform: rotate(-8deg) scale(1.06); }
+.lofi-chat .tile__check { position: absolute; top: -5px; right: -6px; display: none; place-items: center; width: 20px; height: 20px;
+  border-radius: 50%; background: var(--ember); color: var(--ember-ink); box-shadow: 0 0 0 2.5px var(--midnight); }
+.lofi-chat .tile.is-on .tile__check { display: grid; animation: quizCheckPop .35s cubic-bezier(.3, 1.7, .5, 1); }
+.lofi-chat .tile__check svg { width: 12px; height: 12px; }
+.lofi-chat .tile__words { min-width: 0; overflow-wrap: anywhere; }
+.lofi-chat .tile__sub { display: block; margin-top: 3px; font: 500 12.5px/1.3 var(--ui); color: var(--haze); }
+.lofi-chat .tile.jellyA { animation: jellyA .6s cubic-bezier(.3, 1.6, .5, 1); }
+.lofi-chat .tile.jellyB { animation: jellyB .6s cubic-bezier(.3, 1.6, .5, 1); }
+.lofi-chat .tile.nopeA { animation: quizNopeA .42s ease; }
+.lofi-chat .tile.nopeB { animation: quizNopeB .42s ease; }
+.lofi-chat .tile:focus-visible, .lofi-chat .tile:has(.tile__radio:focus-visible) { outline: 2px solid var(--ember); outline-offset: 2px; }
+.lofi-chat .tile__radio { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }
+.lofi-chat .tile--word { min-height: 56px; padding: 12px 14px; }
+.lofi-chat .counter { margin-top: 10px; font: 550 12.5px/1.2 var(--ui); color: var(--haze-2); }
+.lofi-chat .counter.is-warn { color: var(--ember-hi); }
+
+/* what Lofi should avoid: a red sign draws itself over each pick; "No restrictions" on its own */
+.lofi-chat .tiles--avoid .tile { gap: 9px; padding: 8px 10px 8px 8px; font-size: 13px; }
+.lofi-chat .tiles--avoid .tile__pic, .lofi-chat .tiles--avoid .patch { width: 42px; height: 42px; }
+.lofi-chat .tile--avoid.is-on { background: rgba(229, 84, 91, .12); box-shadow: inset 0 0 0 1.5px rgba(255, 140, 140, .7); }
+.lofi-chat .tile--avoid.is-on .patch { transform: none; }
+.lofi-chat .tile__no { position: absolute; left: -4px; top: -4px; width: calc(100% + 8px); height: calc(100% + 8px); display: none;
+  overflow: visible; pointer-events: none; }
+.lofi-chat .tile--avoid.is-on .tile__no { display: block; }
+.lofi-chat .tile__no circle, .lofi-chat .tile__no path { fill: none; stroke: var(--ribbon); stroke-width: 3.2; stroke-linecap: round; }
+.lofi-chat .tile__no circle { stroke-dasharray: 161; stroke-dashoffset: 161; transform: rotate(-135deg); transform-origin: 28px 28px;
+  animation: quizDrawNo .42s ease-out forwards; }
+.lofi-chat .tile__no path { stroke-dasharray: 52; stroke-dashoffset: 52; animation: quizDrawNo .22s ease-out .36s forwards; }
+.lofi-chat .tile--ok.is-on { background: rgba(163, 208, 122, .12); box-shadow: inset 0 0 0 1.5px rgba(163, 208, 122, .75); }
+.lofi-chat .tile--ok.is-on .tile__check { background: var(--sprout); color: #10220A; }
+.lofi-chat .or-line { display: flex; align-items: center; gap: 10px; margin: 12px 4px 10px; font: 600 12px/1 var(--ui); color: var(--haze-2); }
+.lofi-chat .or-line::before, .lofi-chat .or-line::after { content: ""; flex: 1; height: 1px; background: var(--hairline); }
+
+/* typing: the field and AISUM's notice in one box */
+.lofi-chat .compose { margin-top: 14px; padding: 12px; border-radius: 20px; background: rgba(255, 255, 255, .04);
+  box-shadow: inset 0 0 0 1px var(--hairline); }
+.lofi-chat .lc-text > .compose, .lofi-chat .lc-pair { margin-top: 0; }
+.lofi-chat .lc-single > .lc-text { margin-top: 14px; }
+.lofi-chat .compose__label { display: block; margin: 0 0 8px 2px; font: 600 13px/1.3 var(--ui); color: var(--haze); }
+.lofi-chat .compose .input { margin: 0; }
+.lofi-chat .compose .notice-line, .lofi-chat .compose .hint { margin: 10px 2px 0; }
+.lofi-chat textarea.input { min-height: 88px; resize: none; }
+.lofi-chat .lc-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.lofi-chat .lc-pair label { margin: 0; }
+
+/* the 1 to 10 warmth bar */
+.lofi-chat .ends { display: flex; justify-content: space-between; gap: 18px; margin-bottom: 12px; }
+.lofi-chat .ends p { max-width: 46%; font: 500 13px/1.35 var(--ui); color: var(--haze); }
+.lofi-chat .ends p:last-child { text-align: right; }
+.lofi-chat .ends b { display: block; margin-bottom: 3px; font: 600 20px/1 var(--voice); font-variation-settings: "SOFT" 100, "WONK" 0;
+  color: var(--moonlight); }
+.lofi-chat .warmth { position: relative; height: 70px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.lofi-chat .warmth__track { position: absolute; left: 0; right: 0; top: 21px; height: 28px; border-radius: 14px; overflow: hidden;
+  background: rgba(255, 255, 255, .06); box-shadow: inset 0 0 0 1px var(--hairline-2); }
+.lofi-chat .warmth__fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 14px;
+  background: linear-gradient(90deg, #8E95C9, #C9B9C8 35%, #FFCD78 70%, #FFB547); box-shadow: 0 0 22px -4px var(--ember-glow);
+  transition: width .5s cubic-bezier(.3, 1.35, .5, 1); }
+.lofi-chat .warmth__dots { position: absolute; left: 0; right: 0; top: 21px; height: 28px; display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr)); pointer-events: none; }
+.lofi-chat .warmth__dots i { display: block; width: 5px; height: 5px; margin: 11.5px auto 0; border-radius: 50%; background: rgba(242, 240, 250, .35); }
+.lofi-chat .warmth__thumb { position: absolute; top: 9px; width: 52px; height: 52px; margin-left: -26px; border-radius: 50%;
+  display: grid; place-items: center; pointer-events: none; background: var(--paper); color: var(--paper-ink);
+  font: 650 21px/1 var(--voice); font-variation-settings: "SOFT" 100, "WONK" 0; font-variant-numeric: lining-nums tabular-nums;
+  box-shadow: 0 0 0 4px rgba(255, 181, 71, .35), 0 12px 24px -8px rgba(0, 0, 0, .7); transition: left .5s cubic-bezier(.3, 1.35, .5, 1); }
+.lofi-chat .warmth__thumb.popA { animation: quizThumbA .5s cubic-bezier(.3, 1.6, .5, 1); }
+.lofi-chat .warmth__thumb.popB { animation: quizThumbB .5s cubic-bezier(.3, 1.6, .5, 1); }
+.lofi-chat .warmth__hits { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); }
+.lofi-chat .warmth__hit { position: relative; display: block; min-width: 0; height: 70px; margin: 0; border-radius: 14px; cursor: pointer;
+  -webkit-tap-highlight-color: transparent; }
+.lofi-chat .warmth__hit input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.lofi-chat .warmth__hit:has(input:focus-visible) { outline: 2px solid var(--ember); outline-offset: -4px; }
+.lofi-chat .warmth__hit:has(input:disabled) { cursor: default; }
+.lofi-chat .warmth__lean { min-height: 20px; margin-top: 10px; font: 550 13.5px/1.4 var(--ui); color: var(--ember-hi); text-align: center; }
+.lofi-chat .key-row { display: flex; justify-content: center; gap: 8px; margin-top: 10px; }
+.lofi-chat .pill-btn { min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px; font: 600 14px/1 var(--ui); color: var(--moonlight);
+  background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px var(--hairline-2); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.lofi-chat .pill-btn.is-on { color: var(--ember-hi); background: rgba(255, 181, 71, .13); box-shadow: inset 0 0 0 1.5px rgba(255, 181, 71, .75); }
+.lofi-chat .pill-btn:disabled { opacity: .55; cursor: default; }
+.lofi-chat .lc-scale .lc-go { margin-top: 20px; }
+
+/* "I remember you!": the card Lofi remembers, as a small paper keepsake */
+.lofi-chat .lc-keep { display: flex; align-items: center; gap: 14px; padding: 10px 16px 10px 10px; border-radius: 22px;
+  background: var(--paper); color: var(--paper-ink); box-shadow: 0 26px 50px -26px rgba(0, 0, 0, .85), inset 0 0 0 1px rgba(255, 255, 255, .6); }
+.lofi-chat .lc-keep__img { flex: none; width: 76px; height: 76px; border-radius: 16px; overflow: hidden; background: #EDE6F7; }
+.lofi-chat .lc-keep__img img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 24%; }
+.lofi-chat .lc-keep__words { min-width: 0; }
+.lofi-chat .lc-keep__name { display: block; font: 640 22px/1.05 var(--voice); font-variation-settings: "SOFT" 100, "WONK" 1; letter-spacing: -.014em; }
+.lofi-chat .lc-keep__line { display: block; margin-top: 6px; font: italic 440 14.5px/1.4 var(--voice); font-variation-settings: "SOFT" 100, "WONK" 0;
+  color: var(--paper-ink-soft); }
+.lofi-chat .answers > .error { margin-top: 14px; }
+
+@keyframes quizCheckPop { 0% { transform: scale(0); } 100% { transform: scale(1); } }
+@keyframes quizDrawNo { to { stroke-dashoffset: 0; } }
+@keyframes quizNopeA { 20% { transform: translateX(-5px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
+@keyframes quizNopeB { 20% { transform: translateX(-5px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
+@keyframes quizThumbA { 0% { transform: scale(.65); } 100% { transform: scale(1); } }
+@keyframes quizThumbB { 0% { transform: scale(.65); } 100% { transform: scale(1); } }
+@keyframes quizPaw { 0%, 100% { opacity: .2; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+
+/* ---------- a laptop: the campfire stage on the left, the chat beside it ---------- */
+/* The same frame as the campfire pages in laptop.css (header row, stage, 548px column), so the
+   stage stays put between Lofi's welcome and the chat. */
+@media (min-width: 900px) {
+  .lofi-chat {
+    display: grid; grid-template-columns: var(--stage) minmax(0, var(--side)); grid-template-rows: auto 1fr; column-gap: var(--gap);
+    justify-content: center; align-content: start; padding: 0 var(--edge) 48px;
+    background: radial-gradient(42% 60% at 30% 58%, rgba(255, 160, 60, .16), rgba(255, 160, 60, 0) 70%), var(--midnight);
+  }
+  .lofi-chat > .stars { display: block; bottom: auto; height: min(100%, 900px); }
+  .lofi-chat > .dk-head { grid-column: 1 / -1; }
+  .lofi-chat .lc-face { display: none; }
+  .lofi-chat .lc-stage { grid-column: 1; grid-row: 2; align-self: start; position: sticky; top: 24px; margin-top: 34px;
+    border-radius: 32px; overflow: hidden; background: #182356;
+    box-shadow: 0 0 0 1px rgba(255, 205, 140, .22), 0 40px 90px -30px rgba(0, 0, 0, .85), 0 0 120px -30px rgba(255, 150, 50, .35); }
+  .lofi-chat .lc-side { position: relative; grid-column: 2; grid-row: 2; min-width: 0; margin-top: 34px; }
+  .lofi-chat .chat-top { position: static; gap: 14px; padding: 0; }
+  .lofi-chat .chat-top::before { display: none; }
+  .lofi-chat .history { margin-top: 26px; padding: 0 0 2px; }
+  .lofi-chat .q { margin-top: 26px; padding: 0; }
+  .lofi-chat .history + .q { margin-top: 18px; }
+  .lofi-chat .q__text { font-size: 31px; }
+  .lofi-chat .answers { padding: 20px 0 0; }
+  .lofi-chat .lc-chat > .error { margin: 18px 0 0; }
+  .lofi-chat .lc-chat > .error:first-child { margin-top: 26px; }
+  .lofi-chat .lc-go { flex-direction: row; gap: 10px; }
+  .lofi-chat .lc-go > .spark-host { flex: 2; order: 2; }
+  .lofi-chat .lc-go > .btn--quiet { flex: 1; order: 1; width: auto; }
+}
+
+/* a mouse: tiles and the bar answer the pointer */
+@media (hover: hover) and (pointer: fine) {
+  .lofi-chat .tile:not(.is-on):not(.is-dim):not(:disabled):hover { background: rgba(255, 255, 255, .085); }
+  .lofi-chat .pill-btn:not(:disabled):hover { background: rgba(255, 255, 255, .09); }
+  .lofi-chat .warmth__hit:not(:has(input:disabled)):hover::after { content: ""; position: absolute; left: 50%; top: 50%; width: 14px; height: 14px;
+    margin: -7px 0 0 -7px; border-radius: 50%; background: rgba(255, 205, 120, .45); pointer-events: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lofi-chat .tile, .lofi-chat .patch, .lofi-chat .tile__check, .lofi-chat .tile__no circle, .lofi-chat .tile__no path,
+  .lofi-chat .warmth__fill, .lofi-chat .warmth__thumb, .lofi-chat .emote, .lofi-chat .paws svg, .lofi-chat .lc-thinking,
+  .lofi-chat .lc-face__img--joy, .lofi-chat .lc-chat > .q, .lofi-chat .lc-chat > .answers { animation: none !important; transition: none !important; }
+  .lofi-chat .tile__no circle, .lofi-chat .tile__no path { stroke-dashoffset: 0; }
+  .lofi-chat .paws svg { opacity: .85; }
+  .lofi-chat .lc-burst { display: none; }
+}
+
+/* the gift day is too close for an earlier one: the choice stays visible, greyed, with the reason */
+.lofi-chat .tile--off { opacity: .45; }
+.lofi-chat .lc-date__none { margin: 10px 2px 0; }

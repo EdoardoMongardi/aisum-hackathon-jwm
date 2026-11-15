@@ -1,47 +1,46 @@
-// Lofi's gift ideas (G1, G2, G8): round 1 starts by itself the first time this page opens
-// with no rounds; later rounds need a tap, and they never run out (the server keeps spending
-// in check). Each round streams Lofi's steps, then shows 3 products in one swipeable row.
-// Never retried automatically: each round costs model calls. Saved rounds come from the server.
-// The newest round is open, then "More ideas"; saved gifts and earlier rounds fold away.
+// Lofi's gift ideas (G1, G2, G8): the rounds, the saved gifts and asking for the next round.
+// Round 1 starts by itself the first time this page opens with no rounds; later rounds need a
+// tap (a chip like "Something cooler", or a few words), and they never run out (the server keeps
+// spending in check). Each round streams Lofi's steps, then shows 3 products. Never retried
+// automatically: each round costs model calls. Saved gifts are the server's favorites (G11);
+// a save shows at once and is undone if the server says no.
 import { html, useEffect, useRef, useState } from '../ui.js';
 import { track } from '../components/track.js';
 import { api } from '../api.js';
 import { pastKeysEnd } from '../lib/dates.js';
-import { ProductCard } from '../components/index.js';
-import { NoticeLine } from './notice.js';
+import { t } from '../lib/i18n.js';
 import { Button, ErrorBox, Loading, lofiRetired } from './shared.js';
 
-const FOLDS_SHOWN = 3;   // earlier rounds listed before "Show more"
+// One-tap steering: the words sent to Lofi, and how the round reads afterwards. Both stay English
+// in what's sent (the catalog is English); the page shows them in the reader's words.
+export const CHIPS = [['Something cooler', 'cooler'], ['Cozier', 'cozier'], ['More practical', 'more practical']];
 
-// Favorites across all rounds, each product once (G11).
+// Favorites across all rounds, each product once, with the round it came from (G11).
 function savedProducts(rounds, favorites) {
   const found = new Map();
   for (const r of rounds) {
-    for (const p of r.products) if (favorites.includes(p.p_key) && !found.has(p.p_key)) found.set(p.p_key, p);
+    for (const p of r.products) {
+      if (favorites.includes(p.p_key) && !found.has(p.p_key)) found.set(p.p_key, { product: p, round: r.number });
+    }
   }
   return [...found.values()];
 }
 
-function Fold({ title, children }) {
-  return html`<details class="fold">
-    <summary><span>${title}</span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
-      stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5 L16 12 L9 19"></path></svg></summary>
-    ${children}
-  </details>`;
-}
-
-export function Rounds({ ex }) {
-  const path = `/api/exchanges/${ex.exchange_id}/rounds`;
+export function useRounds(ex) {
+  const id = ex.exchange_id;
+  const path = `/api/exchanges/${id}/rounds`;
+  const favoritesPath = `/api/exchanges/${id}/favorites`;
   const [rounds, setRounds] = useState(null);
   const [steps, setSteps] = useState([]);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(null);       // while a round streams: { word, first }
   const [error, setError] = useState(null);
-  const [feedback, setFeedback] = useState('');
-  const [showAll, setShowAll] = useState(false);
+  const [asides, setAsides] = useState({});     // round number -> what was asked for, this visit
   const [favorites, setFavorites] = useState([]);
   const [favoritesReady, setFavoritesReady] = useState(false);
   const [favoriteError, setFavoriteError] = useState(null);
-  const favoritesPath = `/api/exchanges/${ex.exchange_id}/favorites`;
+  const [bumps, setBumps] = useState(0);        // the Saved pill hops once per save
+  const streaming = useRef(false);
+
   const loadFavorites = () => {
     setFavoriteError(null);
     return api.get(favoritesPath).then((list) => {
@@ -51,48 +50,67 @@ export function Rounds({ ex }) {
   };
   useEffect(() => { loadFavorites(); }, [favoritesPath]);
 
-  const savingFavorite = useRef(false);
-  async function toggleFavorite(product, saved) {
-    if (savingFavorite.current) return;
-    savingFavorite.current = true;
-    setFavoriteError(null);
-    const before = favorites;
-    setFavorites(saved ? [...before, product.p_key] : before.filter((k) => k !== product.p_key));
-    try {
-      setFavorites(await api.post(favoritesPath, { p_key: product.p_key, saved }));
-    } catch (e) {
-      setFavorites(before);
-      setFavoriteError(e);
-    } finally {
-      savingFavorite.current = false;
+  // Saves go to the server one at a time, in order. `pending` keeps the ones still on their way
+  // showing, so a quick save, save, unsave never flickers.
+  const pending = useRef(new Map());
+  const queue = useRef(Promise.resolve());
+  const withPending = (list) => {
+    const out = new Set(list);
+    for (const [key, on] of pending.current) {
+      if (on) out.add(key);
+      else out.delete(key);
     }
+    return [...out];
+  };
+  function toggleFavorite(product, saved) {
+    const key = product.p_key;
+    pending.current.set(key, saved);
+    setFavorites((list) => withPending(list));
+    setFavoriteError(null);
+    if (saved) setBumps((n) => n + 1);
+    const settle = () => {
+      if (pending.current.get(key) === saved) pending.current.delete(key);
+    };
+    queue.current = queue.current.then(async () => {
+      try {
+        const list = await api.post(favoritesPath, { p_key: key, saved });
+        settle();
+        setFavorites(withPending(list));
+      } catch (e) {
+        settle();
+        setFavorites((list) => withPending(saved ? list.filter((k) => k !== key) : [...list, key]));
+        setFavoriteError(e);
+      }
+    });
   }
+
   const load = (clearError = true) => api.get(path).then((list) => {
     setRounds(list);
     if (clearError) setError(null);
   }, setError);
-  useEffect(() => {
-    load();
-  }, [path]);
+  useEffect(() => { load(); }, [path]);
 
-  async function ask(e) {
-    if (e) e.preventDefault();
-    if (busy) return;
-    setBusy(true);
+  // feedback: the words sent to Lofi (a chip's words, or typed). word: the chip's short word.
+  async function ask(feedback = '', word = null) {
+    if (streaming.current) return;
+    streaming.current = true;
+    const text = feedback.trim();
+    setBusy({ word, first: !(rounds && rounds.length) });
     setError(null);
     setSteps([]);
-    track('round_requested', ex.exchange_id);
+    track('round_requested', id);
     try {
-      const round = await api.stream(path, { feedback: feedback.trim() || null }, (evt) => {
+      const round = await api.stream(path, { feedback: text || null }, (evt) => {
         if (evt.type === 'step') setSteps((s) => [...s, evt.text]);
       });
       setRounds((list) => [...(list || []).filter((x) => x.number !== round.number), round]);
-      setFeedback('');
+      if (text) setAsides((a) => ({ ...a, [round.number]: word ? t('{word}, like you asked', { word: t(word) }) : t('like you asked') }));
     } catch (err) {
       setError(err);
       load(false);   // recover saved rounds without hiding the stream error
     } finally {
-      setBusy(false);
+      streaming.current = false;
+      setBusy(null);
     }
   }
 
@@ -105,46 +123,28 @@ export function Rounds({ ex }) {
     }
   }, [rounds]);
 
-  if (!rounds && !error) return html`<${Loading} text="Checking for saved gift ideas…" />`;
   const list = rounds || [];
-  const newest = list[list.length - 1];
-  const older = list.slice(0, -1).reverse();
-  const shownOlder = showAll ? older : older.slice(0, FOLDS_SHOWN);
+  const newest = list[list.length - 1] || null;
   const retired = lofiRetired(error);
-  const saved = savedProducts(list, favorites);
-  const row = (products, isSaved = false, key = undefined) => html`<div class="gift-row" key=${key}>
-    ${products.map((p) => html`<${ProductCard} key=${p.p_key} product=${p}
-      saved=${isSaved || favorites.includes(p.p_key)} onSave=${favoritesReady ? (on) => toggleFavorite(p, on) : null} />`)}
-  </div>`;
-  return html`<section class="rounds">
-    <h2 class="section-title">${newest ? `Lofi's gift ideas · round ${newest.number}` : "Lofi's gift ideas"}</h2>
-    ${busy && html`<div class="rounds__thinking" aria-live="polite">
-      <p class="bubble bubble-lofi typing">Lofi is sniffing out gifts…</p>
-      ${steps.map((s, i) => html`<p key=${i} class="step-line">${s}</p>`)}
-    </div>`}
-    <${ErrorBox} error=${error} onRetry=${rounds || retired ? null : load} />
-    <${ErrorBox} error=${favoriteError} onRetry=${loadFavorites} />
-    ${!busy && !retired && rounds && list.length === 0 && html`<${Button} onClick=${() => ask()}>Show me ideas</${Button}>`}
-    ${newest && newest.changed && html`<p class="round__changed">${newest.changed}</p>`}
-    ${newest && newest.products.length === 0 && html`<p class="round__changed">Lofi couldn't find gifts that fit this time.</p>`}
-    ${newest && row(newest.products, false, newest.number)}
-    ${!busy && !retired && list.length > 0 && html`<form class="typing-box rounds__more" onSubmit=${ask}>
-      <label for="feedback">Not quite right? Tell Lofi what missed (optional)</label>
-      <div class="typing-row">
-        <input type="text" id="feedback" maxlength="200" value=${feedback} placeholder="Softer, less techy…"
-          onInput=${(e) => setFeedback(e.target.value)} />
-        <${Button}>More ideas</${Button}>
-      </div>
-      <${NoticeLine} />
-    </form>`}
-    ${(saved.length > 0 || older.length > 0) && html`<div class="folds">
-      ${saved.length > 0 && html`<${Fold} title=${`⭐ Saved · ${saved.length}`}>${row(saved, true)}</${Fold}>`}
-      ${shownOlder.map((r) => html`<${Fold} key=${r.number} title=${`Round ${r.number}`}>
-        ${r.changed && html`<p class="round__changed">${r.changed}</p>`}
-        ${r.products.length ? row(r.products) : html`<p class="round__changed">Lofi couldn't find gifts that fit this time.</p>`}
-      </${Fold}>`)}
-      ${older.length > FOLDS_SHOWN && html`<button type="button" class="btn-link folds__more" onClick=${() => setShowAll(!showAll)}>
-        ${showAll ? 'Show fewer rounds' : `Show ${older.length - FOLDS_SHOWN} earlier ${older.length - FOLDS_SHOWN === 1 ? 'round' : 'rounds'}`}</button>`}
-    </div>`}
-  </section>`;
+  const sniffing = !busy ? '' : busy.word ? t('Sniffing out something {word}…', { word: t(busy.word) })
+    : busy.first ? t('Sniffing out gifts for them…') : t('Sniffing out something new…');
+  return {
+    rounds, list, newest, older: list.slice(0, -1).reverse(), steps, busy, sniffing, error, retired,
+    aside: (n) => asides[n] || '', saved: savedProducts(list, favorites), favorites, favoritesReady,
+    favoriteError, bumps, ask, toggleFavorite, loadFavorites, load,
+    canMore: Boolean(rounds) && list.length > 0 && !retired,
+  };
+}
+
+// What went wrong, where the ideas show. A failed round never retries by itself.
+export function Problems({ g }) {
+  return html`<${ErrorBox} error=${g.error} onRetry=${g.rounds || g.retired ? null : () => g.load()} />
+    <${ErrorBox} error=${g.favoriteError} onRetry=${g.loadFavorites} />`;
+}
+
+// The ideas area before there's a round to show: loading, or a button if round 1 didn't start.
+export function NoRoundYet({ g }) {
+  if (!g.rounds) return g.error ? null : html`<${Loading} text=${t('Checking for saved gift ideas…')} />`;
+  if (g.retired) return null;
+  return html`<div class="mf-start"><${Button} onClick=${() => g.ask()}>${t('Show me ideas')}</${Button}></div>`;
 }

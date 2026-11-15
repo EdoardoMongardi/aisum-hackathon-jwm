@@ -15,6 +15,10 @@ from .. import config
 
 FOOTER = ("You get this because you joined a gift exchange on Corgift. To have your data "
           "deleted, reply to this email.")
+SPOILER = "Spoiler space below. Scroll down only on your gift day."
+# The same words for someone who uses Corgift in Chinese (MemberDoc.lang).
+FOOTER_ZH = "你收到这封邮件，是因为你在 Corgift 上加入了一个礼物交换。想删除你的数据，直接回复这封邮件就好。"
+SPOILER_ZH = "下面是防剧透空白。送礼日当天再往下滑哦。"
 
 
 @dataclass(frozen=True)
@@ -31,25 +35,29 @@ def is_configured() -> bool:
     return bool(getattr(config, "GMAIL_USER", "") and getattr(config, "GMAIL_APP_PASSWORD", ""))
 
 
-def render(lines: list[str], link: str | None = None, link_label: str = "Open Corgift",
-           sealed: list[str] | None = None) -> tuple[str, str]:
-    """Plain text and simple HTML for the same message. Every value is escaped in the HTML."""
+def render(lines: list[str], link: str | None = None, link_label: str | None = None,
+           sealed: list[str] | None = None, lang: str = "en") -> tuple[str, str]:
+    """Plain text and simple HTML for the same message, with the footer in `lang` ("en" or
+    "zh"). Every value is escaped in the HTML."""
+    zh = lang == "zh"
     esc = html_lib.escape
+    footer, spoiler = (FOOTER_ZH, SPOILER_ZH) if zh else (FOOTER, SPOILER)
+    link_label = link_label or ("打开 Corgift" if zh else "Open Corgift")
     text = list(lines)
     body = [f'<p style="margin:0 0 14px">{esc(line)}</p>' for line in lines]
     if link:
-        text += ["", f"{link_label}: {link}"]
+        text += ["", f"{link_label}{'：' if zh else ': '}{link}"]
         body.append(f'<p style="margin:20px 0"><a href="{esc(link, quote=True)}" '
                     'style="background:#B4541A;color:#FFFFFF;padding:12px 20px;border-radius:999px;'
                     f'text-decoration:none;font-weight:600">{esc(link_label)}</a></p>')
     if sealed:
-        text += ["", "Spoiler space below. Scroll down only on your gift day."] + [""] * 30 + sealed
-        body.append('<p style="margin:0 0 1400px">Spoiler space below. Scroll down only on your '
-                    'gift day.</p>')
+        text += ["", spoiler] + [""] * 30 + sealed
+        body.append(f'<p style="margin:0 0 1400px">{esc(spoiler)}</p>')
         body += [f'<p style="margin:0 0 14px"><strong>{esc(line)}</strong></p>' for line in sealed]
-    text += ["", "-- Lofi 🐾", FOOTER]
-    body.append(f'<p style="margin:28px 0 0;color:#7A6555;font-size:13px">{esc(FOOTER)}</p>')
-    page = ('<!doctype html><html><body style="margin:0;padding:24px;background:#FFF8EE;'
+    text += ["", "-- Lofi 🐾", footer]
+    body.append(f'<p style="margin:28px 0 0;color:#7A6555;font-size:13px">{esc(footer)}</p>')
+    html_tag = '<html lang="zh-Hans">' if zh else "<html>"
+    page = ('<!doctype html>' + html_tag + '<body style="margin:0;padding:24px;background:#FFF8EE;'
             'color:#3B2A20;font:16px/1.5 -apple-system,Segoe UI,Roboto,Arial,sans-serif">'
             + "".join(body) + "</body></html>")
     return "\n".join(text), page
