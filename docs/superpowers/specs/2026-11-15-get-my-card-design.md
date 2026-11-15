@@ -4,7 +4,7 @@
 |---|---|
 | Status | Approved by Edoardo, Nov 15, 2026 · not built yet |
 | Owner | Edoardo builds every part (no split by workstream), in two PRs off `main` (branch `edoardo/get-my-card`) |
-| Touches | Models, schemas and both stores; `routes/me.py` and `routes/exchanges.py`; the quiz (`agent/quiz.py`, `agent/questionnaire.py`) and `agent/reuse.py`; `team_stats.py` and `/team`; the pages `cardpage.js`, `lib/steps.js`, `exchange.js`, the campfire scene and `reuse.js`; the Chinese words |
+| Touches | Models, schemas and both stores; `routes/me.py` and `routes/exchanges.py`; the quiz (`agent/quiz.py`, `agent/questionnaire.py`) and `agent/reuse.py`; `team_stats.py` and `/team`; the pages `cardpage.js`, `lib/steps.js`, `exchange.js`, a new `solo.js` and `reuse.js`; the Chinese words. Shares the card page with the share-links work; see the last section |
 
 ## Problem
 
@@ -56,7 +56,9 @@ Our smallest ask for a stranger is still a big one.
 3. **When the card is made**, the usual card reveal plays. Then an end screen offers:
    - **Start a gift exchange with this card** (main button): the normal setup at `/new`.
      In their new campfire, Lofi offers this card, so they skip the quiz.
-   - **Share my card**: today's share sheet. Whoever opens that link sees **Get my card**.
+   - **Share my card**: the card's share bar, as a quiet row under the main button (with share
+     links: Send link, IG Story, Picture, Copy link). Whoever opens the link, or scans the
+     picture's QR code, sees **Get my card**.
 4. **Later**, joining a friend's campfire shows the "Use my card" offer that already exists.
    They only confirm the gift day there.
 5. **One "just me" campfire per person.** Tapping **Get my card** again (from another shared
@@ -135,12 +137,21 @@ drawn campfire, and a solo one is never drawn. Emails only go out for drawn camp
   "isn't here" page gets the button too.
 - **`lib/steps.js` (`pickStep`):** a solo campfire goes straight to `'quiz'` while the quiz
   isn't done, then to `'card'` right after the card is made, then to a new `'solo'` step.
-- **`exchange.js`:** the `'solo'` view shows the card, **Start a gift exchange with this card**
-  (to `/new`) and **Share my card** (today's share sheet).
-- **The campfire scene for solo:** Lofi and one egg, no other seats, no invite or "who's here"
-  tools.
+- **The end screen (`'solo'` step)** lives in its own new file, `pages/solo.js`, because every
+  page file must stay under 200 lines (`exchange.js` only adds the view). It shows the card,
+  **Start a gift exchange with this card** (to `/new`) as the one ember button, and the card's
+  share bar as `<CardShare card quiet />`, so Send link is a quiet button.
+- **The campfire scene for solo:** Lofi and one egg, since the scene draws one seat per member.
+  The invite and "who's here" buttons come from `GroupTools` in `roster.js`, which only the
+  welcome and waiting screens show. A solo campfire skips both, so neither file changes.
 - **`reuse.js`:** "Use the card you made with Lofi" when `solo` is true.
 - **Words:** every new line in English and in Chinese, written the way `docs/i18n.md` asks.
+  The card page's lines sit next to its current ones in `zh-quiz.js`. The new title is the
+  same English line as the share picture's stub, so both use one entry:
+  "What's your Gift Personality?" → 你是哪种送礼人格？.
+- **Page rules from `tests/test_frontend.py` and the test harness:** a page that calls `api.*`
+  renders `ErrorBox` when the call fails, and a component the node tests load imports only
+  `html`, `useState`, `useRef`, `useCallback`, `useMemo` and `useEffect` from `../ui.js`.
 
 ## Tests
 
@@ -182,12 +193,34 @@ drawn campfire, and a solo one is never drawn. Emails only go out for drawn camp
 
 ## Working alongside share links
 
-The share-links work (`2026-11-15-share-links-design.md`, branch `edoardo/share-links`) also
-edits `cardpage.js`: it swaps in a new share bar. Its card picture carries a QR code with
-"What's your Gift Personality? Scan and chat with Lofi to find out". This feature makes that
-line true, since the code opens the card page and **Get my card** starts the chat. The card
-page's Lofi panel belongs to this spec and the share bar to that one. Whichever merges second
-rebases onto the first.
+The share-links work (spec `2026-11-15-share-links-design.md`, plan
+`plans/2026-11-15-share-links.md`, branch `edoardo/share-links`) is planned and about to be
+built. It changes what a shared card leads to, and both changes meet on the card page.
+
+- **It sends more people to the card page.** Its card picture ends with a QR code that opens
+  `/c/{id}` under "What's your Gift Personality? / Scan and chat with Lofi to find out".
+  **Get my card** is what makes that line true: one tap from the scan to the chat.
+- **Merge order: share links first.**
+  - PR 1 (backend) shares no files with share links, so it can go up and merge any time.
+  - PR 2 (pages) starts after share links is on `main` and builds on it. Everyone builds on
+    `main`, never on someone else's branch.
+  - If share links slips, PR 2 can go first. Share links then rebases: it keeps its
+    one-line `cardpage.js` change and drops its own copy of the shared Chinese line.
+- **The card page.** Share links changes one line there, `<CardShare card quiet />`, so that
+  Send link is quiet and Lofi's panel holds the page's ember button. That ember button is
+  now **Get my card**, **See my card** or **Start a gift exchange with this card**. The panel
+  belongs to this spec, the share bar to share links.
+- **Their spec's wording.** It still names "Start your own exchange" as the card page's ember
+  button. PR 2 updates that line.
+- **Files both touch:** `cardpage.js`, `zh-quiz.js` (the shared line above; our other lines
+  sit next to the card page's, away from their block at the end of the file) and the code map
+  in `AGENTS.md`.
+- **Files to leave to share links:** `roster.js`, `invite.js`, `CardShare.js`, `ShareBar.js`,
+  `clipboard.js`, `brand.js`, the picture files and `src/routes/events.py`. This feature adds
+  no event names.
+- **`app-preview` is one service.** Share links goes there first for Edoardo's phone test. Get
+  my card is checked in the local stand-in (`redesign-shots/harness`) and only goes to
+  `app-preview` once that phone test is done.
 
 ## Not in this change
 
