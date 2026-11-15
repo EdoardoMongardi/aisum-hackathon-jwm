@@ -63,3 +63,82 @@ assert.equal(budgetWords({mode:'classic',classic_amount:30}),'$30 each');
 assert.equal(inviteFacts({...invite,member_count:0}).at(-1),'Be the first by the fire');
 assert.equal(inviteFacts({...invite,member_count:1}).at(-1),'1 friend by the fire');
 
+// --- the share bar on a phone (iPhone Safari) ----------------------------------------------------
+const {ShareBar}=await f.module('static/js/components/ShareBar.js');
+const post=new Blob(['post'],{type:'image/jpeg'});
+const story=new Blob(['story'],{type:'image/jpeg'});
+const url='https://corgift.test/c/abcdefghjk';
+const bar=(props={})=>f.render(ShareBar,{kind:'card',url,pictures:{post,story},...props});
+const SEND=0,STORY=1,PICTURE=2,COPY=3;
+const shared=[];
+f.sandbox.navigator.userAgent=SAFARI;
+f.sandbox.navigator.canShare=()=>true;
+f.sandbox.navigator.share=async data=>{shared.push(data);};
+
+await handlers(bar())[SEND]();
+assert.deepEqual(Object.keys(shared.at(-1)),['url'],'Send link shares the link alone');
+assert.equal(shared.at(-1).url,url);
+
+await handlers(bar())[PICTURE]();
+assert.deepEqual(Object.keys(shared.at(-1)),['files'],'Picture shares the picture alone');
+assert.equal(shared.at(-1).files[0].name,'corgift-card.jpg');
+
+await handlers(bar())[STORY]();
+assert.equal(copied.at(-1),url,'IG Story copies the link for the Link sticker');
+assert.deepEqual(Object.keys(shared.at(-1)),['files']);
+assert.equal(shared.at(-1).files[0].name,'corgift-card-story.jpg');
+assert.match(content(bar()),/add a Link sticker and paste it/);
+assert.deepEqual(await names(f),['card_link_shared','card_shared','card_story_shared']);
+
+f.sandbox.navigator.share=async()=>{const e=new Error('closed');e.name='AbortError';throw e;};
+const quiet=f.events.length;
+await handlers(bar())[SEND]();
+assert.equal(f.events.length,quiet,'closing the share menu says and sends nothing');
+assert.equal(content(bar()).includes('Link copied'),false);
+
+// No share menu on this phone: Send link copies, Picture shows full size to press and hold.
+delete f.sandbox.navigator.share;
+await handlers(bar())[SEND]();
+assert.equal(copied.at(-1),url);
+assert.match(content(bar()),/Link copied. Paste it in any chat./);
+await handlers(bar())[PICTURE]();
+assert.match(content(bar()),/Press and hold the picture to save or send it./);
+
+// Copy blocked: the link shows, to copy by hand.
+f.sandbox.navigator.clipboard={writeText:async()=>{throw new Error('blocked');}};
+await handlers(bar())[COPY]();
+assert.match(content(bar()),/Copy is blocked here/);
+f.sandbox.navigator.clipboard=clipboard;
+
+// Inside WeChat: never the share menu; the link is copied with WeChat's own way to send a page.
+f.sandbox.navigator.userAgent=WECHAT;
+f.sandbox.navigator.share=async data=>{shared.push(data);};
+const before=shared.length;
+await handlers(bar())[SEND]();
+assert.equal(shared.length,before);
+assert.match(content(bar()),/tap ··· at the top right/);
+f.sandbox.navigator.userAgent=SAFARI;
+
+// Still drawing, then a failed drawing with Try again.
+assert.match(content(bar({pictures:{post:null,story:null}})),/Getting your pictures ready/);
+let retried=0;
+const failed=bar({pictures:{post:null,story:null},error:'We couldn’t make the picture.',onRetry:()=>{retried++;}});
+handlers(failed)[COPY+1]();
+assert.equal(retried,1);
+
+// --- the share bar on a laptop: pictures download --------------------------------------------------
+const g=fixture();
+g.sandbox.window.isSecureContext=true;
+g.sandbox.navigator.clipboard=clipboard;
+const {ShareBar:Desk}=await g.module('static/js/components/ShareBar.js',{'../lib/pointer.js':{MOUSE:true}});
+const desk=(props={})=>g.render(Desk,{kind:'invite',url,pictures:{post,story},message:'Join us!',...props});
+await handlers(desk())[PICTURE]();
+assert.equal(g.downloads.length,1);
+await handlers(desk())[STORY]();
+assert.equal(g.downloads.length,2);
+assert.match(content(desk()),/add a Link sticker/);
+await handlers(desk())[COPY+1]();
+assert.equal(copied.at(-1),'Join us!');
+assert.match(content(desk()),/Invite message copied./);
+assert.deepEqual(await names(g),['invite_picture_saved']);
+
