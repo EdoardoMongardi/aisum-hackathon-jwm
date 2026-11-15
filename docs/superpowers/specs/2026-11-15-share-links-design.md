@@ -71,8 +71,11 @@ Send link works in Messages, WeChat, WhatsApp and Instagram DMs.
 - The page no longer shows a second copy of the card as a JPEG. A picture is shown full size
   only when the phone can't share or save it.
 - Both pictures are drawn as soon as the bar appears, one after the other (phones have little
-  memory). Until a picture is ready its button says "Getting the picture ready…". If drawing
-  fails, the button says "Try again"; the link buttons always work.
+  memory). Until they're ready, IG Story and Picture wait and the hint says "Getting your
+  pictures ready…". If drawing fails, a line says so, with Try again; the link buttons always work.
+- One ember button per screen: on the shared card page `/c/{id}` Send link is a quiet button
+  ("Start your own exchange" is that page's ember button), and on the screen after lighting a
+  campfire "Next" becomes the quiet one.
 
 Where it appears:
 
@@ -89,8 +92,9 @@ All are drawn on the phone, as today, in the page's language, with the app's own
 a warm glow at the bottom, the "Corgift" wordmark with its ember dot, paper for keepsakes.
 
 Every picture ends with a **ticket stub**: paper with two notches, a QR code (dark ink on paper,
-at least 230 px wide on a 1080 px picture, error correction M, a 4-square quiet zone) and
-one line in Fraunces with a smaller line under it.
+in a 250 px box on the card and invite pictures and a 210 px box on the reveal, error correction
+M, a 4-square quiet zone) and one line in Fraunces with a smaller line under it. Every code reads
+back at full size and with the picture squeezed to 540 px wide.
 
 | Picture | Sizes | What's on it | QR opens | Stub words |
 |---|---|---|---|---|
@@ -120,9 +124,11 @@ one line in Fraunces with a smaller line under it.
 | `static/js/components/RevealComposer.js` | Redrawn with `shareArt.js`; shares the picture only |
 | `static/js/components/ShareBar.js` | New. The four buttons, the fallbacks and the full-size picture |
 | `static/js/components/ShareButton.js` | Kept for the reveal only, picture only; its own copy helper goes |
-| `static/js/components/CardShare.js`, `brand.js`, `index.js` | Use the share bar; link helpers for card, invite and home |
-| `static/js/lib/clipboard.js` | The one copy helper; adds sharing a link and sharing a picture |
-| `static/js/pages/invite.js`, `roster.js`, `cardstep.js`, `cardpage.js`, `revealpic.js` | Use the share bar (or the slimmer reveal button) |
+| `static/js/components/CardShare.js`, `InviteShare.js` (new), `brand.js`, `index.js` | The card's and the invite's share bars; link helpers for card, invite and home |
+| `static/js/components/tiers.js` | `tierText`: a tier's name without its emoji, for the reveal picture |
+| `static/js/lib/clipboard.js` | The one copy helper; adds sharing a link and sharing a picture; `shareText` goes |
+| `static/js/pages/invite.js`, `roster.js`, `cardpage.js` | Use the share bar. The invite screen loads the public invitation for its pictures and shows `ErrorBox` if that fails. `cardstep.js` and `revealpic.js` need no change |
+| `tests/frontend_harness.mjs` | Loads each module once: with the new files, two importers of one file could race to link it |
 | `static/css/components.css` | Share bar and full-size picture styles |
 | `static/js/i18n/zh-*.js` | The new Chinese lines, written the way `docs/i18n.md` asks |
 | `src/routes/events.py` | New event names: `card_link_shared`, `card_story_shared`, `invite_link_shared`, `invite_story_shared`, `invite_picture_shared`, `invite_picture_saved`, `share_link_copied` (the card and reveal picture events keep their names) |
