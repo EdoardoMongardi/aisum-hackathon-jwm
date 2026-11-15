@@ -157,4 +157,20 @@ export default {
   'Your picture, ready to save': '你的图片，可以保存啦',
   'Or right-click the picture to save it.': '也可以右键点击图片保存。',
   'Or press and hold the picture to save it.': '也可以长按图片保存。',
+  // the share bar and the share pictures (ShareBar.js, cardImage.js)
+  'Send link': '发链接',
+  'IG Story': 'IG 快拍',
+  'Picture': '图片',
+  'Send link works in WeChat, Messages, WhatsApp and Instagram DMs.': '发链接，微信、iMessage、WhatsApp 和 IG 私信都能直接发。',
+  'Getting your pictures ready…': '图片准备中…',
+  'We couldn’t make the picture.': '图片没做出来。',
+  'Link copied. Paste it in any chat.': '链接已复制，粘贴到聊天里就行。',
+  'Link copied. Paste it in a chat, or tap ··· at the top right and send this page to a friend.':
+    '链接已复制，粘贴到聊天里就行。也可以点右上角 ···，把这个页面发给朋友。',
+  'Link copied. In Instagram, add a Link sticker and paste it.': '链接已复制。在 IG 里加一个「链接」贴纸，粘贴进去就行。',
+  'Right-click the picture to save it.': '右键点击图片就能保存。',
+  'Press and hold the picture to save or send it.': '长按图片就能保存或发送。',
+  'GIFT PERSONALITY': '送礼人格',
+  "What's your Gift Personality?": '你是哪种送礼人格？',
+  'Scan and chat with Lofi to find out': '扫码和 Lofi 聊几句就知道',
 };
