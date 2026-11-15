@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Approved by Edoardo, Nov 15, 2026 · not built yet |
+| Status | Approved by Edoardo, Nov 15, 2026 · built on `edoardo/share-links`, in review |
 | Owner | Edoardo, in one PR off `main` (branch `edoardo/share-links`) |
 | Touches | D's share components, picture drawing and event list; C's invite screen, card pages, reveal picture page and `lib/clipboard.js`; A's `roster.js` and the Chinese words. The PR description gives Wayne (D) and C a heads-up, as #87 did |
 
