@@ -1,15 +1,24 @@
+// The gift-day reveal picture (V2): the photo with the gift (it never leaves the phone) or the
+// card art, who the giver was and their ticket, and a ticket stub whose QR code opens Corgift's
+// home page. 'story' is 9:16, 'post' is 3:4.
 import { html, useEffect, useMemo, useRef, useState } from '../ui.js';
 import {
-  COLORS, FONT, canvasToBlob, coverDraw, fontsReady, freeCanvas, loadImage, roundRect, wrapText,
+  COLORS, FONT, VOICE, canvasToBlob, coverDraw, fontsReady, freeCanvas, loadImage, roundRect, wrapText,
 } from './canvasKit.js';
-import { SITE_NAME, siteHost } from './brand.js';
-import { money, tierLabel } from './tiers.js';
+import { SIZES, drawWordmark, italicFor, paintSky, paper, ticketStub } from './shareArt.js';
+import { homeShareUrl } from './brand.js';
+import { money, tierLabel, tierText } from './tiers.js';
 import { ShareButton } from './ShareButton.js';
 import { personaName, t } from '../lib/i18n.js';
 
 const MAX_SIDE = 1600;
-const SIZES = { story: [1080, 1920], post: [1080, 1440] };
-const PAD = 60;
+// Where things sit: the wordmark [x, baseline, align], the polaroid [centre x, top, width, height],
+// the first line of words, and the stub [x, y, width, height].
+const LAYOUT = {
+  post: { mark: [72, 112, 'left'], frame: [540, 150, 700, 720], words: 940, stub: [64, 1150, 952, 250] },
+  story: { mark: [540, 300, 'center'], frame: [540, 340, 700, 740], words: 1150, stub: [88, 1360, 904, 250] },
+};
+const TILT = 2 * Math.PI / 180;
 
 export function resultLine(reveal) {
   const parts = [reveal.giver_first_name];
@@ -17,6 +26,14 @@ export function resultLine(reveal) {
   // A giver who never picked a ticket has no amount (null): leave that part out.
   if (reveal.amount !== null && reveal.amount !== undefined) parts.push(money(reveal.amount));
   return parts.join(' · ');
+}
+
+// The ticket line on the picture: "Silver Corgi · $45", without the emoji.
+export function ticketLine(reveal) {
+  const parts = [];
+  if (reveal.tier) parts.push(tierText(reveal.tier));
+  if (reveal.amount !== null && reveal.amount !== undefined) parts.push(money(reveal.amount));
+  return parts.filter(Boolean).join(' · ');
 }
 
 // The photo as a canvas at most 1600 px on its longer side, or null if this browser can't read it.
@@ -67,65 +84,83 @@ export async function decodePhoto(file) {
   }
 }
 
+// The polaroid: the photo (or, without one, the card art captioned with the Gift Personality) on
+// paper, tilted a little. With a photo, the card art sits as a small card on its corner.
+function drawPolaroid(ctx, photo, art, card, [cx, top, w, h]) {
+  const inset = 28;
+  const pw = w - inset * 2;
+  const ph = h - inset - 104;
+  const picture = photo || art;
+  ctx.save();
+  ctx.translate(cx, top + h / 2);
+  ctx.rotate(TILT);
+  paper(ctx, -w / 2, -h / 2, w, h, 14);
+  ctx.save();
+  roundRect(ctx, -w / 2 + inset, -h / 2 + inset, pw, ph, 6);
+  ctx.clip();
+  if (picture) coverDraw(ctx, picture, -w / 2 + inset, -h / 2 + inset, pw, ph);
+  else { ctx.fillStyle = COLORS.haze; ctx.fillRect(-w / 2 + inset, -h / 2 + inset, pw, ph); }
+  ctx.restore();
+  if (!photo) {
+    ctx.textAlign = 'center';
+    ctx.fillStyle = COLORS.paperInkSoft;
+    const caption = personaName(card.type, card.persona_name);
+    ctx.font = `${italicFor(caption)}500 36px ${VOICE}`;
+    wrapText(ctx, caption, 0, h / 2 - 40, w - 80, 40, 1);
+  }
+  ctx.restore();
+  if (photo && art) {
+    const mw = 180;
+    const mh = 240;
+    ctx.save();
+    ctx.translate(cx - w / 2 + 70, top + h - 120);
+    ctx.rotate(-6 * Math.PI / 180);
+    paper(ctx, -mw / 2 - 8, -mh / 2 - 8, mw + 16, mh + 16, 18);
+    ctx.save();
+    roundRect(ctx, -mw / 2, -mh / 2, mw, mh, 12);
+    ctx.clip();
+    coverDraw(ctx, art, -mw / 2, -mh / 2, mw, mh);
+    ctx.restore();
+    ctx.restore();
+  }
+}
+
 export async function composeReveal(kind, photo, card, reveal) {
   await fontsReady();
   const [W, H] = SIZES[kind];
+  const L = LAYOUT[kind];
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d');
   if (!ctx) { freeCanvas(canvas); throw new Error('Canvas is unavailable'); }
   try {
-    ctx.fillStyle = COLORS.bg;
-    ctx.fillRect(0, 0, W, H);
-
+    paintSky(ctx, W, H);
+    drawWordmark(ctx, L.mark[0], L.mark[1], kind === 'story' ? 58 : 50, L.mark[2]);
     const art = await loadImage(card.image_url);
     const sticker = await loadImage('/static/img/lofi-sticker.webp');
-    const boxW = W - 2 * PAD;
-    const boxH = kind === 'story' ? 1180 : 860;
+    drawPolaroid(ctx, photo, art, card, L.frame);
+    const [cx, top, w, h] = L.frame;
+    if (sticker) ctx.drawImage(sticker, cx + w / 2 - 150, top + h - 250, 220, 220);
 
-    // Top: the photo, or the card art when there is no photo.
-    ctx.save();
-    roundRect(ctx, PAD, PAD, boxW, boxH, 40);
-    ctx.clip();
-    if (photo) coverDraw(ctx, photo, PAD, PAD, boxW, boxH);
-    else if (art) coverDraw(ctx, art, PAD, PAD, boxW, boxH);
-    else { ctx.fillStyle = COLORS.corgiSoft; ctx.fillRect(PAD, PAD, boxW, boxH); }
-    ctx.restore();
-
-    let y = PAD + boxH + 70;
-    // With a photo, the card art sits as a small card on the photo's bottom-left corner.
-    if (photo && art) {
-      const tw = 240;
-      const th = 320;
-      const tx = PAD + 30;
-      const ty = PAD + boxH - th + 60;
-      ctx.fillStyle = COLORS.surface;
-      roundRect(ctx, tx - 8, ty - 8, tw + 16, th + 16, 24);
-      ctx.fill();
-      ctx.save();
-      roundRect(ctx, tx, ty, tw, th, 18);
-      ctx.clip();
-      coverDraw(ctx, art, tx, ty, tw, th);
-      ctx.restore();
-      y += 60;
-    }
-    if (sticker) ctx.drawImage(sticker, W - PAD - 260, PAD + boxH - 200, 260, 260);
-
+    const x = L.stub[0];
+    const width = W - x * 2;
     ctx.textAlign = 'left';
-    ctx.fillStyle = COLORS.inkSoft;
-    ctx.font = `600 36px ${FONT}`;
-    ctx.fillText(t('My Corgift reveal'), PAD, y);
-    ctx.fillStyle = COLORS.ink;
-    ctx.font = `700 64px ${FONT}`;
-    y = wrapText(ctx, resultLine(reveal), PAD, y + 80, boxW, 76, 2);
-    ctx.fillStyle = COLORS.inkSoft;
-    ctx.font = `600 40px ${FONT}`;
-    wrapText(ctx, personaName(card.type, card.persona_name), PAD, y + 60, boxW, 50, 1);
-    ctx.fillStyle = COLORS.accent;
-    ctx.font = `700 34px ${FONT}`;
-    ctx.fillText(`${SITE_NAME} · ${siteHost()}`, PAD, H - PAD);
-
+    ctx.fillStyle = COLORS.haze;
+    ctx.font = `500 30px ${FONT}`;
+    ctx.fillText(t('Lofi kept the secret until now'), x, L.words);
+    ctx.fillStyle = COLORS.moonlight;
+    ctx.font = `600 58px ${VOICE}`;
+    const last = wrapText(ctx, t('{name} was my giver', { name: reveal.giver_first_name }), x, L.words + 70, width, 64, 2);
+    const ticket = ticketLine(reveal);
+    if (ticket) {
+      ctx.fillStyle = COLORS.ember;
+      ctx.font = `600 34px ${FONT}`;
+      wrapText(ctx, ticket, x, last + 56, width, 40, 1);
+    }
+    const [sx, sy, sw, sh] = L.stub;
+    ticketStub(ctx, { x: sx, y: sy, w: sw, h: sh, url: homeShareUrl(),
+      title: t('Start your own gift exchange'), sub: t('Scan to light a campfire with Lofi') });
     return await canvasToBlob(canvas);
   } finally {
     freeCanvas(canvas);
@@ -200,7 +235,6 @@ export function RevealComposer({ card, reveal }) {
   }
 
   if (!card || !reveal) return null;
-  const text = t('My Corgift reveal: {line} 🐾', { line });
   return html`
     <section class="composer">
       <h2>${t('Make your reveal picture')}</h2>
@@ -217,11 +251,11 @@ export function RevealComposer({ card, reveal }) {
       <div class="composer__outputs">
         <div class="composer__output">
           <h3>${t('Story (9:16)')}</h3>
-          <${ShareButton} blob=${outputs.story} text=${text} filename="corgift-reveal-story.jpg" kind="reveal" />
+          <${ShareButton} blob=${outputs.story} filename="corgift-reveal-story.jpg" kind="reveal" />
         </div>
         <div class="composer__output">
           <h3>${t('Post (3:4)')}</h3>
-          <${ShareButton} blob=${outputs.post} text=${text} filename="corgift-reveal-post.jpg" kind="reveal" />
+          <${ShareButton} blob=${outputs.post} filename="corgift-reveal-post.jpg" kind="reveal" />
         </div>
       </div>
     </section>`;

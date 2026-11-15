@@ -10,13 +10,13 @@ f.ui.useMemo=(factory,deps)=>{
 let closed=0;
 f.sandbox.createImageBitmap=async()=>({width:6400,height:4800,close(){closed++;}});
 f.sandbox.window.createImageBitmap=f.sandbox.createImageBitmap;
-const kit={COLORS:{},FONT:'Inter',fontsReady:async()=>{},loadImage:async()=>({width:900,height:1200}),
+const kit={COLORS:{},FONT:'Inter',VOICE:'Fraunces',fontsReady:async()=>{},loadImage:async()=>({width:900,height:1200}),
   freeCanvas:canvas=>{canvas.width=0;canvas.height=0;},roundRect(){},coverDraw(){},
   wrapText:(_ctx,_text,_x,y)=>y,
   canvasToBlob:async canvas=>{f.outputs.push([canvas.width,canvas.height]);return new Blob(['picture'],{type:'image/jpeg'});}};
 const overrides={
-  './canvasKit.js':kit,'./brand.js':{SITE_NAME:'Corgift',siteHost:()=> 'corgift.test'},
-  './tiers.js':{money:amount=>'$'+amount,tierLabel:tier=>tier},
+  './canvasKit.js':kit,'./brand.js':{SHARE_HOST:'',homeShareUrl:()=>'https://corgift.test/'},
+  './tiers.js':{money:amount=>'$'+amount,tierLabel:tier=>tier,tierText:tier=>tier},
   './ShareButton.js':{ShareButton:()=>null},
 };
 const {resultLine,decodePhoto,composeReveal,RevealComposer}=await f.module('static/js/components/RevealComposer.js',overrides);
