@@ -1,16 +1,24 @@
-// Fixed colors for saved pictures (the same as theme.css), so a picture looks
-// the same on every phone, dark mode or not.
+// The drawing kit for share pictures. Colors and fonts are fixed, so a picture looks the same on
+// every phone, dark mode or not: the Moon & Ember colors of static/css/theme.css.
 export const COLORS = {
-  bg: '#FAF8F5', surface: '#FFFFFF', ink: '#242423', inkSoft: '#5F5E59',
-  accent: '#B94735', corgiSoft: '#F9D9B8', line: '#E5E2DC',
+  midnight: '#0D1130', dusk: '#171E4C', moonlight: '#F2F0FA', haze: '#B3B8DE',
+  ember: '#FFB547', ribbon: '#E5545B', ribbonDeep: '#B8323C',
+  paper: '#FFFCF6', paperLine: '#E6DDCC', paperInk: '#1D1830', paperInkSoft: '#5A556E',
 };
 // Chinese letters come from the Chinese fonts after the Latin ones; English text never reaches them.
-export const FONT = '"Inter", ui-rounded, system-ui, "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif';
+const CJK_FONTS = '"PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei"';
+export const FONT = `"Instrument Sans", ${CJK_FONTS}, system-ui, sans-serif`;   // the interface
+export const VOICE = `"Fraunces", ${CJK_FONTS}, Georgia, serif`;               // names, titles, Lofi
 
-// Waits for the heading font (at most 1.5 s), so pictures don't use a fallback font.
+// Waits for the picture fonts (at most 1.5 s), so pictures don't use a fallback font.
 export async function fontsReady() {
   if (!document.fonts || !document.fonts.load) return;
-  const load = Promise.all([document.fonts.load('700 64px Inter'), document.fonts.load('600 36px Inter')]);
+  const load = Promise.all([
+    document.fonts.load('600 64px Fraunces'),
+    document.fonts.load('italic 500 36px Fraunces'),
+    document.fonts.load('500 30px "Instrument Sans"'),
+    document.fonts.load('600 30px "Instrument Sans"'),
+  ]);
   let timer;
   await Promise.race([load, new Promise((r) => { timer = setTimeout(r, 1500); })])
     .catch(() => {}).finally(() => clearTimeout(timer));
