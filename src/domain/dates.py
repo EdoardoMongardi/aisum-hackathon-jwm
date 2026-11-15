@@ -59,15 +59,18 @@ def due_date(gift_day: date, personal_date: date | None) -> date:
     return gift_day
 
 
-def name_reveal_at(due: date, style: str, tz: str, drawn_at: datetime) -> datetime:
+def name_reveal_at(due: date, style: str, tz: str, drawn_at: datetime,
+                   early: datetime | None = None) -> datetime:
     """When a giver learns their recipient's name (H4), in UTC.
 
     8:00 AM on the due date (in person) or 7 days before it (mailing), in the exchange's
     zone. Never before the draw, and never after the Dec 3 wrap-up, when Corgift stops.
+    `early`: when the host revealed every name at once; never later than that.
     """
     day = due - timedelta(days=MAILING_LEAD_DAYS) if style == "mailing" else due
     at = min(at_local(day, REVEAL_HOUR, tz), WRAP_UP_AT.astimezone(timezone.utc))
-    return max(at, drawn_at.astimezone(timezone.utc))
+    at = max(at, drawn_at.astimezone(timezone.utc))
+    return min(at, early.astimezone(timezone.utc)) if early else at
 
 
 def gift_day_reveal_at(due: date, tz: str) -> datetime:

@@ -2,6 +2,8 @@
 // `local` holds only what the server doesn't track on this phone: chatting with Lofi right
 // now, a card just made, changing the budget pick, the hatching seen, a ticket tearing off, a
 // ticket scratched.
+import { t } from './i18n.js';
+
 export function pickStep(ex, local = {}) {
   const me = ex.me;
   if (ex.status !== 'drawn') {
@@ -30,11 +32,13 @@ export function isFinished(ex, m) {
   return Boolean(m.quiz_done && (ex.budget.mode !== 'lucky' || m.voted));
 }
 
+const MISSING = { 'vote quiz': 'needs vote and quiz', vote: 'needs vote', quiz: 'needs quiz', '': 'ready' };
+
 export function missingText(ex, m) {
   const parts = [];
   if (ex.budget.mode === 'lucky' && !m.voted) parts.push('vote');
   if (!m.quiz_done) parts.push('quiz');
-  return parts.length ? `needs ${parts.join(' and ')}` : 'ready';
+  return t(MISSING[parts.join(' ')]);
 }
 
 // Members taking part in the draw. An organizer who opted out is left out.

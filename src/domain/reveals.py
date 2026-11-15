@@ -31,6 +31,7 @@ class NameRevealMail:
     due_date: date
     style: str
     after_wrap_up: bool = False  # due after Dec 3: Corgift won't email about it again
+    lang: str = "en"             # the giver's language (MemberDoc.lang)
 
 
 @dataclass(frozen=True)
@@ -43,6 +44,7 @@ class GiftDayMail:
     exchange_id: str
     exchange_name: str
     due_date: date
+    lang: str = "en"             # the recipient's language (MemberDoc.lang)
 
 
 @dataclass(frozen=True)
@@ -58,6 +60,7 @@ class SealedRevealMail:
     tier: str | None
     amount: int | None
     due_date: date
+    lang: str = "en"             # the recipient's language (MemberDoc.lang)
 
 
 def _pairs(st: Store):
@@ -79,15 +82,15 @@ def due_name_reveals(st: Store, now: datetime) -> list[NameRevealMail]:
         key=f"name:{ex.id}:{giver.uid}", to=giver.email, giver_first_name=giver.first_name,
         exchange_id=ex.id, exchange_name=ex.name, recipient_first_name=them.first_name,
         amount=giver.amount, due_date=_due(ex, them), style=ex.style,
-        after_wrap_up=_due(ex, them) > LAST_DAY)
+        after_wrap_up=_due(ex, them) > LAST_DAY, lang=giver.lang)
         for ex, giver, them in _pairs(st)
-        if now >= name_reveal_at(_due(ex, them), ex.style, ex.timezone, ex.drawn_at)]
+        if now >= name_reveal_at(_due(ex, them), ex.style, ex.timezone, ex.drawn_at, ex.names_revealed_at)]
 
 
 def due_gift_day_reveals(st: Store, now: datetime) -> list[GiftDayMail]:
     return [GiftDayMail(
         key=f"gift:{ex.id}:{them.uid}", to=them.email, first_name=them.first_name,
-        exchange_id=ex.id, exchange_name=ex.name, due_date=_due(ex, them))
+        exchange_id=ex.id, exchange_name=ex.name, due_date=_due(ex, them), lang=them.lang)
         for ex, giver, them in _pairs(st)
         if _due(ex, them) <= LAST_DAY and now >= gift_day_reveal_at(_due(ex, them), ex.timezone)]
 
@@ -99,5 +102,5 @@ def due_wrap_up(st: Store, now: datetime) -> list[SealedRevealMail]:
         key=f"sealed:{ex.id}:{them.uid}", to=them.email, first_name=them.first_name,
         exchange_id=ex.id, exchange_name=ex.name, giver_first_name=giver.first_name,
         tier=giver.ticket.tier if giver.ticket else None, amount=giver.amount,
-        due_date=_due(ex, them))
+        due_date=_due(ex, them), lang=them.lang)
         for ex, giver, them in _pairs(st) if _due(ex, them) > LAST_DAY]

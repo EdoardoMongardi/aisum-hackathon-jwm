@@ -3,6 +3,7 @@
 import { html, useState } from '../ui.js';
 import { api } from '../api.js';
 import { addDays, todayISO } from '../lib/dates.js';
+import { t } from '../lib/i18n.js';
 import { NoticeLine } from './notice.js';
 import { Button, ErrorBox } from './shared.js';
 
@@ -50,24 +51,54 @@ export function EditExchange({ ex, onEx, startOpen = false, onClose = null }) {
   }
 
   if (!open) {
-    return html`<button class="btn-link" onClick=${start}>${drawn ? 'Move the gift day later' : 'Edit name or gift day'}</button>`;
+    return html`<button class="btn-link" onClick=${start}>${drawn ? t('Move the gift day later') : t('Edit name or gift day')}</button>`;
   }
   return html`<form class="edit-form typing" onSubmit=${save}>
-    <h2 class="edit-form__title">${drawn ? 'Move the gift day' : 'Edit the campfire'}</h2>
-    ${!drawn && html`<label>Name
+    <h2 class="edit-form__title">${drawn ? t('Move the gift day') : t('Edit the campfire')}</h2>
+    ${!drawn && html`<label>${t('Name')}
       <input type="text" required maxlength="60" value=${name} onInput=${(e) => setName(e.target.value)} />
     </label>`}
-    <label>Gift day
+    <label>${t('Gift day')}
       <input type="date" required min=${earliest} value=${day} onInput=${(e) => setDay(e.target.value)} />
     </label>
     <${NoticeLine} />
     <p class="hint">${drawn
-      ? 'After the draw the gift day can only move later. Everyone sees the new date when they open Corgift.'
-      : 'Budget and style stay as they are.'}</p>
+      ? t('After the draw the gift day can only move later. Everyone sees the new date when they open Corgift.')
+      : t('Budget and style stay as they are.')}</p>
     <${ErrorBox} error=${error} />
     <div class="row">
-      <button type="button" class="btn btn--glass" onClick=${close}>Cancel</button>
-      <${Button} busy=${busy} busyText="Saving…">Save</${Button}>
+      <button type="button" class="btn btn--glass" onClick=${close}>${t('Cancel')}</button>
+      <${Button} busy=${busy} busyText=${t('Saving…')}>${t('Save')}</${Button}>
     </div>
   </form>`;
+}
+
+// After the draw, the host can show every giver their recipient's name now, for a group that
+// can't wait. Kept quiet on purpose (a text link inside Edit): the usual way is the reveal morning.
+export function RevealNamesNow({ ex, onEx }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  if (ex.status !== 'drawn') return null;
+  if (ex.names_revealed_early) {
+    return html`<p class="hint reveal-now">${t("You revealed everyone's mystery friend. Each giver sees the name when they open Corgift.")}</p>`;
+  }
+  async function reveal() {
+    if (busy) return;
+    if (!window.confirm(t("Reveal everyone's mystery friend now? Every giver sees their mystery friend's name right away "
+      + "instead of on the reveal morning. This can't be undone."))) return;
+    setBusy(true);
+    setError(null);
+    try {
+      onEx(await api.post(`/api/exchanges/${ex.exchange_id}/reveal-names`));
+    } catch (err) {
+      setError(err);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return html`<div class="reveal-now">
+    <p class="hint">${t("Names stay secret until the reveal morning. If your group can't wait, you can show everyone now.")}</p>
+    <button type="button" class="btn-link" disabled=${busy} onClick=${reveal}>${busy ? t('Revealing…') : t("Reveal everyone's mystery friend now")}</button>
+    <${ErrorBox} error=${error} />
+  </div>`;
 }

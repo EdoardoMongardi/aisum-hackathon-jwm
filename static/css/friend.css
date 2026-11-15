@@ -363,8 +363,9 @@
   .mf--wide .mf-facts { align-items: center; gap: 8px 16px; margin-top: 16px; font-size: 13.5px; }
   .mf .mf-says { margin-top: 16px; padding: 12px; border-radius: 18px; background: rgba(255, 255, 255, .04); box-shadow: inset 0 0 0 1px var(--hairline); }
   .mf .mf-says .says__text { font-size: 15px; }
+  /* the clues stack in the side column: a long one wraps instead of spilling into the ideas */
   .mf--wide .mf-clues { flex-wrap: wrap; margin: 14px 0 0; padding: 0; overflow: visible; }
-  .mf--wide .clue { white-space: normal; }
+  .mf--wide .clue { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 
   .mf-ideas__head { display: flex; align-items: center; gap: 12px; }
   .mf-ideas__head .section__title { font-size: 26px; }

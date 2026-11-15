@@ -5,6 +5,7 @@
 // here, the invite and the welcome again are one tap away; the organizer can also edit.
 import { html, useState } from '../ui.js';
 import { INTRO_FACES, eggSeats, introLines } from '../lib/campfire.js';
+import { t } from '../lib/i18n.js';
 import { ReadyPill, ScenePage, Voice } from './campfire.js';
 import { AroundFire, GroupTools } from './roster.js';
 import { TypedLine, useEggDrop, useTyper } from './typer.js';
@@ -21,7 +22,7 @@ export function IntroView({ ex, onChat, onEx }) {
   const egg = useEggDrop(!started);
   const lines = introLines(ex);
   const last = lines.length - 1;
-  const text = started ? BACK : later ? LATER : lines[step];
+  const text = started ? t(BACK) : later ? t(LATER) : lines[step];
   const line = useTyper(text, step === 0 && !later && !started ? 1300 : 160);
   const face = started ? 'talk' : later ? 'smile' : INTRO_FACES[step];
 
@@ -42,29 +43,29 @@ export function IntroView({ ex, onChat, onEx }) {
     egg.run();
   };
 
-  const pill = html`<${ReadyPill} part=${ex.member_count} of=${ex.max_members}>${ex.member_count} of ${ex.max_members}</${ReadyPill}>`;
+  const pill = html`<${ReadyPill} part=${ex.member_count} of=${ex.max_members}>${t('{n} of {max}', { n: ex.member_count, max: ex.max_members })}</${ReadyPill}>`;
   const scene = { seats, expression: face, typing: line.typing, emote, emoteKey: `${step}-${egg.dropKey}`,
     dropKey: egg.dropKey, landed: egg.landed, onMine: fresh ? egg.run : null };
   const tools = ['who', 'invite', ...(ex.is_organizer ? ['edit'] : []), ...(fresh ? ['replay'] : [])];
   const skip = !started && !later && step < last
-    ? html`<button type="button" class="btn btn--quiet speaker__skip" onClick=${() => { setStep(last); }}>Skip</button>` : null;
+    ? html`<button type="button" class="btn btn--quiet speaker__skip" onClick=${() => { setStep(last); }}>${t('Skip')}</button>` : null;
 
   return html`<${ScenePage} ex=${ex} scene=${scene} pill=${pill} aside=${html`<${AroundFire} ex=${ex} />`}>
     <${Voice} live=${true} aside=${skip}>
       <${TypedLine} text=${text} typed=${line.typed} typing=${line.typing} steady=${!started && !later} />
       ${started || later
-        ? html`<button type="button" class="btn btn-primary" onClick=${onChat}>${later ? "I'm ready, let's chat" : "Let's keep chatting"}</button>
+        ? html`<button type="button" class="btn btn-primary" onClick=${onChat}>${later ? t("I'm ready, let's chat") : t("Let's keep chatting")}</button>
             <${GroupTools} ex=${ex} organizer=${ex.is_organizer} onEx=${onEx} tools=${tools} actions=${{ replay: again }} />`
         : step < last
           ? html`<div class="intro-next">
               <div class="beats" aria-hidden="true">
                 ${BEATS.map((Icon, i) => html`<span key=${i} class=${`beat${i < step ? ' is-done' : i === step ? ' is-now' : ''}`}><${Icon} /></span>`)}
               </div>
-              <button type="button" class="btn btn-primary btn--auto" onClick=${next}>Next <${NextIcon} /></button>
+              <button type="button" class="btn btn-primary btn--auto" onClick=${next}>${t('Next')} <${NextIcon} /></button>
             </div>`
           : html`<div class="row">
-              <button type="button" class="btn" onClick=${() => setLater(true)}>Maybe later</button>
-              <button type="button" class="btn btn-primary btn--wide" onClick=${onChat}>Yes, let's chat</button>
+              <button type="button" class="btn" onClick=${() => setLater(true)}>${t('Maybe later')}</button>
+              <button type="button" class="btn btn-primary btn--wide" onClick=${onChat}>${t("Yes, let's chat")}</button>
             </div>`}
     </${Voice}>
   </${ScenePage}>`;

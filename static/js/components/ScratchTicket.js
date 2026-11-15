@@ -2,6 +2,8 @@ import { html, useCallback, useEffect, useRef, useState } from '../ui.js';
 import { TIERS, money } from './tiers.js';
 import { Medal } from './medals.js';
 import { MOUSE } from '../lib/pointer.js';
+import { play } from '../lib/sound.js';
+import { isZh, t, tierLine, tierName } from '../lib/i18n.js';
 
 const BRUSH = 24;            // brush radius, CSS px
 const GRID_X = 24;
@@ -29,10 +31,11 @@ function paintFoil(ctx, w, h) {
     ctx.fill();
   }
   ctx.fillStyle = '#6E6880';
-  ctx.font = `italic 600 ${Math.round(Math.min(26, h * 0.1))}px ${cssVar('--voice', 'Georgia, serif')}`;
+  // Chinese has no italics: slanted characters only look smudged.
+  ctx.font = `${isZh() ? '' : 'italic '}600 ${Math.round(Math.min(26, h * 0.1))}px ${cssVar('--voice', 'Georgia, serif')}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('Scratch me', w / 2, h / 2);
+  ctx.fillText(t('Scratch me'), w / 2, h / 2);
 }
 
 // Marks the grid cells the brush passed over between points a and b.
@@ -63,12 +66,13 @@ export function ScratchTicket({ tier, amount, onRevealed, revealed: startReveale
   const [revealed, setRevealed] = useState(Boolean(startRevealed));
   const [canvasOk, setCanvasOk] = useState(true);
   const info = TIERS[tier];
-  const label = info ? info.name : 'Your amount';
+  const label = info ? tierName(tier, info.name) : t('Your amount');
 
   const reveal = useCallback(() => {
     if (done.current) return;
     done.current = true;
     setRevealed(true);
+    play('tada');
     if (onRevealed) onRevealed();
   }, [onRevealed]);
 
@@ -90,6 +94,8 @@ export function ScratchTicket({ tier, amount, onRevealed, revealed: startReveale
     const st = s.current;
     if (!st.ctx) return;
     const from = st.last || p;
+    const moved = Math.hypot(p.x - from.x, p.y - from.y);
+    if (moved > 0.5) play('scratch', { d: moved });   // a soft scratch while the finger moves (sound.js spaces them out)
     st.ctx.globalCompositeOperation = 'destination-out';
     st.ctx.lineWidth = BRUSH * 2;
     st.ctx.lineCap = 'round';
@@ -134,20 +140,20 @@ export function ScratchTicket({ tier, amount, onRevealed, revealed: startReveale
           ${info ? html`<${Medal} tier=${tier} cls="medal" size=${88} />` : null}
           <p class="bigticket__tier">${label}</p>
           <p class="bigticket__amount">${money(amount)}</p>
-          ${info ? html`<p class="bigticket__line">${info.line}</p>` : null}
+          ${info ? html`<p class="bigticket__line">${tierLine(tier, info.line)}</p>` : null}
           ${!revealed && canvasOk
             ? html`<canvas class="scratch__foil" ref=${canvasRef} aria-hidden="true"
                 onPointerDown=${onDown} onPointerMove=${onMove} onPointerUp=${onUp}
                 onPointerCancel=${onUp}></canvas>`
             : null}
-          ${!revealed && !canvasOk ? html`<div class="scratch__cover" aria-hidden="true">Scratch me</div>` : null}
+          ${!revealed && !canvasOk ? html`<div class="scratch__cover" aria-hidden="true">${t('Scratch me')}</div>` : null}
         </div>
         ${stub ? html`<div class="bigticket__stub"><span class="bigticket__notch bigticket__notch--l"></span>
           <span class="bigticket__notch bigticket__notch--r"></span><span>${stub[0]}</span><span>${stub[1]}</span></div>` : null}
       </article>
-      <p class="sr-only" aria-live="polite">${revealed ? `You got ${label}: ${money(amount)}` : ''}</p>
+      <p class="sr-only" aria-live="polite">${revealed ? t('You got {tier}: {amount}', { tier: label, amount: money(amount) }) : ''}</p>
       ${revealed
         ? null
-        : html`<button type="button" class="btn btn--glass btn--auto btn--sm scratch__tap" onClick=${reveal}>${MOUSE ? 'Click' : 'Tap'} to reveal</button>`}
+        : html`<button type="button" class="btn btn--glass btn--auto btn--sm scratch__tap" onClick=${reveal}>${MOUSE ? t('Click to reveal') : t('Tap to reveal')}</button>`}
     </div>`;
 }

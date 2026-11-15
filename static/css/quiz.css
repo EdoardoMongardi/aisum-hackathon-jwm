@@ -245,3 +245,7 @@
   .lofi-chat .paws svg { opacity: .85; }
   .lofi-chat .lc-burst { display: none; }
 }
+
+/* the gift day is too close for an earlier one: the choice stays visible, greyed, with the reason */
+.lofi-chat .tile--off { opacity: .45; }
+.lofi-chat .lc-date__none { margin: 10px 2px 0; }

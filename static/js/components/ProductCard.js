@@ -1,4 +1,5 @@
 import { html } from '../ui.js';
+import { isZh, t } from '../lib/i18n.js';
 import { money } from './tiers.js';
 import { track } from './track.js';
 
@@ -41,13 +42,13 @@ function Body({ product, buy }) {
       ? html`<p class="gift__why"><span class="portrait" aria-hidden="true"><img src=${LOFI} alt="" /></span><span>${product.reason}</span></p>`
       : null}
     ${buy
-      ? html`<a class="btn btn--paper btn--sm gift__view" href=${buy} target="_blank" rel="noopener noreferrer" onClick=${bought}>View at the store</a>`
+      ? html`<a class="btn btn--paper btn--sm gift__view" href=${buy} target="_blank" rel="noopener noreferrer" onClick=${bought}>${t('View at the store')}</a>`
       : null}
   </div>`;
 }
 
 function Row({ product, img, buy, saved, onSave, note }) {
-  const sub = [product.brand, note].filter(Boolean).join(', ');
+  const sub = [product.brand, note].filter(Boolean).join(isZh() ? ' · ' : ', ');
   const inner = html`<span class="gift-line__img">${img ? html`<img src=${img} alt="" loading="lazy" decoding="async" onError=${hide} />` : null}</span>
     <span class="gift-line__text"><span class="gift-line__name">${product.name}</span>
       ${sub ? html`<span class="gift-line__sub">${sub}</span>` : null}</span>
@@ -58,7 +59,7 @@ function Row({ product, img, buy, saved, onSave, note }) {
       : html`<div class="gift-line__main">${inner}</div>`}
     ${onSave
       ? html`<button type="button" class=${saved ? 'gift-line__save is-on' : 'gift-line__save'} aria-pressed=${saved ? 'true' : 'false'}
-          aria-label=${`Save ${product.name}`} onClick=${() => onSave(!saved)}><${Heart} /></button>`
+          aria-label=${t('Save {name}', { name: product.name })} onClick=${() => onSave(!saved)}><${Heart} /></button>`
       : null}
   </div>`;
 }
@@ -70,14 +71,14 @@ export function ProductCard({ product, saved = false, onSave, onPass, passed = f
   if (layout === 'link') {
     return buy
       ? html`<a class="btn btn--glass btn--auto gift-store" href=${buy} target="_blank" rel="noopener noreferrer"
-          aria-label=${`View ${product.name} at the store`} onClick=${bought}>View at the store</a>`
+          aria-label=${t('View {name} at the store', { name: product.name })} onClick=${bought}>${t('View at the store')}</a>`
       : null;
   }
   if (layout === 'row') return html`<${Row} product=${product} img=${img} buy=${buy} saved=${saved} onSave=${onSave} note=${note} />`;
   if (layout === 'deck') {
     return html`<article class="gift">
       <${Picture} img=${img} cls="gift__img" />
-      ${saved ? html`<span class="gift__badge"><${Heart} />Saved</span>` : null}
+      ${saved ? html`<span class="gift__badge"><${Heart} />${t('Saved')}</span>` : null}
       <${Body} product=${product} buy=${null} />
     </article>`;
   }
@@ -87,11 +88,11 @@ export function ProductCard({ product, saved = false, onSave, onPass, passed = f
     <${Body} product=${product} buy=${buy} />
     ${onPass
       ? html`<button type="button" class=${passed ? 'gift__save gift__save--pass is-on' : 'gift__save gift__save--pass'}
-          aria-pressed=${passed ? 'true' : 'false'} aria-label="Not this one" onClick=${() => onPass(!passed)}><${Cross} /></button>`
+          aria-pressed=${passed ? 'true' : 'false'} aria-label=${t('Not this one')} onClick=${() => onPass(!passed)}><${Cross} /></button>`
       : null}
     ${onSave
       ? html`<button type="button" class=${saved ? 'gift__save is-on' : 'gift__save'} aria-pressed=${saved ? 'true' : 'false'}
-          aria-label="Save" onClick=${() => onSave(!saved)}><${Heart} /></button>`
+          aria-label=${t('Save|gift')} onClick=${() => onSave(!saved)}><${Heart} /></button>`
       : null}
   </article>`;
 }

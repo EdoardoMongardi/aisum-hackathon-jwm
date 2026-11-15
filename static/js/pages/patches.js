@@ -3,6 +3,7 @@
 // Drawn once and shipped with the app. A choice the lists don't know gets the sparkle patch.
 // Also here: the tick and the red no-sign for tiles, the "Just for you" sparkle and Lofi's paws.
 import { html } from '../ui.js';
+import { t } from '../lib/i18n.js';
 
 // [ground colour, stitch style, cream picture]
 const ART = {
@@ -97,7 +98,7 @@ export const NoSign = () => html`<svg class="tile__no" viewBox="0 0 56 56" aria-
 
 // "Just for you": the one question Lofi writes himself.
 export const JustForYou = () => html`<span class="just-you"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-  <path d="M12 2.5c.6 4.2 2.3 6 6.5 6.5-4.2.6-5.9 2.3-6.5 6.5-.6-4.2-2.3-5.9-6.5-6.5 4.2-.5 5.9-2.3 6.5-6.5z"></path></svg>Just for you</span>`;
+  <path d="M12 2.5c.6 4.2 2.3 6 6.5 6.5-4.2.6-5.9 2.3-6.5 6.5-.6-4.2-2.3-5.9-6.5-6.5 4.2-.5 5.9-2.3 6.5-6.5z"></path></svg>${t('Just for you')}</span>`;
 
 // Three paw prints stepping in turn, while Lofi thinks.
 const PAW = () => html`<svg viewBox="0 0 32 32" fill="currentColor"><ellipse cx="16" cy="21" rx="7.5" ry="6.5"></ellipse>

@@ -1,5 +1,7 @@
 // Spots in-app browsers (WeChat, Instagram, TikTok...) where Google sign-in fails (A3).
 // No Preact here, so node can test it. Real Safari and Chrome must never be flagged.
+import { isZh, t } from './lib/i18n.js';
+
 const APPS = [
   ['WeChat', /MicroMessenger/i],
   ['Messenger', /FBAN\/Messenger|FB_IAB\/MESSENGER|MessengerForiOS|\bMessenger\//i],
@@ -43,13 +45,21 @@ export function chromeIntent(href) {
   return `intent://${url.host}${url.pathname}#Intent;scheme=https;package=com.android.chrome;end`;
 }
 
+// The app's name as people know it (WeChat is 微信 in Chinese). In a Chinese sentence a Latin
+// name gets a space on each side ("在 Instagram 里"), a Chinese one none ("在微信里").
+export function appName(app) {
+  const name = t(app);
+  return isZh() && /^[ -~]+$/.test(name) ? ` ${name} ` : name;
+}
+
+// The menu words match each app's own menu (WeChat in Chinese says 在Safari中打开).
 export function openSteps(found) {
   const browser = found.platform === 'ios' ? 'Safari' : 'Chrome';
   if (found.app === 'WeChat') {
-    return ['Tap ··· in the top right corner.',
-      found.platform === 'ios' ? 'Choose "Open in Safari".' : 'Choose "Open in Browser".'];
+    return [t('Tap ··· in the top right corner.'),
+      found.platform === 'ios' ? t('Choose "Open in Safari".') : t('Choose "Open in Browser".')];
   }
-  if (found.app === 'LINE') return ['Tap ··· at the top.', 'Choose "Open in default browser".'];
-  const where = found.app ? `in ${found.app}` : 'of this screen';
-  return [`Tap ··· or ⋮ at the top ${where}.`, `Choose "Open in ${browser}" or "Open in browser".`];
+  if (found.app === 'LINE') return [t('Tap ··· at the top.'), t('Choose "Open in default browser".')];
+  return [found.app ? t('Tap ··· or ⋮ at the top in {app}.', { app: appName(found.app) }) : t('Tap ··· or ⋮ at the top of this screen.'),
+    t('Choose "Open in {browser}" or "Open in browser".', { browser })];
 }

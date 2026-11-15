@@ -3,18 +3,20 @@
 import { html } from '../ui.js';
 import { formatDay } from '../lib/dates.js';
 import { TOP_MAX } from '../lib/forms.js';
-import { LADDER_LABELS, ladderTops } from '../lib/ladders.js';
-import { pickableOccasions } from '../lib/occasions.js';
+import { t } from '../lib/i18n.js';
+import { ladderLabel, ladderTops } from '../lib/ladders.js';
+import { occasionText, pickableOccasions } from '../lib/occasions.js';
 import { NoticeLine } from './notice.js';
 import { MinusIcon, PlusIcon } from './icons.js';
 
-// Big tappable cards for one choice: [key, name, help, art] per option (art is optional).
+// Big tappable cards for one choice: [key, name, help, art] per option (art is optional). The
+// label, names and helps are in English, shown through t().
 export function OptionCards({ name, label, value, options, onChange }) {
-  return html`<div class="modes" role="radiogroup" aria-label=${label}>
+  return html`<div class="modes" role="radiogroup" aria-label=${t(label)}>
     ${options.map(([key, title, help, art]) => html`<label key=${key} class=${value === key ? 'mode is-on' : 'mode'}>
       <input type="radio" name=${name} value=${key} checked=${value === key} onChange=${() => onChange(key)} />
       <span class="radio" aria-hidden="true"></span>
-      <span class="mode__text"><span class="mode__name">${title}</span><span class="mode__help">${help}</span></span>
+      <span class="mode__text"><span class="mode__name">${t(title)}</span><span class="mode__help">${t(help)}</span></span>
       ${art ? art() : null}
     </label>`)}
   </div>`;
@@ -22,10 +24,10 @@ export function OptionCards({ name, label, value, options, onChange }) {
 
 export function OccasionPicker({ occasions, value, today, onPick }) {
   const options = pickableOccasions(occasions, today).map((o) =>
-    [o.key, o.suggested_gift_day ? `${o.label} · ${formatDay(o.suggested_gift_day)}` : o.label]);
+    [o.key, o.suggested_gift_day ? `${occasionText(o.label)} · ${formatDay(o.suggested_gift_day)}` : occasionText(o.label)]);
   const pick = (key) => onPick(occasions.find((o) => o.key === key));
   return html`<fieldset class="field">
-    <legend>Occasion</legend>
+    <legend>${t('Occasion')}</legend>
     <div class="choices" role="radiogroup">
       ${options.map(([key, label]) => html`<label key=${key} class=${value === key ? 'chip chip-on' : 'chip'}>
         <input type="radio" name="occasion" value=${key} checked=${value === key} onChange=${() => pick(key)} />
@@ -35,7 +37,8 @@ export function OccasionPicker({ occasions, value, today, onPick }) {
   </fieldset>`;
 }
 
-// A dollar box with − and + in steps of $5 (any whole dollar can still be typed).
+// A dollar box with − and + in steps of $5 (any whole dollar can still be typed). label and
+// what: in English, shown through t().
 export function Stepper({ id, label, what, value, min, max, error, onChange }) {
   const bump = (d) => {
     const n = Number(value);
@@ -43,12 +46,12 @@ export function Stepper({ id, label, what, value, min, max, error, onChange }) {
     onChange(String(Math.min(max, Math.max(min, Math.round((base + d) / 5) * 5))));
   };
   return html`<div class="stepper">
-    <label for=${id} class="stepper__label">${label}</label>
+    <label for=${id} class="stepper__label">${t(label)}</label>
     <div class="money">
-      <button type="button" class="money__btn" aria-label=${`Lower ${what}`} onClick=${() => bump(-5)}><${MinusIcon} /></button>
+      <button type="button" class="money__btn" aria-label=${t('Lower {what}', { what: t(what) })} onClick=${() => bump(-5)}><${MinusIcon} /></button>
       <span class="money__val">$<input type="number" id=${id} inputmode="numeric" step="1" min=${min} max=${max}
         value=${value} onInput=${(e) => onChange(e.target.value)} /></span>
-      <button type="button" class="money__btn" aria-label=${`Raise ${what}`} onClick=${() => bump(5)}><${PlusIcon} /></button>
+      <button type="button" class="money__btn" aria-label=${t('Raise {what}', { what: t(what) })} onClick=${() => bump(5)}><${PlusIcon} /></button>
     </div>
     ${error && html`<p class="field-error">${error}</p>`}
   </div>`;
@@ -58,12 +61,12 @@ export function Stepper({ id, label, what, value, min, max, error, onChange }) {
 function TopsEditor({ tops, error, onTops }) {
   const change = (name) => (e) => onTops({ ...tops, [name]: e.target.value });
   return html`<div class="tops">
-    ${['chill', 'spicy', 'wild'].map((name) => html`<label key=${name}>${LADDER_LABELS[name]} top
+    ${['chill', 'spicy', 'wild'].map((name) => html`<label key=${name}>${t('{ladder} top', { ladder: ladderLabel(name) })}
       <span class="money-line">$<input type="number" inputmode="numeric" step="1" min="1" max=${TOP_MAX}
         value=${tops[name]} onInput=${change(name)} /></span>
     </label>`)}
     ${error && html`<p class="field-error">${error}</p>`}
-    <button type="button" class="btn btn--quiet" onClick=${() => onTops(null)}>Use the suggested tops</button>
+    <button type="button" class="btn btn--quiet" onClick=${() => onTops(null)}>${t('Use the suggested tops')}</button>
     <${NoticeLine} />
   </div>`;
 }
@@ -78,15 +81,15 @@ export function LadderPreview({ floor, meta, tops, error, onTops }) {
   const highest = Math.max(...Object.values(shown).map((v) => (Number.isFinite(v) ? v : 0)), 1);
   const rung = (k) => Math.max(30, Math.round(Math.sqrt(Math.max(0, shown[k]) / highest) * 100));
   const edit = () => onTops(Object.fromEntries(Object.keys(suggested).map((k) => [k, String(suggested[k])])));
-  return html`<div class="rungs" aria-label="How high each choice can go">
+  return html`<div class="rungs" aria-label=${t('How high each choice can go')}>
       ${['chill', 'spicy', 'wild'].map((k) => html`<div key=${k} class="rung" style=${`height:${rung(k)}%`}>
-        <span class="rung__name">${LADDER_LABELS[k]}</span>
-        <span class="rung__top">up to $${shown[k]}</span>
+        <span class="rung__name">${ladderLabel(k)}</span>
+        <span class="rung__top">${t('up to ${amount}', { amount: shown[k] })}</span>
       </div>`)}
     </div>
-    <p class="rungs__floor">Every ticket starts at $${n}</p>
-    <p class="setup-box__help">Everyone's in for Chill, and the group goes as high as everyone's OK with.</p>
+    <p class="rungs__floor">${t('Every ticket starts at ${amount}', { amount: n })}</p>
+    <p class="setup-box__help">${t("Everyone's in for Chill, and the group goes as high as everyone's OK with.")}</p>
     ${tops
       ? html`<${TopsEditor} tops=${tops} error=${error} onTops=${onTops} />`
-      : html`<button type="button" class="btn btn--quiet" onClick=${edit}>Change the ladder tops</button>`}`;
+      : html`<button type="button" class="btn btn--quiet" onClick=${edit}>${t('Change the ladder tops')}</button>`}`;
 }

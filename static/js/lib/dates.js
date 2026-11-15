@@ -1,5 +1,6 @@
 // Dates travel as 'YYYY-MM-DD' strings. Never build a local Date from one:
 // new Date('2026-11-11') is midnight UTC, which is still Nov 10 in California.
+import { getLang } from './i18n.js';
 const DAY_MS = 86400000;
 
 function utcMs(day) {
@@ -24,19 +25,29 @@ export function daysBetween(from, to) {
   return Math.round((utcMs(to) - utcMs(from)) / DAY_MS);
 }
 
+const WEEK_ZH = '日一二三四五六';
+
+// "Thu, Nov 26", or "11月26日 周四" in Chinese.
 export function formatDay(day) {
-  return new Date(utcMs(day)).toLocaleDateString('en-US',
-    { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' });
+  const d = new Date(utcMs(day));
+  if (getLang() === 'zh') return `${d.getUTCMonth() + 1}月${d.getUTCDate()}日 周${WEEK_ZH[d.getUTCDay()]}`;
+  return d.toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' });
 }
 
 // A moment from the server (UTC, with a zone), shown in the phone's own time zone.
 export function formatMoment(isoDateTime) {
-  return new Date(isoDateTime).toLocaleString('en-US',
-    { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const d = new Date(isoDateTime);
+  if (getLang() === 'zh') {
+    const h = d.getHours();
+    const time = `${h < 12 ? '上午' : '下午'}${h % 12 || 12}${d.getMinutes() ? `:${String(d.getMinutes()).padStart(2, '0')}` : '点'}`;
+    return `${d.getMonth() + 1}月${d.getDate()}日 周${WEEK_ZH[d.getDay()]} ${time}`;
+  }
+  return d.toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
 export function untilText(day, today) {
   const n = daysBetween(today, day);
+  if (getLang() === 'zh') return n === 0 ? '今天' : n === 1 ? '明天' : n > 1 ? `还有${n}天` : `${-n}天前`;
   if (n === 0) return 'today';
   if (n === 1) return 'tomorrow';
   return n > 1 ? `in ${n} days` : `${-n} days ago`;

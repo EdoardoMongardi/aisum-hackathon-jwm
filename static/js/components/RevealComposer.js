@@ -5,6 +5,7 @@ import {
 import { SITE_NAME, siteHost } from './brand.js';
 import { money, tierLabel } from './tiers.js';
 import { ShareButton } from './ShareButton.js';
+import { personaName, t } from '../lib/i18n.js';
 
 const MAX_SIDE = 1600;
 const SIZES = { story: [1080, 1920], post: [1080, 1440] };
@@ -12,7 +13,7 @@ const PAD = 60;
 
 export function resultLine(reveal) {
   const parts = [reveal.giver_first_name];
-  if (reveal.tier) parts.push(tierLabel(reveal.tier));
+  if (reveal.tier) parts.push(tierLabel(reveal.tier));   // "🥈 Silver Corgi", or "🥈 银柯基" in Chinese
   // A giver who never picked a ticket has no amount (null): leave that part out.
   if (reveal.amount !== null && reveal.amount !== undefined) parts.push(money(reveal.amount));
   return parts.join(' · ');
@@ -114,13 +115,13 @@ export async function composeReveal(kind, photo, card, reveal) {
     ctx.textAlign = 'left';
     ctx.fillStyle = COLORS.inkSoft;
     ctx.font = `600 36px ${FONT}`;
-    ctx.fillText('My Corgift reveal', PAD, y);
+    ctx.fillText(t('My Corgift reveal'), PAD, y);
     ctx.fillStyle = COLORS.ink;
     ctx.font = `700 64px ${FONT}`;
     y = wrapText(ctx, resultLine(reveal), PAD, y + 80, boxW, 76, 2);
     ctx.fillStyle = COLORS.inkSoft;
     ctx.font = `600 40px ${FONT}`;
-    wrapText(ctx, card.persona_name, PAD, y + 60, boxW, 50, 1);
+    wrapText(ctx, personaName(card.type, card.persona_name), PAD, y + 60, boxW, 50, 1);
     ctx.fillStyle = COLORS.accent;
     ctx.font = `700 34px ${FONT}`;
     ctx.fillText(`${SITE_NAME} · ${siteHost()}`, PAD, H - PAD);
@@ -162,7 +163,7 @@ export function RevealComposer({ card, reveal }) {
       setBlobs((b) => ({ ...b, key: generation, story }));
       const post = await composeReveal('post', snapshot, card, reveal);
       if (live) setBlobs((b) => ({ ...b, key: generation, post }));
-    })().catch(() => { if (live) setError('We couldn’t make the picture. Try again, or skip the photo.'); }).finally(() => { if (snapshot) freeCanvas(snapshot); });
+    })().catch(() => { if (live) setError(t('We couldn’t make the picture. Try again, or skip the photo.')); }).finally(() => { if (snapshot) freeCanvas(snapshot); });
     return () => { live = false; };
   }, [generation]);
 
@@ -183,7 +184,7 @@ export function RevealComposer({ card, reveal }) {
       photoRef.current = canvas;
       setPhoto(canvas);
     } catch (e) {
-      if (revision === uploadRef.current) setError(e.message || 'We could not read that photo. Try another, or skip it.');
+      if (revision === uploadRef.current) setError(t(e.message || 'We could not read that photo. Try another, or skip it.'));
     } finally {
       if (revision === uploadRef.current) setBusy(false);
     }
@@ -199,27 +200,27 @@ export function RevealComposer({ card, reveal }) {
   }
 
   if (!card || !reveal) return null;
-  const text = `My Corgift reveal: ${line} 🐾`;
+  const text = t('My Corgift reveal: {line} 🐾', { line });
   return html`
     <section class="composer">
-      <h2>Make your reveal picture</h2>
-      <p class="composer__note">Add a photo with your gift if you like. It stays on your phone and is never uploaded.</p>
+      <h2>${t('Make your reveal picture')}</h2>
+      <p class="composer__note">${t('Add a photo with your gift if you like. It stays on your phone and is never uploaded.')}</p>
       <div class="composer__actions">
         <label class="btn btn--primary">
-          ${photo ? 'Change photo' : 'Add a photo'}
+          ${photo ? t('Change photo') : t('Add a photo')}
           <input type="file" accept="image/*" class="sr-only" onChange=${onFile} />
         </label>
-        ${photo || error ? html`<button type="button" class="btn btn--ghost" onClick=${skipPhoto}>Skip photo</button>` : null}
+        ${photo || error ? html`<button type="button" class="btn btn--ghost" onClick=${skipPhoto}>${t('Skip photo')}</button>` : null}
       </div>
-      ${busy ? html`<p class="composer__note" aria-live="polite">Reading your photo…</p>` : null}
+      ${busy ? html`<p class="composer__note" aria-live="polite">${t('Reading your photo…')}</p>` : null}
       ${error ? html`<p class="composer__error" role="alert">${error}</p>` : null}
       <div class="composer__outputs">
         <div class="composer__output">
-          <h3>Story (9:16)</h3>
+          <h3>${t('Story (9:16)')}</h3>
           <${ShareButton} blob=${outputs.story} text=${text} filename="corgift-reveal-story.jpg" kind="reveal" />
         </div>
         <div class="composer__output">
-          <h3>Post (3:4)</h3>
+          <h3>${t('Post (3:4)')}</h3>
           <${ShareButton} blob=${outputs.post} text=${text} filename="corgift-reveal-post.jpg" kind="reveal" />
         </div>
       </div>

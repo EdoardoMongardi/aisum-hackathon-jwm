@@ -4,8 +4,9 @@
 import { html, useState } from '../ui.js';
 import { track } from '../components/track.js';
 import { api } from '../api.js';
-import { LADDER_LABELS, pickToVote, voteToPick } from '../lib/ladders.js';
+import { ladderLabel, pickToVote, voteToPick } from '../lib/ladders.js';
 import { MOUSE } from '../lib/pointer.js';
+import { t } from '../lib/i18n.js';
 import { Button, ErrorBox } from './shared.js';
 import { ChatShell } from './chat.js';
 import { Patch, Tick } from './patches.js';
@@ -19,7 +20,7 @@ export function BudgetQuestion({ ex, onSaved, inChat = false, onMood = null }) {
   const floor = ex.budget.floor;
   const tops = ex.budget.ladders || {};
   const options = ['chill', 'spicy', 'wild'].filter((k) => tops[k] != null)
-    .map((k) => [k, LADDER_LABELS[k], `Gifts from $${floor} up to $${tops[k]}`]);
+    .map((k) => [k, ladderLabel(k), t('Gifts from ${low} up to ${high}', { low: floor, high: tops[k] })]);
 
   function choose(key) {
     setPick(key);
@@ -43,13 +44,14 @@ export function BudgetQuestion({ ex, onSaved, inChat = false, onMood = null }) {
   }
 
   return html`<div class="q">
-      ${inChat && html`<p class="q__title">Two little things before I make your card</p>`}
-      <p class="q__text">${inChat ? 'First, gift budgets! ' : ''}How high are you OK going?</p>
-      <p class="q__help">Everyone's in for Chill, and I'll go as high as everyone's OK with.</p>
-      <p class="q__help">${MOUSE ? 'Click' : 'Tap'} one. Only you see your pick, and you can change it until the draw.</p>
+      ${inChat && html`<p class="q__title">${t('Two little things before I make your card')}</p>`}
+      <p class="q__text">${inChat ? t('First, gift budgets! How high are you OK going?') : t('How high are you OK going?')}</p>
+      <p class="q__help">${t("Everyone's in for Chill, and I'll go as high as everyone's OK with.")}</p>
+      <p class="q__help">${MOUSE ? t('Click one. Only you see your pick, and you can change it until the draw.')
+        : t('Tap one. Only you see your pick, and you can change it until the draw.')}</p>
     </div>
     <div class="answers">
-      <div class="tiles" role="radiogroup" aria-label="How high you're OK going">
+      <div class="tiles" role="radiogroup" aria-label=${t("How high you're OK going")}>
         ${options.map(([key, name, help]) => html`<label key=${key}
           class=${['tile tile--wide tile--budget', pick === key && 'is-on', pick === key && bounce].filter(Boolean).join(' ')}>
           <input type="radio" class="tile__radio" name="budget" value=${key} checked=${pick === key} onChange=${() => choose(key)} />
@@ -58,7 +60,7 @@ export function BudgetQuestion({ ex, onSaved, inChat = false, onMood = null }) {
         </label>`)}
       </div>
       <${ErrorBox} error=${error} />
-      ${goRow(html`<${Button} onClick=${save} busy=${busy} busyText="Saving…" disabled=${!pick}>That's my pick</${Button}>`)}
+      ${goRow(html`<${Button} onClick=${save} busy=${busy} busyText=${t('Saving…')} disabled=${!pick}>${t("That's my pick")}</${Button}>`)}
     </div>`;
 }
 

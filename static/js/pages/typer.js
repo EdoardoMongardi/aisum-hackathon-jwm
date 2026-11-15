@@ -1,6 +1,7 @@
 // Small motion helpers for Lofi: his line types out (React Bits: Text Type), and your egg
-// drops onto its seat when you arrive (tap it to see it land again).
+// drops onto its seat when you arrive (tap it to see it land again), with a soft plop.
 import { html, useEffect, useRef, useState } from '../ui.js';
+import { inviteSound, play } from '../lib/sound.js';
 
 const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -44,7 +45,8 @@ export function TypedLine({ text, typed, typing, steady = false }) {
 }
 
 // Your egg's landing: drop() restarts it (a new key remounts the egg), landed is true for a
-// moment after it touches the grass (sparks, and Lofi's heart).
+// moment after it touches the grass (sparks, Lofi's heart and a plop). The first welcome also
+// invites a tap on the sound switch, once.
 export function useEggDrop(start = true) {
   const [drop, setDrop] = useState(0);
   const [landed, setLanded] = useState(false);
@@ -57,11 +59,19 @@ export function useEggDrop(start = true) {
     clear();
     setDrop((d) => d + 1);
     setLanded(false);
-    timers.current.push(setTimeout(() => setLanded(true), 520));
+    timers.current.push(setTimeout(() => {
+      setLanded(true);
+      play('egg');
+    }, 520));
     timers.current.push(setTimeout(() => setLanded(false), 1600));
   };
   useEffect(() => {
-    if (start) timers.current.push(setTimeout(run, 250));
+    if (start) {
+      timers.current.push(setTimeout(() => {
+        run();
+        inviteSound();
+      }, 250));
+    }
     return clear;
   }, []);
   return { dropKey: drop, landed, run };

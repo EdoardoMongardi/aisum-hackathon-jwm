@@ -1,4 +1,5 @@
 import { useEffect, useState } from '../ui.js';
+import { personaName, t, zodiacName } from '../lib/i18n.js';
 import {
   COLORS, FONT, canvasToBlob, coverDraw, fontsReady, freeCanvas, loadImage, roundRect, wrapText,
 } from './canvasKit.js';
@@ -56,11 +57,17 @@ export async function renderCardImage(card) {
     let y = PAD + ART_H + 64;
     ctx.fillStyle = COLORS.inkSoft;
     ctx.font = `600 32px ${FONT}`;
-    ctx.fillText('MY GIFT PERSONALITY', cx, y);
+    ctx.fillText(t('MY GIFT PERSONALITY'), cx, y);
     ctx.fillStyle = COLORS.ink;
     ctx.font = `700 68px ${FONT}`;
-    y = wrapText(ctx, card.persona_name, cx, y + 80, W - 2 * PAD, 76, 2);
-    const badges = [card.mbti, card.zodiac].filter(Boolean);
+    const name = personaName(card.type, card.persona_name);
+    y = wrapText(ctx, name, cx, y + 80, W - 2 * PAD, 76, 2);
+    if (name !== card.persona_name) {   // a Chinese card keeps the English name, small, under it
+      ctx.fillStyle = COLORS.inkSoft;
+      ctx.font = `600 30px ${FONT}`;
+      y = wrapText(ctx, card.persona_name, cx, y + 50, W - 2 * PAD, 36, 1);
+    }
+    const badges = [card.mbti, card.zodiac && zodiacName(card.zodiac)].filter(Boolean);
     if (badges.length) {
       y += 70;
       drawBadges(ctx, badges, cx, y);
@@ -92,7 +99,7 @@ export function useCardImage(card) {
       renderCardImage(card).then((blob) => {
         if (live) setState({ blob, error: '', key });
       }).catch(() => {
-        if (live) setState({ blob: null, error: 'We couldn’t prepare your picture. Try again, or copy the link.', key });
+        if (live) setState({ blob: null, error: t('We couldn’t prepare your picture. Try again, or copy the link.'), key });
       });
     }
     return () => { live = false; };

@@ -5,6 +5,7 @@ import { html, useCallback, useEffect, useRef, useState } from '../ui.js';
 import { track } from '../components/track.js';
 import { api } from '../api.js';
 import { pickStep } from '../lib/steps.js';
+import { t } from '../lib/i18n.js';
 import { readFlag, useAuth, usePolling, writeFlag } from './hooks.js';
 import { ErrorBox, Loading } from './shared.js';
 import { Closed } from './closed.js';
@@ -125,7 +126,7 @@ export function ExchangePage({ id }) {
     }} />`,
     waiting: () => html`<${WaitingView} ex=${ex} onEx=${accept} onChangeVote=${() => set({ changingVote: true })} />`,
     observer: () => html`<${ObserverView} ex=${ex} onEx=${accept} />`,
-    reveal: () => html`<${RevealView} ex=${ex} again=${local.revealSeen} scratched=${local.scratched}
+    reveal: () => html`<${RevealView} ex=${ex} again=${local.revealSeen} scratched=${local.scratched} onEx=${accept}
       onDone=${() => { writeFlag(hatchKey); set({ revealSeen: true, atFire: false }); window.scrollTo(0, 0); }} />`,
     pile: () => html`<${PileView} ex=${ex} reload=${reload} onTearing=${(on) => set({ tearing: on })} />`,
     scratch: () => html`<${Scratch} ex=${ex} onBack=${toFire}
@@ -133,7 +134,7 @@ export function ExchangePage({ id }) {
     recipient: () => html`<${Recipient} ex=${ex} onEx=${accept} onBack=${toFire} />`,
   };
   return html`<div class="exchange">
-    ${error && html`<p class="notice-soft" role="status">Reconnecting…</p>`}
+    ${error && html`<p class="notice-soft" role="status">${t('Reconnecting…')}</p>`}
     ${views[step]()}
   </div>`;
 }

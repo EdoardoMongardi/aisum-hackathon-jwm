@@ -4,6 +4,7 @@
 // what comes from lib/campfire.js. Each picture loads the first time it's needed, and a new
 // face only shows once its picture is ready, so the scene never goes blank.
 import { html, useEffect, useState } from '../ui.js';
+import { t } from '../lib/i18n.js';
 
 const BASE = '/static/img/campfire/';
 const SCENES = { wave: 'scene-wave.jpg', bow: 'scene-bow.jpg', joy: 'scene-joy.jpg',
@@ -71,12 +72,12 @@ function EggSeat({ seat, index, delay, onMine, landed }) {
     seat.fresh && 'seat--fresh', seat.justReady && 'seat--justready'].filter(Boolean).join(' ');
   const body = html`<span class="seat__ring"></span><span class="burst"></span>
     <img class="seat__egg" src=${BASE + EGGS[seat.state]} alt="" decoding="async" />
-    ${seat.mine && html`<span class="seat__you you-egg">You</span>`}
+    ${seat.mine && html`<span class="seat__you you-egg">${t('You')}</span>`}
     ${seat.mine && landed && html`<${Sparks} style="top:12.8cqw" />`}`;
   const style = `--d:${delay}s`;
   if (seat.mine && onMine) {
     return html`<button type="button" class=${cls} style=${style} onClick=${onMine}
-      aria-label="Your egg. Tap it to see it land again.">${body}</button>`;
+      aria-label=${t('Your egg. Tap it to see it land again.')}>${body}</button>`;
   }
   return html`<div class=${cls} style=${style}>${body}</div>`;
 }
@@ -84,13 +85,14 @@ function EggSeat({ seat, index, delay, onMine, landed }) {
 function FaceSeat({ seat, index, delay }) {
   return html`<div class=${`seat seat--face s${index}`} style=${`--d:${delay}s`}>
     <span class=${seat.mine ? 'seat__face is-mine' : 'seat__face'}><img src=${seat.img} alt="" decoding="async" /></span>
-    ${seat.mine && html`<span class="seat__you">You</span>`}
+    ${seat.mine && html`<span class="seat__you">${t('You')}</span>`}
   </div>`;
 }
 
 // seats: 16 places, each null, an egg ({kind:'egg', state, mine, fresh}) or a face ({kind:'face', img, mine}).
 // faces: for the Hatch, the faces that appear where the eggs were (phase: ready, flare, shake,
 // crack, hatch, done). dropKey restarts your egg's landing; onMine makes your egg a button.
+// label: in English, shown through t().
 export function CampfireScene({ seats = [], faces = null, expression = 'wave', typing = false, phase = null,
   holding = false, weather = null, emote = null, emoteKey = '', dropKey = 0, landed = false, onMine = null,
   label = LABEL, children }) {
@@ -112,7 +114,7 @@ export function CampfireScene({ seats = [], faces = null, expression = 'wave', t
   const eggs = seats.map((seat, i) => (seat && seat.kind === 'egg' ? [seat, i] : null)).filter(Boolean);
   const people = (faces || seats).map((seat, i) => (seat && seat.kind === 'face' ? [seat, i] : null)).filter(Boolean);
   return html`<div class=${cls}>
-    <span class="sr-only">${label}</span>
+    <span class="sr-only">${t(label)}</span>
     ${used.map((key) => html`<img key=${key} class=${`scene__img scene__img--x x-${key}`} src=${BASE + SCENES[key]}
       alt="" decoding="async" onLoad=${() => markLoaded(key)} />`)}
     ${phase && html`<div class="flare"></div>`}

@@ -7,8 +7,10 @@
 .scene-page { position: relative; min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column;
   padding-bottom: calc(24px + env(safe-area-inset-bottom)); background: var(--midnight); container-type: inline-size; }
 .scene-page__stage { position: relative; }
+/* Lofi's panel tucks over the dark bottom of the scene, just under the front ring (its lowest
+   edge is about 356 of 414), so no grass ring is covered. */
 .scene-page__side { position: relative; z-index: 10; display: flex; flex-direction: column; gap: 14px;
-  margin-top: -17.949cqw; padding: 0 12px; }
+  margin-top: -12.308cqw; padding: 0 12px; }
 .dk-head, .dk-title-block { display: none; }
 
 /* ---------- the top bar over the sky ---------- */
@@ -298,7 +300,7 @@ button.seat:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px
 .home__fire img { position: absolute; max-width: none; width: 142.82cqw; left: -26.667cqw; top: -48.205cqw;
   -webkit-mask-image: linear-gradient(transparent 33.5%, #000 40%, #000 66%, transparent 76%);
   mask-image: linear-gradient(transparent 33.5%, #000 40%, #000 66%, transparent 76%); }
-.home > .voice { margin: -15.897cqw 12px 0; }
+.home > .voice { margin: -9.231cqw 12px 0; }
 .home .card-row { width: auto; margin: 14px 12px 0; padding: 10px 14px 10px 10px; border-radius: 20px; background: rgba(255, 255, 255, .04); }
 .home .card-row .holo--mini { width: 50px; border-radius: 10px; }
 .home .card-row .holo--mini .holo__art { height: 54px; border-radius: 7px; }
@@ -431,3 +433,32 @@ button.seat:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px
   .hatch:not(.phase-done):not(.phase-hatch) .seat--face { opacity: 0; }
   .hatch.phase-hatch .seat__egg, .hatch.phase-done .seat__egg { opacity: 0; }
 }
+.reveal-now { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--hairline); }
+.reveal-now .btn-link { min-height: 40px; color: var(--ember-hi); text-decoration-color: rgba(255, 205, 120, .45); }
+p.reveal-now { color: var(--sprout); }
+
+/* ---------- Simplified Chinese ---------- */
+/* Fraunces and Instrument Sans have no Chinese letters: Latin text keeps them, Chinese falls
+   back to a clean sans (PingFang, Noto Sans SC, YaHei), which reads friendlier than a formal serif. */
+:root:lang(zh-Hans) {
+  --voice: "Fraunces", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", sans-serif;
+  --ui: "Instrument Sans", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", sans-serif;
+}
+:root:lang(zh-Hans) .voice__line, :root:lang(zh-Hans) .says__text { letter-spacing: .01em; }
+/* Chinese has no italics, so never fake-slant it (Latin words keep Fraunces' real italic);
+   keep a lone last character off a line of its own; a hair of space between Chinese and Latin
+   letters where the browser can (dates stay tight). */
+:root:lang(zh-Hans) { font-synthesis-style: none; text-wrap: pretty; text-autospace: ideograph-alpha; }
+.nowrap { white-space: nowrap; }
+/* the language switch: a small glass pill showing the other language */
+.lang-switch { flex: none; display: inline-grid; place-items: center; min-width: 44px; height: 36px; padding: 0 12px; border-radius: 999px;
+  border: 1px solid var(--hairline-2); background: rgba(10, 13, 40, .5); color: var(--moonlight); font: 600 13px/1 var(--ui);
+  cursor: pointer; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); -webkit-tap-highlight-color: transparent; }
+.lang-switch:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
+/* at the end of a header row, right before the speaker: the switch takes the push to the end
+   (after the invitation's seats pill, the pill already did) and the speaker follows it */
+.topbar > .lang-switch, .dk-head > .lang-switch, .home__head > .lang-switch { margin-left: auto; }
+.topbar > .ready-pill + .lang-switch, .topbar > .lang-switch + .sound-btn,
+.dk-head > .lang-switch + .sound-btn, .home__head > .lang-switch + .sound-btn { margin-left: 0; }
+.lang-switch:has(+ .sound-btn) { height: 44px; }   /* the speaker's own height, side by side */
+.notice-zh { margin-top: 6px; }

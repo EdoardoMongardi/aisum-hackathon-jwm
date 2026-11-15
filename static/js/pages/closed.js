@@ -1,7 +1,9 @@
 // Friendly dead ends, each with "Start your own exchange" so the visit still counts.
 import { html } from '../ui.js';
+import { t } from '../lib/i18n.js';
 import { Screen } from './shared.js';
 
+// [title, body] in English, shown through t().
 const TEXT = {
   not_found: ["We can't find this exchange",
     'The link may be cut off or mistyped. Ask for it again, or start your own.'],
@@ -15,9 +17,9 @@ const TEXT = {
 
 export function Closed({ why, name, children }) {
   const [title, body] = TEXT[why] || TEXT.not_found;
-  return html`<${Screen} title=${title}>
+  return html`<${Screen} title=${t(title)}>
     ${name && html`<p class="muted">${name}</p>`}
-    <p>${body}</p>
+    <p>${t(body)}</p>
     ${children}
   </${Screen}>`;
 }

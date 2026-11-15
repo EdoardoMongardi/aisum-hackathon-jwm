@@ -4,6 +4,7 @@ import { html, useState } from '../ui.js';
 import { track } from '../components/track.js';
 import { signIn } from '../auth.js';
 import { detectInApp, platformOf } from '../inapp.js';
+import { t } from '../lib/i18n.js';
 import { useAuth } from './hooks.js';
 import { FullNotice } from './notice.js';
 import { InAppGuard } from './guard.js';
@@ -12,6 +13,7 @@ const DEFAULT_LABEL = 'Sign in with Google';
 const FOUND = detectInApp(navigator.userAgent);
 let triedAnyway = false;   // "I'm already in Safari" lasts for this page load
 
+// label: in English, shown through t().
 export function SignInButton({ label = DEFAULT_LABEL, title = null, onSignedIn, quiet = false }) {
   const { ready } = useAuth();
   const [guard, setGuard] = useState(triedAnyway ? null : FOUND);
@@ -45,13 +47,13 @@ export function SignInButton({ label = DEFAULT_LABEL, title = null, onSignedIn, 
   }
   return html`<div class=${quiet ? 'signin signin--quiet' : 'signin'}>
     <button class=${quiet ? 'btn btn--quiet' : 'btn btn-primary'} onClick=${tap} disabled=${!ready || busy}>
-      ${!ready ? 'Getting ready…' : busy ? 'Signing in…' : label}
+      ${!ready ? t('Getting ready…') : busy ? t('Signing in…') : t(label)}
     </button>
-    ${label !== DEFAULT_LABEL && !quiet && html`<p class="hint signin__hint">You'll sign in with Google.</p>`}
+    ${label !== DEFAULT_LABEL && !quiet && html`<p class="hint signin__hint">${t("You'll sign in with Google.")}</p>`}
     <${FullNotice} />
     ${error && html`<p class="error" role="alert">${error.message}</p>`}
     ${error && error.kind !== 'domain' && html`
-      <p class="hint">School account not working? Try your personal Gmail.</p>`}
+      <p class="hint">${t('School account not working? Try your personal Gmail.')}</p>`}
   </div>`;
 }
 

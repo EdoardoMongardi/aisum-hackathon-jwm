@@ -8,6 +8,9 @@ import { isFinished, participants } from '../lib/steps.js';
 import { useAuth } from './hooks.js';
 import { Link, Wordmark } from './shared.js';
 import { BackIcon, CalendarIcon, HomeIcon, ReadyRing, TicketIcon } from './icons.js';
+import { SoundButton } from './soundbtn.js';
+import { personaName, t } from '../lib/i18n.js';
+import { LangSwitch } from './langswitch.js';
 
 export { BackIcon, HomeIcon };
 export const LOFI_FACE = '/static/img/lofi-sitting.jpg';
@@ -15,12 +18,13 @@ export const PORTRAIT = '/static/img/campfire/scene-smile.jpg';
 
 // "smallest budget $20" or "everyone gives $30"
 export function budgetWords(budget) {
-  return budget.mode === 'lucky' ? `smallest budget $${budget.floor}` : `everyone gives $${budget.classic_amount}`;
+  return budget.mode === 'lucky' ? t('smallest budget ${amount}', { amount: budget.floor })
+    : t('everyone gives ${amount}', { amount: budget.classic_amount });
 }
 
 // "From $20" or "$30 each": the budget in two words, for the top bar.
 export function budgetShort(budget) {
-  return budget.mode === 'lucky' ? `From $${budget.floor}` : `$${budget.classic_amount} each`;
+  return budget.mode === 'lucky' ? t('From ${amount}', { amount: budget.floor }) : t('${amount} each', { amount: budget.classic_amount });
 }
 
 // How many have finished, from the member list.
@@ -32,7 +36,7 @@ export function readyCount(ex) {
 // "4 of 6 ready"
 export function readyChip(ex) {
   const [done, all] = readyCount(ex);
-  return `${done} of ${all} ready`;
+  return t('{done} of {all} ready', { done, all });
 }
 
 // Lofi's face, cropped from the campfire picture. size: '' (42px), 'sm' (32px) or 'lg' (56px).
@@ -51,28 +55,30 @@ export function Facts({ ex, extra = null, budget = true }) {
     ${budget && html`<span class="fact"><${TicketIcon} />${budgetShort(ex.budget)}</span>`}`;
 }
 
-// The top bar over the sky: home and the pill on row one, the name and its facts on row two.
-// On a laptop the same name and facts sit at the top of the side column instead.
+// The top bar over the sky: home, the pill and the sound switch on row one, the name and its
+// facts on row two. On a laptop the same name and facts sit at the top of the side column instead.
 export function TopBar({ ex, pill, facts }) {
   return html`<header class="topbar">
-    <${Link} href="/" class="icon-btn" aria-label="My campfires"><${HomeIcon} /></${Link}>
+    <${Link} href="/" class="icon-btn" aria-label=${t('My campfires')}><${HomeIcon} /></${Link}>
     <div class="topbar__main">
       <h1 class="topbar__title">${ex.name}</h1>
       <p class="topbar__facts">${facts || html`<${Facts} ex=${ex} />`}</p>
     </div>
-    ${pill}
+    ${pill}<${SoundButton} />
   </header>`;
 }
 
-// The laptop header: the wordmark, the way home and who's signed in.
-export function DeskHead({ card = null }) {
+// The laptop header: the wordmark, the way home, the language and sound switches and who's
+// signed in. lang false leaves the language switch out (a screen a reload would lose).
+export function DeskHead({ card = null, lang = true }) {
   const { user } = useAuth();
   return html`<header class="dk-head">
     <${Link} href="/" class="wordmark dk-mark"><${Wordmark} /></${Link}>
-    <${Link} href="/" class="dk-nav">Your campfires</${Link}>
+    <${Link} href="/" class="dk-nav">${t('Your campfires')}</${Link}>
+    ${lang && html`<${LangSwitch} />`}<${SoundButton} />
     ${user && html`<span class="dk-me">${user.firstName}</span>
       <span class="dk-avatar">${card
-        ? html`<img src=${card.image_url} alt=${`Your Gift Personality: ${card.persona_name}`} />`
+        ? html`<img src=${card.image_url} alt=${t('Your Gift Personality: {name}', { name: personaName(card.type, card.persona_name) })} />`
         : html`<span aria-hidden="true">${(user.firstName || '?').slice(0, 1)}</span>`}</span>`}
   </header>`;
 }
@@ -103,8 +109,9 @@ export function ScenePage({ ex, scene, pill = null, facts = null, top = null, ov
 }
 
 // Lofi's voice panel. aside: something small at the right of his name (Skip, a count).
+// label: in English, shown through t().
 export function Voice({ children, label = 'Lofi says', live = false, aside = null, cls = '' }) {
-  return html`<section class=${`voice ${cls}`} aria-label=${label} aria-live=${live ? 'polite' : undefined}>
+  return html`<section class=${`voice ${cls}`} aria-label=${t(label)} aria-live=${live ? 'polite' : undefined}>
     <div class="speaker"><${Portrait} /><span class="speaker__name">Lofi</span>${aside}</div>
     ${children}
   </section>`;
@@ -134,13 +141,14 @@ export function Says({ children, size = '', named = false, detail = null }) {
 }
 export const LofiSays = Says;
 
-// The top of a page without the scene: back to the campfire (or home), and the page's title.
+// The top of a page without the scene: back to the campfire (or home), the page's title, then
+// `aside` and the sound switch (on a laptop the header above has the switch).
 export function NightHead({ title, onBack, aside = null }) {
   return html`<header class="night-head">
     ${onBack
-      ? html`<button type="button" class="icon-btn" aria-label="Back to the campfire" onClick=${onBack}><${BackIcon} /></button>`
-      : html`<${Link} href="/" class="icon-btn" aria-label="My campfires"><${HomeIcon} /></${Link}>`}
+      ? html`<button type="button" class="icon-btn" aria-label=${t('Back to the campfire')} onClick=${onBack}><${BackIcon} /></button>`
+      : html`<${Link} href="/" class="icon-btn" aria-label=${t('My campfires')}><${HomeIcon} /></${Link}>`}
     <h1 class="night-head__title">${title}</h1>
-    ${aside}
+    ${aside}<${SoundButton} />
   </header>`;
 }

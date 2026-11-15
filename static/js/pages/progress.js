@@ -1,9 +1,12 @@
 // Who just moved forward while you watch the fire: between two looks at the member list, the
-// friends who finished get a toast and a little hop of their egg, and the ready count rolls up
-// like an odometer. Only the member list's own flags are used, as everywhere before the draw.
+// friends who finished get a toast (with a gentle ding) and a little hop of their egg, and the
+// ready count rolls up like an odometer. Only the member list's own flags are used, as
+// everywhere before the draw.
 import { html, useEffect, useRef, useState } from '../ui.js';
 import { EGG_SEATS, eggSeats } from '../lib/campfire.js';
+import { play } from '../lib/sound.js';
 import { isFinished, participants } from '../lib/steps.js';
+import { t } from '../lib/i18n.js';
 import { readyCount } from './campfire.js';
 
 const SHOW_MS = 4500;
@@ -21,6 +24,7 @@ export function useProgress(ex) {
     const fresh = participants(ex).find((m) => !m.is_me && done.has(m.ref) && !before.has(m.ref));
     if (!fresh) return;
     setNews({ name: fresh.first_name, ref: fresh.ref, from: before.size, key: Date.now() });
+    play('ding');
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setNews(null), SHOW_MS);
   }, [ex]);
@@ -40,16 +44,18 @@ export function progressSeats(ex, news, mineReady = false) {
   });
 }
 
-// "4 of 6 ready", the number rolling up from the count before the news.
+// "4 of 6 ready", the number rolling up from the count before the news. The words go around
+// the number, wherever the language puts it.
 export function ReadyCount({ ex, news }) {
   const [done, all] = readyCount(ex);
   const rolled = news && news.from < done;
-  return html`<span>${rolled
+  const [before, after] = t('{done} of {all} ready', { all }).split('{done}');
+  return html`<span>${before}${rolled
     ? html`<span class="odo" aria-hidden="true"><span key=${news.key} class="odo__col"><span>${news.from}</span><span>${done}</span></span></span><span class="sr-only">${done}</span>`
-    : done} of ${all} ready</span>`;
+    : done}${after}</span>`;
 }
 
 export function Toast({ news }) {
   if (!news) return null;
-  return html`<p key=${news.key} class="toast" role="status"><img src="/static/img/campfire/egg-ready.png" alt="" />${news.name} just finished chatting with Lofi</p>`;
+  return html`<p key=${news.key} class="toast" role="status"><img src="/static/img/campfire/egg-ready.png" alt="" />${t('{name} just finished chatting with Lofi', { name: news.name })}</p>`;
 }

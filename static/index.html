@@ -7,6 +7,11 @@
 <meta name="theme-color" content="#0D1130">
 <title>Corgift: gift exchanges run by Lofi the corgi</title>
 <meta name="description" content="Start a gift exchange in one link. Lofi the corgi runs the quiz, the lucky draw and the gift ideas.">
+<meta name="apple-mobile-web-app-title" content="Corgift">
+<link rel="icon" href="/static/img/icons/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/static/img/icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/static/img/icons/apple-touch-icon.png">
+<link rel="manifest" href="/static/img/icons/site.webmanifest">
 <link rel="stylesheet" href="/static/css/theme.css">
 <link rel="stylesheet" href="/static/css/layout.css">
 <link rel="stylesheet" href="/static/css/components.css">
@@ -33,8 +38,45 @@
     <a href="https://aisum-hackathon.web.app/privacy">Privacy notice</a>
   </p>
 </div>
+<script>
+  // The first paint in the visitor's language, picked in the same order as lib/i18n.js
+  // detectLang: their choice on this device, then ?lang= in the link, then the browser.
+  // AISUM's notice stays word for word; in Chinese its translation goes under it (pages/notice.js).
+  (function () {
+    function pick() {
+      var v = null;
+      try { v = window.localStorage.getItem('corgift:lang'); } catch (e) { v = null; }
+      if (v === 'en' || v === 'zh') return v;
+      try { v = new URLSearchParams(window.location.search).get('lang'); } catch (e) { v = null; }
+      if (v === 'en' || v === 'zh') return v;
+      try {
+        var list = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language];
+        for (var i = 0; i < list.length; i += 1) if (/^zh\b/i.test(String(list[i] || ''))) return 'zh';
+      } catch (e) { /* no language list: English */ }
+      return 'en';
+    }
+    var zh = pick() === 'zh';
+    document.documentElement.lang = zh ? 'zh-Hans' : 'en';
+    if (!zh) return;
+    if (document.title === 'Corgift: gift exchanges run by Lofi the corgi') document.title = 'Corgift：柯基 Lofi 主持的礼物交换';
+    var boot = document.getElementById('boot');
+    boot.querySelector('.loading').textContent = 'Lofi 正在把页面叼过来…';
+    boot.querySelector('.btn').textContent = '用 Google 登录';
+    var note = document.createElement('p');
+    note.className = 'notice-full notice-zh';
+    note.lang = 'zh-Hans';
+    note.textContent = '本应用为 AISUM 黑客松 2026 而建。登录会在 AISUM 运营的 Google Cloud 项目中创建一个账号。'
+      + '你的搜索会发送到 AISUM 的服务以生成结果，并以本应用（而不是你的账号）的名义记录。开发本应用的团队可以看到你登录所用的邮箱。 ';
+    var link = document.createElement('a');
+    link.href = 'https://aisum-hackathon.web.app/privacy';
+    link.textContent = '隐私声明（英文）';
+    note.appendChild(link);
+    boot.appendChild(note);
+  })();
+</script>
 <div id="app"></div>
-<noscript><p class="boot">Corgift needs JavaScript. Open this link in Safari or Chrome.</p></noscript>
+<noscript><p class="boot">Corgift needs JavaScript. Open this link in Safari or Chrome.<br>
+  Corgift 需要 JavaScript 才能运行，请用 Safari 或 Chrome 打开这个链接。</p></noscript>
 <script type="module" src="/static/js/app.js"></script>
 </body>
 </html>

@@ -3,11 +3,16 @@
 // A sheet is a real dialog: focus moves into it, Tab stays inside, Escape closes it and focus
 // returns to the button that opened it. When the phone keyboard opens, the sheet rises above it.
 import { html, useEffect, useRef, useState } from '../ui.js';
+import { isZh, t } from '../lib/i18n.js';
 
 const WIDE = '(min-width: 900px)';   // the same width as friend.css and laptop.css
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 export const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// In Chinese, a Latin name sits a space apart from the Chinese around it ("等 Jules 打开", but
+// "等小明打开"), as the server writes it. English is left as it is.
+export const gap = (text) => (isZh() ? text.replace(/([\u3400-\u9fff])(?=[A-Za-z])|([A-Za-z])(?=[\u3400-\u9fff])/g, '$1$2 ') : text);
 
 // True while the window is laptop-wide: the page then shows all three ideas and Ask Lofi beside them.
 export function useWide() {
@@ -101,7 +106,7 @@ export function Sheet({ label, onClose, children, cls = '', dismiss = true }) {
   }, []);
   return html`<div class="mf-layer">
     ${dismiss
-      ? html`<button type="button" class="scrim" tabindex="-1" aria-label="Close" onClick=${onClose}></button>`
+      ? html`<button type="button" class="scrim" tabindex="-1" aria-label=${t('Close')} onClick=${onClose}></button>`
       : html`<div class="scrim" aria-hidden="true"></div>`}
     <section class=${`sheet ${cls}`} role="dialog" aria-modal="true" aria-label=${label} tabindex="-1" ref=${box}>
       <div class="sheet__grab" aria-hidden="true"></div>

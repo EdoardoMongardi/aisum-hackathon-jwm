@@ -8,6 +8,8 @@ import math
 import re
 from urllib.parse import urlsplit
 
+from ..i18n import cjk_runs, has_cjk
+
 # G6: never suggested. Whole words, plurals included.
 EXCLUDED_TERMS = (
     "alcohol", "wine", "beer", "liquor", "vodka", "whiskey", "whisky", "vape", "vaping",
@@ -30,14 +32,17 @@ def is_excluded(text: str) -> bool:
 
 
 # Ingredients can't be checked, so any food allergy rules out every edible gift and any
-# scent allergy every scented one.
+# scent allergy every scented one. Chinese words too, for answers typed in Chinese.
 AVOID_TRIGGERS = {
     "edible": ("edible", "food", "snack", "nut", "peanut", "gluten", "dairy", "lactose",
-               "shellfish", "egg", "soy", "sugar", "chocolate", "candy"),
-    "clothing": ("clothing", "size-dependent"),
-    "maintenance": ("regular maintenance", "regular care"),
-    "decor": ("decorative clutter",),
-    "scent": ("scent", "fragrance", "perfume", "candle", "smell"),
+               "shellfish", "egg", "soy", "sugar", "chocolate", "candy",
+               "吃", "食", "坚果", "花生", "麸质", "乳制品", "乳糖", "牛奶", "海鲜", "贝类",
+               "鸡蛋", "大豆", "糖", "巧克力"),
+    "clothing": ("clothing", "size-dependent", "衣服", "尺码"),
+    "maintenance": ("regular maintenance", "regular care", "经常打理", "定期打理"),
+    "decor": ("decorative clutter", "小摆件"),
+    "scent": ("scent", "fragrance", "perfume", "candle", "smell",
+              "香味", "香水", "香氛", "香薰", "气味", "蜡烛"),
 }
 CATEGORY_TERMS = {
     "clothing": ("shirt", "t-shirt", "hoodie", "sweater", "jacket", "pants", "trousers",
@@ -81,11 +86,14 @@ def hits_avoid(text: str, terms: list[str]) -> bool:
     return any(re.search(r"\b" + re.escape(t) + r"(?:s|es)?\b", low) for t in terms)
 
 
-# Words that must never reach a giver or a public card (H2, K5, T6).
+# Words that must never reach a giver or a public card (H2, K5, T6), in English and Chinese.
 SCHOOL_WORDS = ("nyu", "berkeley", "university", "college", "campus", "dorm", "hometown",
-                "school")
-GAMBLING_WORDS = ("bet", "bets", "gamble", "gambling", "jackpot", "odds")
-BLOCKED_BITS = ("fuck", "shit", "bitch", "slut", "whore", "retard", "nigg", "fagg")
+                "school", "大学", "学校", "校园", "宿舍", "家乡", "老家")
+GAMBLING_WORDS = ("bet", "bets", "gamble", "gambling", "jackpot", "odds",
+                  "赌", "下注", "博彩", "头奖", "赔率", "彩票")
+BLOCKED_BITS = ("fuck", "shit", "bitch", "slut", "whore", "retard", "nigg", "fagg",
+                "傻逼", "操你", "婊子", "贱人", "他妈的")
+CJK_COPY = 8   # Chinese characters in a row that count as quoting someone (about 5 words)
 _LINKISH = re.compile(r"https?://|www\.|\.(?:com|net|org|io|app)\b|@", re.I)
 _LONG_DIGITS = re.compile(r"\d[\d\s().-]{6,}\d")   # phone-like
 
@@ -100,6 +108,14 @@ def identity_words(first_name: str, email: str) -> list[str]:
     return sorted(words)
 
 
+def _word(w: str) -> str:
+    """A pattern for `w` as a whole word. Chinese has no spaces, so only Latin letters and
+    digits count as joined to it: "Mia喜欢" still names Mia. A Chinese word matches anywhere."""
+    if has_cjk(w):
+        return re.escape(w)
+    return r"(?<![a-z0-9])" + re.escape(w) + r"(?![a-z0-9])"
+
+
 def unsafe(text: str, identity: list[str]) -> bool:
     """True if a line Lofi wrote could identify someone, carries a link, or reads badly."""
     low = text.lower()
@@ -108,23 +124,28 @@ def unsafe(text: str, identity: list[str]) -> bool:
     if any(bit in low for bit in BLOCKED_BITS):
         return True
     words = (*identity, *SCHOOL_WORDS, *GAMBLING_WORDS)
-    return any(re.search(r"\b" + re.escape(w) + r"\b", low) for w in words)
+    return any(re.search(_word(w), low) for w in words)
 
 
 def copies_raw(text: str, raw_texts: list[str], n: int = 5) -> bool:
-    """True if `text` repeats `n` or more words in a row from what the person typed."""
+    """True if `text` repeats `n` or more words in a row from what the person typed,
+    or CJK_COPY Chinese characters in a row."""
     def grams(s: str) -> set[tuple[str, ...]]:
         words = re.findall(r"\w+", s.lower())
         return {tuple(words[i:i + n]) for i in range(len(words) - n + 1)}
-    mine = grams(text)
-    return any(mine & grams(raw) for raw in raw_texts)
+
+    def chinese(s: str) -> set[str]:
+        return {run[i:i + CJK_COPY] for run in cjk_runs(s)
+                for i in range(len(run) - CJK_COPY + 1)}
+    mine, mine_zh = grams(text), chinese(text)
+    return any(mine & grams(raw) or mine_zh & chinese(raw) for raw in raw_texts)
 
 
 def scrub(text: str, identity: list[str]) -> str:
     """Hide emails and the person's name before their text goes to the model."""
     text = re.sub(r"\S+@\S+", "[email]", text)
     for w in sorted(identity, key=len, reverse=True):
-        text = re.sub(r"\b" + re.escape(w) + r"\b", "[name]", text, flags=re.I)
+        text = re.sub(_word(w.lower()), "[name]", text, flags=re.I)
     return text
 
 

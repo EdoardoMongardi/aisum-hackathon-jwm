@@ -5,6 +5,7 @@
 // ideas in the middle, Ask Lofi on the right. The friend's name shows only once the server sends it.
 import { html, useEffect, useState } from '../ui.js';
 import { api } from '../api.js';
+import { personaVibe, t } from '../lib/i18n.js';
 import { ErrorBox, Loading } from './shared.js';
 import { DeskHead, NightHead } from './campfire.js';
 import { personaFor, useMeta } from './hooks.js';
@@ -53,13 +54,13 @@ export function Recipient({ ex, onBack }) {
     setSavedRound(round);
     setSheet('saved');
   };
-  const head = html`<${NightHead} title="Your mystery friend" onBack=${onBack} aside=${wide
+  const head = html`<${NightHead} title=${t('Your mystery friend')} onBack=${onBack} aside=${wide
     ? html`<span class="mf-head__camp">${ex.name}</span><${DeskHead} card=${ex.me.card} />`
     : r && html`<${SavedPill} g=${g} onOpen=${() => openSaved()} />`} />`;
   const cls = wide ? 'mf mf--wide' : 'mf';
   if (!r) {
     return html`<section class=${cls}><div class="stars" aria-hidden="true"></div>${head}
-      <div class="mf-wait">${error ? html`<${ErrorBox} error=${error} onRetry=${load} />` : html`<${Loading} text="Lofi is fetching your mystery friend…" />`}</div>
+      <div class="mf-wait">${error ? html`<${ErrorBox} error=${error} onRetry=${load} />` : html`<${Loading} text=${t('Lofi is fetching your mystery friend…')} />`}</div>
     </section>`;
   }
 
@@ -79,13 +80,13 @@ export function Recipient({ ex, onBack }) {
       <div class="stars" aria-hidden="true"></div>
       ${head}
       <div class="mf-cols">
-        <aside class="mf-side" aria-label="Who you're gifting">
+        <aside class="mf-side" aria-label=${t("Who you're gifting")}>
           ${entry}
-          <${WhoDesk} r=${r} ticket=${ticket} named=${showName} vibe=${persona ? persona.vibe : ''} />
+          <${WhoDesk} r=${r} ticket=${ticket} named=${showName} vibe=${persona ? personaVibe(r.persona.type, persona.vibe) : ''} />
           <${Clues} r=${r} inline=${false} />
         </aside>
         <${WideIdeas} g=${g} onSaved=${() => openSaved()} />
-        <aside class="mf-right" aria-label="Ask Lofi">
+        <aside class="mf-right" aria-label=${t('Ask Lofi')}>
           <${AskLofi} ex=${ex} summary=${r.summary} wide=${true} />
           <${EarlierRounds} g=${g} onOpen=${openSaved} />
         </aside>

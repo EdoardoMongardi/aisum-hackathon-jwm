@@ -7,8 +7,16 @@ import { html, useEffect, useRef, useState } from '../ui.js';
 import { track } from '../components/track.js';
 import { api } from '../api.js';
 import { MOUSE } from '../lib/pointer.js';
+import { t } from '../lib/i18n.js';
 import { ErrorBox, Loading } from './shared.js';
 import { QuizInput } from './quizinputs.js';
+
+// A Chinese date in Lofi's question ("11月27日 周五") never breaks across two lines.
+const ZH_DATE = /(\d{1,2}月\d{1,2}日(?: 周[一二三四五六日])?)/;
+function keepDates(text) {
+  const parts = String(text ?? '').split(ZH_DATE);
+  return parts.length < 2 ? text : parts.map((part, i) => (i % 2 ? html`<span class="nowrap">${part}</span>` : part));
+}
 import { ChatShell } from './chat.js';
 import { BudgetQuestion } from './vote.js';
 import { JustForYou, Paws } from './patches.js';
@@ -18,18 +26,22 @@ const TAP = MOUSE ? 'Click' : 'Tap';
 
 function helpFor(q) {
   // The avoid list's note box says the rest ("name the ingredient, material or category").
-  if (q.version === 2 && q.exclusive_choice) return `Choose any that apply, or “${q.exclusive_choice}” on its own.`;
+  if (q.version === 2 && q.exclusive_choice) {
+    return t('Choose any that apply, or “{choice}” on its own.', { choice: t(q.exclusive_choice) });
+  }
   if (q.help_text) return q.help_text;
-  if (q.kind === 'single') return q.allow_free_text ? `${TAP} one, or tell me in your own words.` : `${TAP} one.`;
-  if (q.kind === 'multi') return `${TAP} any that fit.`;
-  if (q.kind === 'mbti_zodiac') return "Pick what you know. It's fine to skip.";
-  if (q.kind === 'text') return 'Type it in your own words.';
+  if (q.kind === 'single') {
+    return q.allow_free_text ? t('{tap} one, or tell me in your own words.', { tap: TAP }) : t('{tap} one.', { tap: TAP });
+  }
+  if (q.kind === 'multi') return t('{tap} any that fit.', { tap: TAP });
+  if (q.kind === 'mbti_zodiac') return t("Pick what you know. It's fine to skip.");
+  if (q.kind === 'text') return t('Type it in your own words.');
   return '';
 }
 
 // The one question Lofi writes himself: step 13 (step 6 in the older eight-step quiz).
 const isFollowUp = (q) => q.kind === 'text' && q.step === (q.version === 2 ? 13 : 6);
-const timeLeft = (q) => (q.step >= q.total - 1 ? 'almost done' : `about ${q.estimated_minutes || 2} minutes`);
+const timeLeft = (q) => (q.step >= q.total - 1 ? t('almost done') : t('about {n} minutes', { n: q.estimated_minutes || 2 }));
 
 export function Quiz({ ex, onDone, onEx, onBack }) {
   const path = `/api/exchanges/${ex.exchange_id}/quiz`;
@@ -97,7 +109,7 @@ export function Quiz({ ex, onDone, onEx, onBack }) {
   }
 
   if (budgetFirst) {
-    return html`<${ChatShell} ex=${ex} step=${question.step} total=${question.total} left="two little things left"
+    return html`<${ChatShell} ex=${ex} step=${question.step} total=${question.total} left=${t('two little things left')}
       onBack=${onBack} mood=${mood}>
       <div class="lc-chat"><${BudgetQuestion} ex=${ex} inChat=${true} onSaved=${onEx} onMood=${tell} /></div>
     </${ChatShell}>`;
@@ -108,19 +120,19 @@ export function Quiz({ ex, onDone, onEx, onBack }) {
   const help = question ? helpFor(question) : '';
   const joyable = Boolean(question && question.kind === 'multi' && (question.max_choices || question.exclusive_choice));
   return html`<${ChatShell} ex=${ex} step=${question ? question.step : 0} total=${question ? question.total : 0}
-    label="Chat with Lofi" left=${question ? timeLeft(question) : ''} onBack=${onBack} mood=${mood} joyable=${joyable}>
+    label=${t('Chat with Lofi')} left=${question ? timeLeft(question) : ''} onBack=${onBack} mood=${mood} joyable=${joyable}>
     <div class=${`lc-chat${thinking ? ' is-busy' : ''}${thinking && finalizing ? ' is-final' : ''}`}>
       ${recent.length > 0 && html`<div class="history">
         ${recent.map((m, i) => (m.who === 'lofi'
           ? html`<div key=${i} class="bub bub--lofi">${m.mine && html`<${JustForYou} />`}${m.text}</div>`
           : html`<p key=${i} class="bub bub--me">${m.text}</p>`))}
         ${thinking && html`<p class="bub bub--lofi lc-thinking" role="status"><${Paws} />${finalizing
-          ? "Lofi's putting the little details together…" : 'Lofi is thinking…'}</p>`}
+          ? t("Lofi's putting the little details together…") : t('Lofi is thinking…')}</p>`}
       </div>`}
-      ${!question && !busy && !error && html`<div class="q lc-wait"><${Paws} /><${Loading} text="Lofi is getting ready…" /></div>`}
+      ${!question && !busy && !error && html`<div class="q lc-wait"><${Paws} /><${Loading} text=${t('Lofi is getting ready…')} /></div>`}
       ${question && html`<div class="q" aria-live="polite">
         ${isFollowUp(question) ? html`<${JustForYou} />` : question.title && html`<p class="q__title">${question.title}</p>`}
-        <p class="q__text" id="quiz-question">${question.text}</p>
+        <p class="q__text" id="quiz-question">${keepDates(question.text)}</p>
         ${help && html`<p class="q__help">${help}</p>`}
       </div>`}
       <${ErrorBox} error=${error} onRetry=${question ? null : load} />

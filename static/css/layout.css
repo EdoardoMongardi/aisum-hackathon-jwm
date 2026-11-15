@@ -261,3 +261,33 @@ input[type="date"]::-webkit-date-and-time-value { margin: 0; text-align: left; }
     transition-duration: .001ms !important; scroll-behavior: auto !important; }
   .sparks, .caret { display: none; }
 }
+
+/* ---------- sound: the speaker switch (pages/soundbtn.js, lib/sound.js) ---------- */
+/* One glass speaker at the end of each header row. Off: moonlight, crossed out. On: ember waves. */
+.sound-btn svg { width: 21px; height: 21px; }
+.sound-btn.is-on { color: var(--ember-hi); border-color: rgba(255, 181, 71, .5); box-shadow: 0 0 16px -6px var(--ember-glow); }
+/* pushed to the end of its row, right after the ready pill when there is one */
+.topbar > .sound-btn, .dk-head > .sound-btn, .home__head > .sound-btn { margin-left: auto; }
+.topbar > .ready-pill + .sound-btn { margin-left: 0; }
+.home__head > .sound-btn + .home__me, .dk-head > .sound-btn + .dk-me,
+.night-head .dk-head > .sound-btn + .dk-me { margin-left: 0; }
+/* on a laptop the header row up top has the switch, so the page's own rows don't repeat it */
+@media (min-width: 900px) {
+  .night-head > .sound-btn, .chat-top > .sound-btn { display: none; }
+}
+/* the mystery friend's phone header also holds the saved pill: a touch less gap and title keeps
+   "Your mystery friend" on one line from about 390px wide (two lines on the narrowest phones) */
+@media (max-width: 899px) {
+  .mf .night-head:has(> .sound-btn) { gap: 8px; }
+  .mf .night-head:has(> .sound-btn) > .night-head__title { font-size: clamp(18px, 4.85cqw, 21px); }
+}
+/* the one-time invitation: a single hop, a moment after Lofi's welcome appears */
+@media (prefers-reduced-motion: no-preference) {
+  .sound-btn.is-inviting { animation: soundHop .9s cubic-bezier(.3, 1.4, .5, 1) 1.2s both; }
+}
+@keyframes soundHop {
+  0%, 100% { transform: none; }
+  30% { transform: translateY(-9px) rotate(-10deg); }
+  55% { transform: translateY(1px) rotate(3deg); }
+  75% { transform: translateY(-3px) rotate(-2deg); }
+}

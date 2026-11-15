@@ -6,8 +6,10 @@
 import { html, useState } from '../ui.js';
 import { CampfireScene, Sparks, weatherFor } from '../components/index.js';
 import { eggSeats } from '../lib/campfire.js';
+import { t } from '../lib/i18n.js';
 import { BackIcon, DeskHead } from './campfire.js';
 import { useWide } from './quizstage.js';
+import { SoundButton } from './soundbtn.js';
 
 const BASE = '/static/img/campfire/';
 const STAGE_LABEL = 'The campfire at night: Lofi the corgi by the fire, and your egg in the circle';
@@ -21,11 +23,13 @@ const EMOTES = {
     <path d="M12 9c-1.5-3.5-5-4-5-1.8C7 9 12 9 12 9s5 0 5-1.8C17 5 13.5 5.5 12 9z"></path></svg>`,
 };
 
-// "6 of 15", "about 5 minutes" and one ember per question; or just a label on other screens.
+// "6 of 15", "about 5 minutes" and one ember per question; or just a label on other screens
+// (in English, shown through t()).
 function Progress({ step, total, label, left }) {
-  if (!total) return html`<div class="progress"><p class="progress__label">${label}</p></div>`;
+  if (!total) return html`<div class="progress"><p class="progress__label">${t(label)}</p></div>`;
   return html`<div class="progress">
-    <p class="progress__label"><span class="sr-only">Question </span>${step} of ${total} ${left && html`<span class="progress__left">${left}</span>`}</p>
+    <p class="progress__label"><span class="sr-only">${t('Question {step} of {total}', { step, total })}</span><span
+      aria-hidden="true">${t('{step} of {total}', { step, total })}</span> ${left && html`<span class="progress__left">${left}</span>`}</p>
     <div class="embers" aria-hidden="true">
       ${Array.from({ length: total }, (_, i) => html`<i key=${i} class=${i + 1 < step ? 'd' : i + 1 === step ? 'n' : undefined}></i>`)}
     </div>
@@ -64,8 +68,9 @@ export function ChatShell({ ex, step = 0, total = 0, label = '', left = '', onBa
     </div>`}
     <div class="lc-side">
       <div class="chat-top">
-        ${onBack && html`<button type="button" class="icon-btn" aria-label="Back to the campfire" onClick=${onBack}><${BackIcon} /></button>`}
+        ${onBack && html`<button type="button" class="icon-btn" aria-label=${t('Back to the campfire')} onClick=${onBack}><${BackIcon} /></button>`}
         <${Progress} step=${step} total=${total} label=${label} left=${left} />
+        <${SoundButton} />
       </div>
       ${children}
     </div>

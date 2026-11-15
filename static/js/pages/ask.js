@@ -4,12 +4,14 @@
 import { html, useState } from '../ui.js';
 import { track } from '../components/track.js';
 import { api } from '../api.js';
+import { t, tn } from '../lib/i18n.js';
 import { NoticeLine } from './notice.js';
 import { ErrorBox, lofiRetired } from './shared.js';
 import { Portrait } from './campfire.js';
 import { Sheet } from './sheet.js';
 
 const LIMIT = 5;
+// Asked in the reader's language: Lofi answers questions in Chinese too.
 const STARTERS = ['Cozy or sporty?', 'Colours they like?', 'Something for their desk?'];
 
 function useAsk(ex) {
@@ -48,9 +50,10 @@ function Dots({ left }) {
 // "3 left" with five dots, or "Up to 5" before the first answer.
 function Count({ s, long = false }) {
   const known = s.left != null;
-  const words = !known ? `Up to ${LIMIT}${long ? ' questions.' : ''}`
-    : long ? `${s.left} ${s.left === 1 ? 'question' : 'questions'} left.` : `${s.left} left`;
-  return html`${known && html`<${Dots} left=${s.left} />`}<span>${words}${long ? " I answer without giving away who it is." : ''}</span>`;
+  const words = !known ? (long ? t('Up to {n} questions.', { n: LIMIT }) : t('Up to {n}', { n: LIMIT }))
+    : long ? tn(s.left, '{n} question left.', '{n} questions left.') : t('{n} left', { n: s.left });
+  return html`${known && html`<${Dots} left=${s.left} />`}<span>${long
+    ? t('{count} I answer without giving away who it is.', { count: words }) : words}</span>`;
 }
 
 function Talk({ s }) {
@@ -61,25 +64,25 @@ function Talk({ s }) {
       <div class="ask-a"><${Portrait} size="sm" /><p>${a.answer}</p></div>
     </div>`)}
     ${s.busy && html`<div class="mf-talk__pair"><p class="ask-q">${s.busy}</p>
-      <div class="ask-a"><${Portrait} size="sm" /><p class="mf-talk__wait">Lofi is thinking…</p></div></div>`}
+      <div class="ask-a"><${Portrait} size="sm" /><p class="mf-talk__wait">${t('Lofi is thinking…')}</p></div></div>`}
   </div>`;
 }
 
 function Form({ s, wide }) {
   const id = wide ? 'mf-ask-wide' : 'mf-ask';
   const asked = s.answers.map((a) => a.question);
-  const starters = STARTERS.filter((q) => !asked.includes(q)).slice(0, wide ? 2 : 3);
+  const starters = STARTERS.map((q) => t(q)).filter((q) => !asked.includes(q)).slice(0, wide ? 2 : 3);
   if (!s.open) {
-    return s.left === 0 && !s.error && html`<p class="mf-ask__done">That's all ${LIMIT} questions. Lofi's gift ideas still use everything he knows.</p>`;
+    return s.left === 0 && !s.error && html`<p class="mf-ask__done">${t("That's all {n} questions. Lofi's gift ideas still use everything he knows.", { n: LIMIT })}</p>`;
   }
   return html`<div class="mf-ask__form">
     ${starters.length > 0 && html`<div class="quick mf-ask__starters">${starters.map((q) => html`<button key=${q} type="button"
       class="qchip" disabled=${Boolean(s.busy)} onClick=${() => s.ask(q)}>${q}</button>`)}</div>`}
     <form class="typing-row" onSubmit=${(e) => { e.preventDefault(); s.ask(s.text); }}>
-      <label for=${id} class="sr-only">Your question</label>
-      <input type="text" class="input" id=${id} maxlength="200" placeholder="Ask about them" value=${s.text}
+      <label for=${id} class="sr-only">${t('Your question')}</label>
+      <input type="text" class="input" id=${id} maxlength="200" placeholder=${t('Ask about them')} value=${s.text}
         disabled=${Boolean(s.busy)} onInput=${(e) => s.setText(e.target.value)} />
-      <button type="submit" class="btn btn--ember btn--auto" disabled=${Boolean(s.busy) || !s.text.trim()}>Ask</button>
+      <button type="submit" class="btn btn--ember btn--auto" disabled=${Boolean(s.busy) || !s.text.trim()}>${t('Ask')}</button>
     </form>
     <${NoticeLine} />
   </div>`;
@@ -92,8 +95,8 @@ export function AskLofi({ ex, summary, wide }) {
   const s = useAsk(ex);
   const [open, setOpen] = useState(false);
   if (wide) {
-    return html`<section class="voice voice--flat mf-askpanel" aria-label="Ask Lofi about them">
-      <div class="mf-askpanel__head"><${Portrait} /><h2 class="section__title">Ask Lofi about them</h2></div>
+    return html`<section class="voice voice--flat mf-askpanel" aria-label=${t('Ask Lofi about them')}>
+      <div class="mf-askpanel__head"><${Portrait} /><h2 class="section__title">${t('Ask Lofi about them')}</h2></div>
       <p class="mf-count mf-count--long"><${Count} s=${s} long=${true} /></p>
       <${Talk} s=${s} />
       <${ErrorBox} error=${s.error} />
@@ -103,18 +106,18 @@ export function AskLofi({ ex, summary, wide }) {
   const last = s.answers[s.answers.length - 1];
   return html`<button type="button" class="askbar" aria-haspopup="dialog" onClick=${() => setOpen(true)}>
       <${Portrait} />
-      <span class="askbar__text"><span class="askbar__title">Ask Lofi about them</span>
-        <span class="askbar__sub">${last ? last.answer : 'Would they like something for their desk?'}</span></span>
+      <span class="askbar__text"><span class="askbar__title">${t('Ask Lofi about them')}</span>
+        <span class="askbar__sub">${last ? last.answer : t('Would they like something for their desk?')}</span></span>
       <span class="mf-count"><${Count} s=${s} /></span>
     </button>
-    ${open && html`<${Sheet} label="Ask Lofi about them" onClose=${() => setOpen(false)} cls="mf-asksheet">
+    ${open && html`<${Sheet} label=${t('Ask Lofi about them')} onClose=${() => setOpen(false)} cls="mf-asksheet">
       <div class="mf-askhead">
         <${Portrait} />
-        <div class="mf-askhead__text"><h2 class="section__title">Ask Lofi about them</h2>
-          <p class="mf-sheet__sub">I answer from what I know, without giving away who it is.</p></div>
+        <div class="mf-askhead__text"><h2 class="section__title">${t('Ask Lofi about them')}</h2>
+          <p class="mf-sheet__sub">${t('I answer from what I know, without giving away who it is.')}</p></div>
         <span class="mf-count"><${Count} s=${s} /></span>
       </div>
-      ${summary && html`<p class="mf-known">What I know so far: ${known(summary)}</p>`}
+      ${summary && html`<p class="mf-known">${t('What I know so far: {summary}', { summary: known(summary) })}</p>`}
       <${Talk} s=${s} />
       <${ErrorBox} error=${s.error} />
       <${Form} s=${s} wide=${false} />

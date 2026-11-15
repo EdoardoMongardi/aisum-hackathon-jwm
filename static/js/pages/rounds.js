@@ -8,9 +8,11 @@ import { html, useEffect, useRef, useState } from '../ui.js';
 import { track } from '../components/track.js';
 import { api } from '../api.js';
 import { pastKeysEnd } from '../lib/dates.js';
+import { t } from '../lib/i18n.js';
 import { Button, ErrorBox, Loading, lofiRetired } from './shared.js';
 
-// One-tap steering: the words sent to Lofi, and how the round reads afterwards.
+// One-tap steering: the words sent to Lofi, and how the round reads afterwards. Both stay English
+// in what's sent (the catalog is English); the page shows them in the reader's words.
 export const CHIPS = [['Something cooler', 'cooler'], ['Cozier', 'cozier'], ['More practical', 'more practical']];
 
 // Favorites across all rounds, each product once, with the round it came from (G11).
@@ -102,7 +104,7 @@ export function useRounds(ex) {
         if (evt.type === 'step') setSteps((s) => [...s, evt.text]);
       });
       setRounds((list) => [...(list || []).filter((x) => x.number !== round.number), round]);
-      if (text) setAsides((a) => ({ ...a, [round.number]: word ? `${word}, like you asked` : 'like you asked' }));
+      if (text) setAsides((a) => ({ ...a, [round.number]: word ? t('{word}, like you asked', { word: t(word) }) : t('like you asked') }));
     } catch (err) {
       setError(err);
       load(false);   // recover saved rounds without hiding the stream error
@@ -124,8 +126,8 @@ export function useRounds(ex) {
   const list = rounds || [];
   const newest = list[list.length - 1] || null;
   const retired = lofiRetired(error);
-  const sniffing = !busy ? '' : busy.word ? `Sniffing out something ${busy.word}…`
-    : busy.first ? 'Sniffing out gifts for them…' : 'Sniffing out something new…';
+  const sniffing = !busy ? '' : busy.word ? t('Sniffing out something {word}…', { word: t(busy.word) })
+    : busy.first ? t('Sniffing out gifts for them…') : t('Sniffing out something new…');
   return {
     rounds, list, newest, older: list.slice(0, -1).reverse(), steps, busy, sniffing, error, retired,
     aside: (n) => asides[n] || '', saved: savedProducts(list, favorites), favorites, favoritesReady,
@@ -142,7 +144,7 @@ export function Problems({ g }) {
 
 // The ideas area before there's a round to show: loading, or a button if round 1 didn't start.
 export function NoRoundYet({ g }) {
-  if (!g.rounds) return g.error ? null : html`<${Loading} text="Checking for saved gift ideas…" />`;
+  if (!g.rounds) return g.error ? null : html`<${Loading} text=${t('Checking for saved gift ideas…')} />`;
   if (g.retired) return null;
-  return html`<div class="mf-start"><${Button} onClick=${() => g.ask()}>Show me ideas</${Button}></div>`;
+  return html`<div class="mf-start"><${Button} onClick=${() => g.ask()}>${t('Show me ideas')}</${Button}></div>`;
 }

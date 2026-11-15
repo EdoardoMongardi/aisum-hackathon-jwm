@@ -24,8 +24,13 @@ export function setSignInHandler(fn) {
   onSignInNeeded = fn;
 }
 
+// Lofi answers in the page's language (lib/i18n.js sets <html lang> before the first render).
+function pageLang() {
+  return typeof document !== 'undefined' && document.documentElement.lang === 'zh-Hans' ? 'zh' : 'en';
+}
+
 async function headers(extra) {
-  const out = { Accept: 'application/json', ...extra };
+  const out = { Accept: 'application/json', 'X-Lang': pageLang(), ...extra };
   const token = await getToken();
   if (token) out.Authorization = `Bearer ${token}`;
   return out;

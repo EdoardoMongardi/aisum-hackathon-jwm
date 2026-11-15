@@ -2,7 +2,8 @@
 // campfire (nothing there is anyone's real progress).
 import { html } from '../ui.js';
 import { formatDay, todayISO, untilText } from '../lib/dates.js';
-import { nextOccasion } from '../lib/occasions.js';
+import { t } from '../lib/i18n.js';
+import { nextOccasion, occasionShort, occasionText } from '../lib/occasions.js';
 import { Link } from './shared.js';
 import { CalendarIcon, CheckIcon, ChevronIcon, FlameIcon, PawIcon } from './icons.js';
 
@@ -20,7 +21,8 @@ export function NextUp({ meta }) {
   const next = meta && nextOccasion(meta.occasions, today);
   if (!next) return null;
   const day = next.suggested_gift_day;
-  return html`<p class="next-up"><${CalendarIcon} />Next up: ${next.label.split(' / ')[0]} on ${formatDay(day)}, ${untilText(day, today)}.</p>`;
+  return html`<p class="next-up"><${CalendarIcon} />${t('Next up: {occasion} on {day}, {until}.',
+    { occasion: occasionShort(next.label), day: formatDay(day), until: untilText(day, today) })}</p>`;
 }
 
 export function FireRow({ x }) {
@@ -31,10 +33,10 @@ export function FireRow({ x }) {
       : html`<span class="fire-row__thumb" aria-hidden="true"><img src="/static/img/campfire/scene-wave.jpg" alt="" /></span>`}
     <span class="fire-row__main">
       <span class="fire-row__name">${x.name}</span>
-      <span class="fire-row__meta">${x.occasion_label}, ${formatDay(x.gift_day)}</span>
+      <span class="fire-row__meta">${t('{occasion}, {day}', { occasion: occasionText(x.occasion_label), day: formatDay(x.gift_day) })}</span>
       <span class=${drawn ? 'fire-row__state state-drawn' : 'fire-row__state state-open'}>
-        ${drawn ? html`<${CheckIcon} />Names drawn` : html`<${FlameIcon} />Gathering friends`}
-        ${x.role === 'organizer' && html`<span class="host-tag">Host</span>`}
+        ${drawn ? html`<${CheckIcon} />${t('Names drawn')}` : html`<${FlameIcon} />${t('Gathering friends')}`}
+        ${x.role === 'organizer' && html`<span class="host-tag">${t('Host')}</span>`}
       </span>
     </span>
     <${ChevronIcon} />

@@ -1,4 +1,6 @@
 // The name and address printed on saved pictures (K3).
+import { withLang } from '../lib/i18n.js';
+
 export const SITE_NAME = 'Corgift';
 
 // Some apps don't allow links, so pictures print an address people can type.
@@ -10,6 +12,7 @@ export function siteHost() {
   return SHARE_HOST || location.host;
 }
 
+// Shared from Chinese, the link carries ?lang=zh, so the friends who open it start in Chinese.
 export function cardShareUrl(card) {
-  return `${location.origin}/c/${card.card_id}`;
+  return withLang(`${location.origin}/c/${card.card_id}`);
 }

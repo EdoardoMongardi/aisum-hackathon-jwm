@@ -5,6 +5,7 @@
 import { html } from '../ui.js';
 import { formatDay } from '../lib/dates.js';
 import { stillGoing } from '../lib/campfire.js';
+import { t } from '../lib/i18n.js';
 import { readyCount, DeskHead, ReadyPill, ScenePage, Says, Voice } from './campfire.js';
 import { CardStep } from './cardstep.js';
 import { AroundFire, GroupTools } from './roster.js';
@@ -16,8 +17,8 @@ export function CardView({ ex, card, onContinue }) {
   return html`<section class="night-page night-page--glow card-page">
     <${DeskHead} card=${card} />
     <div class="stars"></div>
-    <${Says} named=${true} detail="Your egg is ready to hatch. Everyone's eggs hatch together at the draw.">
-      All done, thank you! Here's your Gift Personality.</${Says}>
+    <${Says} named=${true} detail=${t("Your egg is ready to hatch. Everyone's eggs hatch together at the draw.")}>
+      ${t("All done, thank you! Here's your Gift Personality.")}</${Says}>
     <${CardStep} card=${card} onContinue=${onContinue} />
     <p class="sr-only">${ex.name}</p>
   </section>`;
@@ -34,11 +35,11 @@ export function WaitingView({ ex, onEx, onChangeVote }) {
   return html`<${ScenePage} ex=${ex} pill=${pill} overlay=${html`<${Toast} news=${news} />`}
     scene=${{ seats: progressSeats(ex, news, true), expression: 'joy' }} aside=${html`<${AroundFire} ex=${ex} />`}>
     <${Voice}>
-      <p class="voice__line">All done, thank you! Your egg is ready to hatch.</p>
+      <p class="voice__line">${t('All done, thank you! Your egg is ready to hatch.')}</p>
       <p class="voice__detail">${still
-        ? `${still} Everyone's eggs hatch together at the draw.`
-        : `Everyone's ready! ${ex.organizer_first_name} can start the draw any time now.`}</p>
-      ${me.personal_date && html`<p class="voice__detail">You asked for your gift by ${formatDay(me.personal_date)}.</p>`}
+        ? t("{still} Everyone's eggs hatch together at the draw.", { still })
+        : t("Everyone's ready! {name} can start the draw any time now.", { name: ex.organizer_first_name })}</p>
+      ${me.personal_date && html`<p class="voice__detail">${t('You asked for your gift by {day}.', { day: formatDay(me.personal_date) })}</p>`}
       <${GroupTools} ex=${ex} onEx=${onEx} tools=${tools} actions=${{ budget: onChangeVote }} withCard=${true} />
     </${Voice}>
   </${ScenePage}>`;

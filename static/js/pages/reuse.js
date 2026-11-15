@@ -3,6 +3,7 @@
 // heart and shows the card he remembers, as a small paper keepsake.
 import { html, useEffect, useState } from '../ui.js';
 import { api } from '../api.js';
+import { personaName, t } from '../lib/i18n.js';
 import { Button, ErrorBox, Loading } from './shared.js';
 import { Quiz } from './quiz.js';
 import { ChatShell } from './chat.js';
@@ -45,28 +46,29 @@ export function QuizOrReuse({ ex, onDone, onEx, onBack }) {
 
   if (takeQuiz || offer === null) return html`<${Quiz} ex=${ex} onDone=${onDone} onEx=${onEx} onBack=${onBack} />`;
   if (offer === undefined) {
-    return html`<${ChatShell} ex=${ex} label="Chat with Lofi" onBack=${onBack}>
-      <div class="lc-chat"><div class="q lc-wait"><${Paws} /><${Loading} text="Lofi is getting ready…" /></div></div>
+    return html`<${ChatShell} ex=${ex} label=${t('Chat with Lofi')} onBack=${onBack}>
+      <div class="lc-chat"><div class="q lc-wait"><${Paws} /><${Loading} text=${t('Lofi is getting ready…')} /></div></div>
     </${ChatShell}>`;
   }
   const card = offer.card;
-  return html`<${ChatShell} ex=${ex} label="Welcome back to the campfire" onBack=${onBack} mood=${GLAD}>
+  const persona = personaName(card.type, card.persona_name);
+  return html`<${ChatShell} ex=${ex} label=${t('Welcome back to the campfire')} onBack=${onBack} mood=${GLAD}>
     <div class="lc-chat">
       <div class="q">
-        <p class="q__text">I remember you! You're ${card.persona_name} from ${offer.exchange_name}.</p>
-        <p class="q__help">Keep that card and skip the questions? You'll just confirm the gift day.</p>
+        <p class="q__text">${t("I remember you! You're {persona} from {campfire}.", { persona, campfire: offer.exchange_name })}</p>
+        <p class="q__help">${t("Keep that card and skip the questions? You'll just confirm the gift day.")}</p>
       </div>
       <div class="answers">
         <div class="lc-keep">
           <span class="lc-keep__img"><img src=${card.image_url} alt="" /></span>
           <span class="lc-keep__words">
-            <span class="lc-keep__name">${card.persona_name}</span>
+            <span class="lc-keep__name">${persona}</span>
             ${card.personal_line && html`<span class="lc-keep__line">${card.personal_line}</span>`}
           </span>
         </div>
         <${ErrorBox} error=${error} />
-        ${goRow(html`<${Button} onClick=${reuse} busy=${busy}>Use my ${card.persona_name} card</${Button}>`,
-          html`<button type="button" class="btn btn--quiet lc-skip" disabled=${busy} onClick=${() => setTakeQuiz(true)}>Take the quiz again</button>`)}
+        ${goRow(html`<${Button} onClick=${reuse} busy=${busy}>${t('Use my {persona} card', { persona })}</${Button}>`,
+          html`<button type="button" class="btn btn--quiet lc-skip" disabled=${busy} onClick=${() => setTakeQuiz(true)}>${t('Take the quiz again')}</button>`)}
       </div>
     </div>
   </${ChatShell}>`;

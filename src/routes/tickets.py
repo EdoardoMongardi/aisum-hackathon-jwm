@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Request
 
 from ..auth import User, require_user
 from ..errors import AlreadyHasTicket, NotDrawn, NotLucky, NotMember
+from ..i18n import get_lang
 from ..schemas import PileOut, PileTicket, TicketOut
 from .common import load_exchange, load_member, now, store
 
@@ -51,7 +52,7 @@ from ..views import recipient_out  # noqa: E402
 
 @router.get("/api/exchanges/{exchange_id}/recipient", response_model=RecipientOut)
 def recipient(exchange_id: str, request: Request, user: User = Depends(require_user)):
-    """Who the caller gives to, as a mystery persona (H1, H2)."""
+    """Who the caller gives to, as a mystery persona (H1, H2). Lofi's notes in X-Lang."""
     st = store(request)
     ex = load_exchange(st, exchange_id)
     me = load_member(st, exchange_id, user.uid)
@@ -64,4 +65,4 @@ def recipient(exchange_id: str, request: Request, user: User = Depends(require_u
     them = st.get_member(exchange_id, me.recipient_uid)
     if them is None:
         raise NotMember("Your recipient is missing. Tell the team, please.")
-    return recipient_out(ex, me, them, now(request))
+    return recipient_out(ex, me, them, now(request), get_lang(request))

@@ -152,6 +152,7 @@ class ExchangeOut(PreviewOut):
     # no one, so the campfire can show everyone hatched without a giver matching a face to a name.
     circle: list[PersonaFace] | None
     me: MyState
+    names_revealed_early: bool = False   # the host revealed every name before the usual time
 
 
 class VoteIn(BaseModel):

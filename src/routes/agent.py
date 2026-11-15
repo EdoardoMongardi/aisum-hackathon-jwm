@@ -12,6 +12,7 @@ from starlette.concurrency import run_in_threadpool
 
 from ..agent import ask, favorites, gifts, quiz, reuse
 from ..auth import require_user
+from ..i18n import get_lang
 from ..schemas import (ErrorEvent, FavoriteIn, MyCardOut, QuestionIn, QuestionOut, QuizAnswerIn,
                        QuizOut, ReuseCardIn, RoundIn, RoundOut)
 
@@ -22,9 +23,11 @@ router = APIRouter(prefix="/api")
 @router.post("/exchanges/{exchange_id}/quiz", response_model=QuizOut)
 async def post_quiz(exchange_id: str, body: QuizAnswerIn, request: Request,
                     user=Depends(require_user)):
-    """Step 0 loads or resumes the quiz (there is no GET quiz route); steps 1-8 answer."""
+    """Step 0 loads or resumes the quiz (there is no GET quiz route); steps 1-8 answer.
+    Questions and Lofi's words come in the X-Lang language; answers are stored the same way."""
     s = request.app.state
-    return await quiz.answer(s.store, s.llm, s.clock, exchange_id, user.uid, body)
+    return await quiz.answer(s.store, s.llm, s.clock, exchange_id, user.uid, body,
+                             get_lang(request))
 
 
 @router.get("/exchanges/{exchange_id}/rounds", response_model=list[RoundOut])
@@ -43,7 +46,8 @@ async def post_round(exchange_id: str, request: Request, body: RoundIn | None = 
         raise gifts.RoundBusy("Lofi is still searching. Hang on a few seconds!")
     try:
         ctx = await run_in_threadpool(gifts.start_round, s.store, s.llm, s.mcp, s.clock,
-                                      exchange_id, user.uid, body.feedback if body else None)
+                                      exchange_id, user.uid, body.feedback if body else None,
+                                      lang=get_lang(request))
     except BaseException:
         gifts.ROUNDS_BUSY.done(key)
         raise
@@ -68,7 +72,8 @@ async def _events(ctx: gifts.RoundContext, key: tuple):
 async def post_question(exchange_id: str, body: QuestionIn, request: Request,
                         user=Depends(require_user)):
     s = request.app.state
-    return await ask.ask_lofi(s.store, s.llm, s.clock, exchange_id, user.uid, body.question)
+    return await ask.ask_lofi(s.store, s.llm, s.clock, exchange_id, user.uid, body.question,
+                              get_lang(request))
 
 
 @router.post("/exchanges/{exchange_id}/favorites", response_model=list[str])
@@ -92,4 +97,4 @@ def get_my_card(request: Request, user=Depends(require_user)):
 def post_quiz_reuse(exchange_id: str, body: ReuseCardIn, request: Request,
                     user=Depends(require_user)):
     return reuse.reuse_card(request.app.state.store, exchange_id, user.uid,
-                            body.from_exchange_id)
+                            body.from_exchange_id, get_lang(request))
