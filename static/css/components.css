@@ -160,3 +160,27 @@
   .holo *, .holo, .ticket-wrap, .ticket__fall, .bigticket * { animation: none !important; transition: none !important; }
   .ticket-wrap.is-torn .ticket__fall { display: none; }
 }
+
+/* the share bar (ShareBar.js): Send link, then IG Story, Picture and Copy link, then notes */
+.sharebar { display: grid; gap: 10px; }
+.sharebar__row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.sharebar__tool { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  min-height: 66px; padding: 8px 6px; border: 0; border-radius: 18px; background: rgba(255, 255, 255, .06);
+  box-shadow: inset 0 0 0 1px var(--hairline-2); color: var(--moonlight); font: 600 13px/1.2 var(--ui);
+  text-align: center; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .12s ease; }
+.sharebar__tool svg { width: 22px; height: 22px; flex: none; }
+.sharebar__tool:disabled { opacity: .45; cursor: progress; }
+.sharebar__tool:active:not(:disabled) { transform: scale(.96); }
+.sharebar__hint, .sharebar__note { margin: 0; font: 500 13px/1.45 var(--ui); color: var(--haze); text-align: center; }
+.sharebar__note { color: var(--moonlight); }
+.sharebar__note:empty { display: none; }
+.sharebar__error { margin: 0; font: 550 13px/1.4 var(--ui); color: var(--ribbon-soft); text-align: center; }
+.sharebar__more { justify-self: center; color: var(--haze); }
+.sharebar__manual textarea { width: 100%; padding: 12px; border: 0; border-radius: 14px; background: rgba(255, 255, 255, .08);
+  box-shadow: inset 0 0 0 1px var(--hairline-2); color: var(--moonlight); font: 500 14px/1.4 var(--ui); resize: none; }
+.sharebar__manual p { margin: 6px 0 0; font: 500 12.5px/1.4 var(--ui); color: var(--haze); }
+.sharebar__shown { margin: 4px 0 0; text-align: center; }
+.sharebar__shown img { display: block; width: 100%; max-width: 300px; height: auto; margin: 0 auto; border-radius: 18px;
+  box-shadow: 0 24px 50px -20px rgba(0, 0, 0, .8); -webkit-touch-callout: default; }
+.sharebar__shown figcaption { margin-top: 8px; font: 500 12.5px/1.4 var(--ui); color: var(--haze); }
+@media (hover: hover) and (pointer: fine) { .sharebar__tool:hover:not(:disabled) { background: rgba(255, 255, 255, .1); } }
