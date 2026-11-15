@@ -43,7 +43,7 @@ class MemoryStore:
             self._members[exchange.id] = {organizer.uid: organizer.model_copy(deep=True)}
             self._add_membership(organizer.uid, MembershipDoc(
                 exchange_id=exchange.id, name=exchange.name, role="organizer",
-                joined_at=organizer.joined_at))
+                joined_at=organizer.joined_at, solo=exchange.solo))
 
     def get_exchange(self, exchange_id: str) -> ExchangeDoc | None:
         with self._lock:

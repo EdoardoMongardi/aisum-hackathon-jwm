@@ -153,6 +153,7 @@ class ExchangeOut(PreviewOut):
     circle: list[PersonaFace] | None
     me: MyState
     names_revealed_early: bool = False   # the host revealed every name before the usual time
+    solo: bool = False                   # a "just me" campfire: the chat, then the card
 
 
 class VoteIn(BaseModel):
@@ -309,3 +310,12 @@ class MyCardOut(BaseModel):
 
 class ReuseCardIn(BaseModel):
     from_exchange_id: str
+
+
+class SoloIn(BaseModel):
+    """Get my card: the browser's time zone, for the solo campfire's dates."""
+    timezone: str = Field(min_length=1, max_length=64)
+
+
+class SoloOut(BaseModel):
+    exchange_id: str

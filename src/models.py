@@ -53,6 +53,7 @@ class ExchangeDoc(BaseModel):
     draw_amount: int | None = None         # after a Classic or fallback draw: what everyone spends
     removed_uids: list[str] = Field(default_factory=list)   # removed before the draw; can't rejoin
     names_revealed_at: datetime | None = None   # the host showed every giver their recipient's name early
+    solo: bool = False                     # "just me": one person's card chat (Get my card)
 
 
 class Vote(BaseModel):
@@ -160,6 +161,7 @@ class MembershipDoc(BaseModel):
     name: str
     role: Literal["organizer", "member"]
     joined_at: datetime
+    solo: bool = False                     # their "just me" campfire: not on Home's list
 
 
 class UserDoc(BaseModel):

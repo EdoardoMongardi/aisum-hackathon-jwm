@@ -122,7 +122,8 @@ def exchange_out(ex: ExchangeDoc, members: list[MemberDoc], tickets: list[Ticket
         draw_amount=ex.draw_amount,
         circle=circle_out(ex, people),
         me=my_state,
-        names_revealed_early=ex.names_revealed_at is not None)
+        names_revealed_early=ex.names_revealed_at is not None,
+        solo=ex.solo)
 
 
 def exchange_view(st: Store, exchange_id: str, uid: str) -> ExchangeOut:
