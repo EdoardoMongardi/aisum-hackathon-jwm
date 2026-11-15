@@ -1,6 +1,5 @@
 // The Gift Personality card as a picture (K3): the paper card on the night sky, and a ticket stub
 // whose QR code opens the card's page. 'post' is 3:4 (Picture), 'story' is 9:16 (IG Story).
-import { useEffect, useState } from '../ui.js';
 import { personaName, t, zodiacName } from '../lib/i18n.js';
 import {
   COLORS, FONT, VOICE, canvasToBlob, coverDraw, fontsReady, freeCanvas, loadImage, roundRect, wrapText,
@@ -123,30 +122,4 @@ export async function renderCardImage(card, kind = 'post') {
   } finally {
     freeCanvas(canvas);
   }
-}
-
-// The old CardShare still uses this hook; Task 9 removes it with the old CardShare.
-// Prepare before a share tap, with an explicit failure state and retry action.
-export function useCardImage(card) {
-  const [state, setState] = useState({ blob: null, error: '' });
-  const [attempt, setAttempt] = useState(0);
-  const key = card ? JSON.stringify([card.card_id, card.type, card.image_url,
-    card.persona_name, card.personal_line, card.mbti, card.zodiac]) : '';
-  useEffect(() => {
-    let live = true;
-    setState({ blob: null, error: '', key });
-    if (card) {
-      renderCardImage(card).then((blob) => {
-        if (live) setState({ blob, error: '', key });
-      }).catch(() => {
-        if (live) setState({ blob: null, error: t('We couldn’t prepare your picture. Try again, or copy the link.'), key });
-      });
-    }
-    return () => { live = false; };
-  }, [key, attempt]);
-  return { ...state, blob: state.key === key ? state.blob : null, retry: () => setAttempt((n) => n + 1) };
-}
-
-export function useCardBlob(card) {
-  return useCardImage(card).blob;
 }

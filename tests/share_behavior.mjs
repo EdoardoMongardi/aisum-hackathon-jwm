@@ -142,3 +142,11 @@ assert.equal(copied.at(-1),'Join us!');
 assert.match(content(desk()),/Invite message copied./);
 assert.deepEqual(await names(g),['invite_picture_saved']);
 
+// --- the card's share bar draws both pictures, one after the other ---------------------------------
+const h=fixture();
+const {CardShare}=await h.module('static/js/components/CardShare.js');
+h.render(CardShare,{card});h.flush();await settle();
+const drawn=h.render(CardShare,{card});
+const pictures=drawn.values.find(value=>value&&typeof value==='object'&&'post' in value&&'story' in value);
+assert.ok(pictures.post instanceof Blob&&pictures.story instanceof Blob);
+assert.deepEqual(h.outputs,[[1080,1440],[1080,1920]],'Picture first, then the story');

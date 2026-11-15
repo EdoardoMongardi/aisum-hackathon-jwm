@@ -8,6 +8,8 @@ export { TicketPile } from './TicketPile.js';
 export { ScratchTicket } from './ScratchTicket.js';
 export { CardShare } from './CardShare.js';
 export { ShareButton } from './ShareButton.js';
+export { ShareBar } from './ShareBar.js';
+export { InviteShare } from './InviteShare.js';
 export { RevealComposer } from './RevealComposer.js';
 export { CampfireScene, SceneEmote, Sparks, weatherFor } from './CampfireScene.js';
 export { TIERS } from './tiers.js';
