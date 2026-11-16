@@ -55,7 +55,9 @@ export function QuizOrReuse({ ex, onDone, onEx, onBack }) {
   return html`<${ChatShell} ex=${ex} label=${t('Welcome back to the campfire')} onBack=${onBack} mood=${GLAD}>
     <div class="lc-chat">
       <div class="q">
-        <p class="q__text">${t("I remember you! You're {persona} from {campfire}.", { persona, campfire: offer.exchange_name })}</p>
+        <p class="q__text">${offer.solo
+          ? t('I remember you! You made your {persona} card with me.', { persona })
+          : t("I remember you! You're {persona} from {campfire}.", { persona, campfire: offer.exchange_name })}</p>
         <p class="q__help">${t("Keep that card and skip the questions? You'll just confirm the gift day.")}</p>
       </div>
       <div class="answers">

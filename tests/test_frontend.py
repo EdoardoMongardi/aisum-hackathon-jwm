@@ -394,6 +394,11 @@ def test_a_solo_campfire_ends_on_its_own_screen():
     assert "<${CardShare} card=${mine} quiet=${true} />" in end
 
 
+def test_lofi_remembers_a_card_made_alone():
+    page = (JS / "pages" / "reuse.js").read_text()
+    assert "offer.solo" in page and "You made your {persona} card with me." in page
+
+
 @needs_node
 def test_who_has_finished():
     members = [
