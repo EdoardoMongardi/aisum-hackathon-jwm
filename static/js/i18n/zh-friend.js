@@ -152,8 +152,6 @@ export default {
   'Story (9:16)': '全屏（9:16）',
   'Post (3:4)': '动态（3:4）',
   'Story is 9:16 for stories, Post is 3:4 for the feed.': '全屏是 9:16，适合发状态或快拍；动态是 3:4，适合发朋友圈或小红书。',
-  'My Corgift reveal': '我的 Corgift 揭晓时刻',
-  'My Corgift reveal: {line} 🐾': '我的 Corgift 揭晓时刻：{line} 🐾',
   'Add a photo with your gift if you like. It stays on your phone and is never uploaded.':
     '想的话，可以加一张礼物的照片。照片只留在你的手机里，不会上传。',
   'Add a photo': '加一张照片',

@@ -55,7 +55,6 @@
   .card-page .card-moment > .holo-stage { flex: none; width: 340px; }
   .card-page .card-moment__tools { flex: 1; min-width: 0; }
   .night-page.card-page > :not(.dk-head):not(.stars) { width: min(860px, 100%); }
-  .card-page .share .btn { min-height: 52px; }
   .holo__art { height: 300px; }
   .scratch-page .scratch { padding-top: 6px; }
   .setup .setup-nav { margin-top: 6px; }

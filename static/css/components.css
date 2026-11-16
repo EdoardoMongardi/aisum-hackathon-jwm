@@ -32,7 +32,7 @@
 @keyframes sheen { 0% { background-position: -160% 0, 0 0; } 100% { background-position: 160% 0, 0 0; } }
 .holo--shine .holo__sheen { animation: sheen 3.6s ease-in-out infinite alternate; }
 
-/* Save or share: the ember button and Copy link side by side; the picture shows only if sharing didn't work */
+/* The reveal's Save or share button (ShareButton); its picture shows only if sharing didn't work */
 .share { display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; }
 .share .btn { min-width: 0; padding: 0 14px; }
 .share__msg { grid-column: 1 / -1; min-height: 0; font: 500 13px/1.4 var(--ui); color: var(--haze); text-align: center; }

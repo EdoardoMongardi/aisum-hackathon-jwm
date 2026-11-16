@@ -222,7 +222,7 @@ days (Singles' Day). **P2** = later, if time allows.
 | C4 | The organizer can adjust the three ladder tops | P1 |
 | C5 | Classic: the organizer sets one fixed amount | P0 |
 | C6 | The organizer takes part by default and can opt out | P0 |
-| C7 | A ready-to-copy invite message (it reminds people to open the link in a browser), and the phone's share sheet | P0 |
+| C7 | The invite's share bar: Send link (the link alone), IG Story and Picture (pictures with a QR code), Copy link, and the full invite message to copy (it reminds people to open the link in a browser) | P0 |
 | C8 | Up to 16 participants per exchange | P0 |
 
 ### 7.3 Joining and the vibe vote
@@ -252,7 +252,7 @@ days (Singles' Day). **P2** = later, if time allows.
 |---|---|---|
 | K1 | 16 types (section 8), each with one pre-made image of Lofi in that persona, in a shared art style. The images are made in advance with our own image tool (such as Nano Banana), whose terms must allow this use, never generated per user | P0 |
 | K2 | Lofi picks the best-fitting type and writes one personal line (15 words at most). The broad types catch anyone whose answers don't point to a specific interest. Two people in a group can share a type | P0 |
-| K3 | The card is mostly image: type name, MBTI and zodiac badges (if given), the personal line, and the Corgift name and web address (some platforms don't allow links) | P0 |
+| K3 | The card is mostly image: type name, MBTI and zodiac badges (if given), the personal line, and the Corgift name with a QR code that opens the card (some platforms don't allow links) | P0 |
 | K4 | Share it from the share bar (Send link, IG Story, a 3:4 picture, Copy link); the link opens a public card page where Lofi offers **Get my card** | P0 |
 | K5 | The card shows nothing private beyond type, MBTI, zodiac and the personal line | P0 |
 
@@ -473,7 +473,7 @@ members don't count toward the score.
 |---|---|
 | The P0 list is large for 24 hours | Cut order if behind: Lofi's visible steps become a simple status line; the scratch animation becomes a flip; ship 8 card images and add the rest by Nov 10 |
 | Many groups organize after Dec 3 | Feature occasions inside the window (Singles' Day, Friendsgiving, Black Friday); "set it up now" messaging |
-| Sign-in blocked inside WeChat or Instagram | Guard screen (A3); the invite message says to open the link in a browser |
+| Sign-in blocked inside WeChat or Instagram | Guard screen (A3); the full invite message (one tap away under the share bar) says to open the link in a browser |
 | One cautious voter keeps the group at Chill | That is the point: the worst case is fine for everyone. The result is shown without blame |
 | Scratching a top ticket feels bad | Status framing (T6); the floor and ladders are agreed before the draw |
 | Friends guess the mystery recipient from hints | Accepted as part of the fun; no direct identifiers (H2) |
