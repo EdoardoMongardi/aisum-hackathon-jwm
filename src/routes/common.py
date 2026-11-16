@@ -33,6 +33,15 @@ def load_exchange(st: Store, exchange_id: str) -> ExchangeDoc:
     return ex
 
 
+def load_group(st: Store, exchange_id: str) -> ExchangeDoc:
+    """The exchange, unless it's someone's "just me" campfire (Get my card). Nobody may
+    preview, join, vote in, edit or draw one, so it answers like an exchange that doesn't exist."""
+    ex = load_exchange(st, exchange_id)
+    if ex.solo:
+        raise NotFound("We couldn't find that exchange. Check the link?")
+    return ex
+
+
 def load_member(st: Store, exchange_id: str, uid: str) -> MemberDoc:
     """The caller's own member document. Identity comes only from the sign-in token."""
     m = st.get_member(exchange_id, uid)

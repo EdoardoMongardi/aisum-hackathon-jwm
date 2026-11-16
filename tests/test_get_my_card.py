@@ -1,6 +1,8 @@
 """Get my card: someone who opens a shared card can get their own, in a hidden one-person
 "just me" campfire, and bring it to a real exchange later. Nobody can preview, join, vote in,
 edit or draw a solo campfire, and it stays off Home's list."""
+import pytest
+
 from src.domain.dates import DRAW_DEADLINE
 from src.routes.common import solo_id
 from tests.fakes import user_headers
@@ -85,3 +87,26 @@ def test_home_leaves_the_solo_campfire_out(client):
     solo(client, "mia")
     rows = client.get("/api/me/exchanges", headers=user_headers("mia")).json()
     assert [row["exchange_id"] for row in rows] == [group]
+
+
+GUARDED = [
+    ("get", "/preview", None),
+    ("post", "/join", None),
+    ("put", "/vote", {"chill": True}),
+    ("put", "/personal-date", {"personal_date": None}),
+    ("delete", "/members/someone", None),
+    ("post", "/draw", None),
+    ("post", "/reveal-names", None),
+    ("patch", "", {"name": "Mine now"}),
+]
+
+
+@pytest.mark.parametrize("method,path,body", GUARDED, ids=[m + p for m, p, _ in GUARDED])
+def test_nobody_can_open_join_or_change_a_solo_campfire(client, method, path, body):
+    mine = solo(client, "mia")
+    for uid in ("mia", "ben"):
+        options = {"headers": user_headers(uid)}
+        if body is not None:
+            options["json"] = body
+        out = getattr(client, method)(f"/api/exchanges/{mine}{path}", **options)
+        assert out.status_code == 404 and code(out) == "NOT_FOUND", (uid, out.text)

@@ -20,7 +20,7 @@ from ..schemas import (CLASSIC_MAX, CLASSIC_MIN, FLOOR_MAX, FLOOR_MIN, CreateExc
                        CreateExchangeOut, ExchangeOut, MetaOut, OccasionOut, PersonalDateIn,
                        PersonaOut, PreviewOut, VoteIn, member_ref)
 from ..views import exchange_view, preview_out
-from .common import load_exchange, new_id, now, store
+from .common import load_group, new_id, now, store
 
 router = APIRouter()
 
@@ -141,7 +141,7 @@ def create_exchange(body: CreateExchangeIn, request: Request,
 def preview(exchange_id: str, request: Request):
     """What anyone with the invite link sees before signing in (J1). Public."""
     st = store(request)
-    return preview_out(load_exchange(st, exchange_id), st.list_members(exchange_id))
+    return preview_out(load_group(st, exchange_id), st.list_members(exchange_id))
 
 
 def name_in_group(user: User, members: list[MemberDoc]) -> str:
@@ -158,6 +158,7 @@ def join(exchange_id: str, request: Request, user: User = Depends(require_user))
     """Join, or come back: joining twice returns the same membership (A6). Either way the
     member's language follows X-Lang, so their emails match how they last used Corgift."""
     st, lang = store(request), get_lang(request)
+    load_group(st, exchange_id)
     name = name_in_group(user, st.list_members(exchange_id))
     member = MemberDoc(uid=user.uid, first_name=name, email=user.email,
                        joined_at=now(request), lang=lang)
@@ -184,6 +185,7 @@ def vote(exchange_id: str, body: VoteIn, request: Request, user: User = Depends(
             raise NotMember("You're not taking part in this exchange.")
         return m.model_copy(update={"vote": Vote(**body.model_dump())})
     st = store(request)
+    load_group(st, exchange_id)
     st.update_member(exchange_id, user.uid, change)
     return exchange_view(st, exchange_id, user.uid)
 
@@ -208,6 +210,7 @@ def personal_date(exchange_id: str, body: PersonalDateIn, request: Request,
                 value = None            # same as the group's day: nothing to store
         return m.model_copy(update={"personal_date": value})
     st = store(request)
+    load_group(st, exchange_id)
     st.update_member(exchange_id, user.uid, change)
     return exchange_view(st, exchange_id, user.uid)
 
@@ -217,7 +220,7 @@ def remove_member(exchange_id: str, ref: str, request: Request,
                   user: User = Depends(require_user)):
     """The organizer removes someone before the draw (D5). They can't rejoin."""
     st = store(request)
-    ex = load_exchange(st, exchange_id)
+    ex = load_group(st, exchange_id)
     if ex.organizer_uid != user.uid:
         raise NotOrganizer("Only the organizer can remove people.")
     target = next((m for m in st.list_members(exchange_id)
@@ -239,6 +242,7 @@ from .common import rng  # noqa: E402
 def draw(exchange_id: str, request: Request, user: User = Depends(require_user)):
     """Lock the group, pick the ladder, build the pile and assign the loop, all at once."""
     st, t, r = store(request), now(request), rng(request)
+    load_group(st, exchange_id)
     try:
         st.draw(exchange_id, lambda ex, members: plan_draw(ex, members, user.uid, t, r))
     except ExchangeDrawn:
@@ -278,6 +282,7 @@ def reveal_names(exchange_id: str, request: Request, user: User = Depends(requir
             return ex
         return ex.model_copy(update={"names_revealed_at": t})
     st = store(request)
+    load_group(st, exchange_id)
     st.update_exchange(exchange_id, change)
     return exchange_view(st, exchange_id, user.uid)
 
@@ -288,6 +293,7 @@ def update_exchange(exchange_id: str, body: UpdateExchangeIn, request: Request,
     """Name and gift day before the draw. After it, only a later gift day, and only
     while no giver knows their recipient's name yet."""
     st, t = store(request), now(request)
+    load_group(st, exchange_id)
     members = st.list_members(exchange_id)
 
     def change(ex: ExchangeDoc) -> ExchangeDoc:
