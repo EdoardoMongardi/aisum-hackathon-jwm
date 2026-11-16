@@ -151,7 +151,6 @@ export default {
   'See my card': '看看我的卡',
   "Bring it to a gift exchange. I'll remember it, so you skip the questions.":
     '带它去参加礼物交换吧。我会记得它，你就不用再答一遍问题啦。',
-  'Start your own exchange': '自己发起一场',
   // saving and sharing pictures
   "I'm {persona} 🐾 What's your Gift Personality?": '我是{persona} 🐾 你是哪种送礼人格？',
   'MY GIFT PERSONALITY': '我的送礼人格',

@@ -229,8 +229,8 @@ changes what a shared card leads to, and both changes meet on the card page.
   Send link is quiet and Lofi's panel holds the page's ember button. That ember button is
   now **Get my card**, **See my card** or **Start a gift exchange with this card**. The panel
   belongs to this spec, the share bar to share links.
-- **Their spec's wording.** It still names "Start your own exchange" as the card page's ember
-  button. PR 2 updates that line.
+- **Their spec's wording.** It named "Start your own exchange" as the card page's ember
+  button; PR 2 updated that line.
 - **Files both touch:** `cardpage.js`, `zh-quiz.js` (the shared line above; our other lines
   sit next to the card page's, away from their block at the end of the file) and the code map
   in `AGENTS.md`.

@@ -422,6 +422,7 @@ const {CardPage} = await f.module('static/js/pages/cardpage.js', {
   '../api.js': {api},
   '../router.js': {navigate: (path, opts = {}) => navs.push([path, Boolean(opts.replace)]), currentPath: () => at},
   '../components/index.js': {CardShare: named('CardShare'), PersonaCard: named('PersonaCard')},
+  '../lib/dates.js': {timeZone: () => 'Asia/Shanghai'},
   '../lib/i18n.js': {t: (s) => s},
   './hooks.js': {personaFor: () => null, useAuth: () => ({ready: true, user}), useMeta: () => ({meta: null})},
   './shared.js': {Button: named('Button'), ErrorBox: named('ErrorBox'), Link: named('Link'),
@@ -446,7 +447,9 @@ function lofi(page) {
 }
 
 // Signed out: Get my card is the Google sign-in and the one ember button; no "my card" request.
-let shown = lofi(await visit());
+const first = await visit();
+assert.equal(find(first, 'CardShare')[0].props.quiet, true);   // the share bar stays quiet
+let shown = lofi(first);
 assert.equal(shown.ask, 'get');
 assert.deepEqual(calls, ['/api/cards/abc']);
 assert.equal(shown.buttons.length, 0);
@@ -580,11 +583,58 @@ def test_a_solo_campfire_ends_on_its_own_screen():
     assert "<${CardShare} card=${mine} quiet=${true} />" in end
 
 
+@needs_node
+def test_a_campfire_waits_until_it_knows_who_you_are():
+    """On a reload, sign-in takes a moment to come back. Until it does, the campfire page asks
+    nothing: a member would look like a visitor, and a just-me campfire's invitation is "not
+    found", so the page would flash "We can't find this exchange"."""
+    program = r"""
+import {assert, fixture} from './tests/frontend_harness.mjs';
+const named = (name) => ({[name]: function () {}})[name];
+const f = fixture();
+let auth = {ready: false, user: null};
+const asked = [], polls = [];
+const {ExchangePage} = await f.module('static/js/pages/exchange.js', {
+  '../components/track.js': {track() {}},
+  '../api.js': {api: {get: async (path) => { asked.push(path); return {exchange_id: 'abc', name: 'Dorm 4B'}; }}},
+  '../router.js': {navigate() {}},
+  '../lib/steps.js': {pickStep: () => 'intro'},
+  '../lib/i18n.js': {t: (s) => s},
+  './hooks.js': {readFlag: () => false, writeFlag() {}, useAuth: () => auth, usePolling: (load) => polls.push(load)},
+  './shared.js': {ErrorBox: named('ErrorBox'), Loading: named('Loading')},
+  './closed.js': {Closed: named('Closed')},
+  './preview.js': {PreviewView: named('PreviewView')},
+  './intro.js': {IntroView: named('IntroView')},
+  './vote.js': {VoteStep: named('VoteStep')},
+  './reuse.js': {QuizOrReuse: named('QuizOrReuse')},
+  './waiting.js': {CardView: named('CardView'), WaitingView: named('WaitingView')},
+  './drawnight.js': {ObserverView: named('ObserverView'), PileView: named('PileView'),
+                     RevealView: named('RevealView'), Scratch: named('Scratch')},
+  './recipient.js': {Recipient: named('Recipient')},
+  './solo.js': {SoloView: named('SoloView')},
+});
+f.render(ExchangePage, {id: 'abc'});
+await polls.at(-1)();
+assert.deepEqual(asked, []);                      // sign-in isn't back yet: nothing asked
+auth = {ready: true, user: null};                 // it's back, and nobody is signed in
+f.render(ExchangePage, {id: 'abc'});
+await polls.at(-1)();
+assert.deepEqual(asked, ['/api/exchanges/abc/preview']);
+console.log('campfire waits');
+"""
+    out = subprocess.run([NODE, '--experimental-vm-modules', '--input-type=module', '-e', program],
+                         cwd=ROOT, capture_output=True, text=True, timeout=15)
+    assert out.returncode == 0, out.stderr
+    assert 'campfire waits' in out.stdout
+
+
 def test_lofi_remembers_a_card_made_alone():
     page = (JS / "pages" / "reuse.js").read_text()
     alone = page.index("offer.solo")
     # A card made alone gets its own line; any other card still names its campfire.
     assert alone < page.index("You made your {persona} card with me.") < page.index("from {campfire}")
+    # ...and that line goes with offer.solo being true, not false.
+    assert re.search(r"(?<![!\w.])offer\.solo\s*\?\s*t\('I remember you! You made your \{persona\} card with me\.'", page)
 
 
 GET_MY_CARD_LINES = [

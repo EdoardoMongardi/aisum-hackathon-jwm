@@ -7,18 +7,11 @@ import { api } from '../api.js';
 import { currentPath, navigate } from '../router.js';
 import { CardShare, PersonaCard } from '../components/index.js';
 import { cardAsk, myCardPath } from '../lib/cardask.js';
+import { timeZone } from '../lib/dates.js';
 import { t } from '../lib/i18n.js';
 import { personaFor, useAuth, useMeta } from './hooks.js';
 import { Button, ErrorBox, Link, Loading, Screen } from './shared.js';
 import { SignInButton } from './signin.js';
-
-function zone() {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Los_Angeles';
-  } catch {
-    return 'America/Los_Angeles';
-  }
-}
 
 // Get my card's progress, for the card it was tapped on (id). Signing in remounts this page
 // (app.js keys each page by who's signed in), so it lives out here, where the page that comes
@@ -41,7 +34,7 @@ async function getMyCard(id) {
   const tap = ++latest;
   tell({ id, busy: true, error: null });
   try {
-    const path = await myCardPath(api, zone());
+    const path = await myCardPath(api, timeZone());
     if (tap !== latest) return;
     tell(IDLE);
     if (onCard(id)) navigate(path, { replace: path === `/c/${id}` });   // your own card: no second copy in Back

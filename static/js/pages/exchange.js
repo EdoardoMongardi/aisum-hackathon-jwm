@@ -58,7 +58,8 @@ export function ExchangePage({ id }) {
   };
 
   const load = useCallback(async () => {
-    if (closed) return;
+    // Until sign-in is back (a reload), a member would look like a visitor: ask nothing yet.
+    if (closed || !auth.ready) return;
     const mine = ++seq.current;
     const knewMember = wasMember.current;
     try {
@@ -94,7 +95,7 @@ export function ExchangePage({ id }) {
       setError(e);
       throw e;   // usePolling backs off
     }
-  }, [id, uid, closed]);
+  }, [id, uid, closed, auth.ready]);
   usePolling(load, POLL_MS, [load]);
   const reload = () => load();
 

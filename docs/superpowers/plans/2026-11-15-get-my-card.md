@@ -2139,7 +2139,12 @@ Each task was first checked against this plan mechanically: its own blocks, appl
 - **Task 11:** in a just-me chat, the back arrow is labelled "My campfires", where it goes.
 - **Task 12:** the reuse test checks which line goes with `offer.solo`.
 - **Task 13:** the Chinese test reads every line the four pages show, and needs real Chinese with each `{placeholder}` kept. Wording: 领新卡, and 发起礼物交换 on both start buttons.
+- **Final review, across the whole PR:**
+  - The campfire page waits until sign-in is back before it asks anything. Reloading a just-me chat no longer flashes "We can't find this exchange", and a member's reload no longer flashes the invitation.
+  - The card page test pins the quiet share bar, and the reuse test pins which way `offer.solo` goes.
+  - The create page and Get my card share one time-zone helper, `timeZone()` in `lib/dates.js`.
 - **Left as is:**
+  - The just-me chat's back arrow goes Home, which doesn't list an unfinished chat. Get my card on any shared card picks it up again.
   - The end screen waits on "Loading…" if a finished chat has no card. That needs a failed write between the two.
   - An older card of yours counts as someone else's on the card page. The server doesn't say whose a card is.
 

@@ -4,7 +4,7 @@
 import { html, useEffect, useState } from '../ui.js';
 import { track } from '../components/track.js';
 import { api } from '../api.js';
-import { todayISO } from '../lib/dates.js';
+import { timeZone, todayISO } from '../lib/dates.js';
 import { checkCreate, limitsFrom, toCreateBody } from '../lib/forms.js';
 import { t } from '../lib/i18n.js';
 import { nextOccasion } from '../lib/occasions.js';
@@ -14,14 +14,6 @@ import { SignInButton } from './signin.js';
 import { BackIcon, DeskHead, NightHead, Says } from './campfire.js';
 import { BudgetStep, LastStep, OccasionStep } from './createsteps.js';
 import { InviteScreen } from './invite.js';
-
-function zone() {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Los_Angeles';
-  } catch {
-    return 'America/Los_Angeles';
-  }
-}
 
 const START = { name: '', occasion: '', custom: '', gift_day: '', style: 'in_person', mode: 'lucky',
   floor: '20', classic: '30', takesPart: true, tops: null };   // tops null: the suggested ones
@@ -103,7 +95,7 @@ export function CreatePage() {
     setBusy(true);
     setError(null);
     try {
-      const out = await api.post('/api/exchanges', toCreateBody(f, zone()));
+      const out = await api.post('/api/exchanges', toCreateBody(f, timeZone()));
       track('exchange_created', out.exchange_id);
       setCreated(out);
     } catch (err) {
@@ -121,7 +113,7 @@ export function CreatePage() {
     <${Says}>${t(STEPS[step].says)}</${Says}>
     ${step === 0 && html`<${OccasionStep} f=${f} set=${set} meta=${meta} today=${today} show=${show} />`}
     ${step === 1 && html`<${BudgetStep} f=${f} set=${set} meta=${meta} limits=${limits} errors=${errors} show=${show} />`}
-    ${last && html`<${LastStep} f=${f} set=${set} today=${today} zone=${zone()} />`}
+    ${last && html`<${LastStep} f=${f} set=${set} today=${today} zone=${timeZone()} />`}
     <${ErrorBox} error=${error} />
     <div class="setup-nav">
       ${step > 0 && html`<button type="button" class="btn btn--glass" onClick=${() => go(step - 1)}>${t('Back')}</button>`}
