@@ -9,38 +9,67 @@ import { CardShare, PersonaCard } from '../components/index.js';
 import { cardAsk, myCardPath } from '../lib/cardask.js';
 import { t } from '../lib/i18n.js';
 import { personaFor, useAuth, useMeta } from './hooks.js';
-import { Button, ErrorBox, Loading, Screen } from './shared.js';
+import { Button, ErrorBox, Link, Loading, Screen } from './shared.js';
 import { SignInButton } from './signin.js';
 
-const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Los_Angeles';
-
-// Signed out, the sign-in button does the same once signed in.
-function GetMyCard({ signedIn }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(null);
-  async function go() {
-    if (busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      navigate(await myCardPath(api, zone()));
-    } catch (e) {
-      setError(e);
-      setBusy(false);
-    }
+function zone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Los_Angeles';
+  } catch {
+    return 'America/Los_Angeles';
   }
+}
+
+// Get my card's progress. Signing in remounts this page (app.js keys each page by who's signed
+// in), so it lives out here, where the page that comes back after the sign-in can still show it.
+let going = { busy: false, error: null };
+const watchers = new Set();
+function tell(next) {
+  going = next;
+  watchers.forEach((fn) => fn(next));
+}
+
+// Get my card: your card if you have one, else your "just me" chat. Signed out, the tap is the
+// Google sign-in, and this carries on once you're in. here: this page's own path.
+async function getMyCard(here) {
+  if (going.busy) return;
+  tell({ busy: true, error: null });
+  try {
+    const path = await myCardPath(api, zone());
+    tell({ busy: false, error: null });
+    navigate(path, { replace: path === here });   // it was your own card: no second copy in Back
+  } catch (e) {
+    tell({ busy: false, error: e });
+  }
+}
+
+// The page's view of that progress. Leaving the page drops a finished error, so it can't show
+// up under the next card.
+function useGoing() {
+  const [now, setNow] = useState(going);
+  useEffect(() => {
+    setNow(going);
+    watchers.add(setNow);
+    return () => {
+      watchers.delete(setNow);
+      if (!going.busy) going = { busy: false, error: null };
+    };
+  }, []);
+  return now;
+}
+
+function GetMyCard({ signedIn, progress, go }) {
   return html`${signedIn
-    ? html`<${Button} onClick=${go} busy=${busy} busyText=${t('Lofi is getting ready…')}>${t('Get my card')}</${Button}>`
+    ? html`<${Button} onClick=${go} busy=${progress.busy} busyText=${t('Lofi is getting ready…')}>${t('Get my card')}</${Button}>`
     : html`<${SignInButton} label="Get my card" onSignedIn=${go} />`}
-    <${ErrorBox} error=${error} />`;
+    <${ErrorBox} error=${progress.error} />`;
 }
 
 function OrStart() {
-  return html`<p class="voice__detail"><button type="button" class="btn-link" onClick=${() => navigate('/new')}>
-    ${t('Or start a gift exchange')}</button></p>`;
+  return html`<p class="voice__detail"><${Link} href="/new" class="btn-link">${t('Or start a gift exchange')}</${Link}></p>`;
 }
 
-function LofiAsk({ ask, mine, signedIn }) {
+function LofiAsk({ ask, mine, signedIn, progress, go }) {
   if (ask === 'wait') return html`<${Loading} />`;
   if (ask === 'start') {
     return html`<h2 class="voice__title">${t('This one is yours!')}</h2>
@@ -55,7 +84,7 @@ function LofiAsk({ ask, mine, signedIn }) {
   }
   return html`<h2 class="voice__title">${t("What's your Gift Personality?")}</h2>
     <p class="voice__detail">${t('Chat with me for a few minutes and get your own card. Bring it to your next gift swap.')}</p>
-    <${GetMyCard} signedIn=${signedIn} />
+    <${GetMyCard} signedIn=${signedIn} progress=${progress} go=${go} />
     <${OrStart} />`;
 }
 
@@ -63,6 +92,8 @@ export function CardPage({ id }) {
   const auth = useAuth();
   const signedIn = Boolean(auth.user);
   const { meta } = useMeta();
+  const progress = useGoing();
+  const go = () => getMyCard(`/c/${id}`);
   const [card, setCard] = useState(null);
   const [error, setError] = useState(null);
   const [mine, setMine] = useState(undefined);   // your newest card: undefined while asking, null if none
@@ -73,23 +104,27 @@ export function CardPage({ id }) {
   useEffect(load, [id]);
   useEffect(() => {
     setMine(undefined);
+    // A failed lookup counts as no card. That's safe: Get my card asks again before making one.
     if (signedIn) api.get('/api/me/card').then((out) => setMine(out ? out.card : null), () => setMine(null));
   }, [signedIn, id]);
   if (error && error.code === 'NOT_FOUND') {
     return html`<${Screen} title=${t("This card isn't here")} startOwn=${false}>
       <p>${t('The link may be cut off. Want your own card instead?')}</p>
-      <${GetMyCard} signedIn=${signedIn} />
+      <${GetMyCard} signedIn=${signedIn} progress=${progress} go=${go} />
+      <${OrStart} />
     </${Screen}>`;
   }
   if (error) return html`<${ErrorBox} error=${error} onRetry=${load} />`;
   if (!card) return html`<${Loading} />`;
+  // While Get my card is under way, or just failed, Lofi's panel stays on it.
+  const ask = progress.busy || progress.error ? 'get' : cardAsk({ signedIn, mine, cardId: card.card_id });
   return html`<div class="card-page card-page--shared">
     <${PersonaCard} card=${card} persona=${personaFor(meta, card.type)} />
     <${CardShare} card=${card} quiet=${true} />
     <section class="voice voice--own" aria-label=${t('Lofi says')}>
       <div class="speaker"><span class="portrait" aria-hidden="true"><img src="/static/img/campfire/scene-smile.jpg" alt="" /></span>
         <span class="speaker__name">Lofi</span></div>
-      <${LofiAsk} ask=${cardAsk({ signedIn, mine, cardId: card.card_id })} mine=${mine} signedIn=${signedIn} />
+      <${LofiAsk} ask=${ask} mine=${mine} signedIn=${signedIn} progress=${progress} go=${go} />
     </section>
   </div>`;
 }

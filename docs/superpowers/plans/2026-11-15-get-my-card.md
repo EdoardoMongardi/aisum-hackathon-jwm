@@ -1867,6 +1867,37 @@ const text = (page) => page.evaluate(() => document.body.innerText);
   await context.close();
 }
 
+// 1b. Signed out, Get my card is the sign-in. Signing in remounts the page (app.js keys pages by
+// who's signed in), and the tap still carries on into the chat.
+{
+  const { context, page, errors } = await open(PHONE);
+  await page.goto(`${BASE}/c/${ids.card}`, { waitUntil: 'networkidle' });
+  await page.evaluate((u) => localStorage.setItem('dev-signin-as', u), `rae${RUN}|Rae Kim|rae${RUN}@example.com`);
+  await page.getByRole('button', { name: 'Get my card' }).click();
+  const chat = await page.waitForURL(/\/x\/[a-z0-9]+$/, { timeout: 8000 }).then(() => true, () => false);
+  check(chat, `signing in from a shared card: the chat opens (${page.url()})`);
+  check(!errors.length, `signing in from a shared card: no page errors ${errors.join(' | ')}`);
+  await context.close();
+}
+
+// 1c. The same tap after Dec 3: the page that comes back after sign-in says why there's no card.
+{
+  const { context, page, errors } = await open(PHONE);
+  await page.route('**/api/me/solo', (route) => (route.request().method() === 'POST'
+    ? route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: {
+      code: 'TOO_LATE', message: 'Corgift wraps up on Dec 3, so new cards are closed. Thanks for playing!' } }) })
+    : route.continue()));
+  await page.goto(`${BASE}/c/${ids.card}`, { waitUntil: 'networkidle' });
+  await page.evaluate((u) => localStorage.setItem('dev-signin-as', u), `max${RUN}|Max Wu|max${RUN}@example.com`);
+  await page.getByRole('button', { name: 'Get my card' }).click();
+  await page.waitForTimeout(2000);
+  const body = await text(page);
+  check(page.url().endsWith(`/c/${ids.card}`) && body.includes('new cards are closed'), 'after Dec 3: the card page says new cards are closed');
+  check(!errors.length, `after Dec 3: no page errors ${errors.join(' | ')}`);
+  await page.screenshot({ path: `${out}/1c-too-late-phone.png`, fullPage: true });
+  await context.close();
+}
+
 // 2. Zoe (no card yet) taps Get my card: her "just me" chat opens on the first question.
 let soloId;
 {
@@ -1957,9 +1988,10 @@ process.exit(bad ? 1 : 0);
 cd "/Users/edoardomongardi/Desktop/AISUM Hackathon/redesign-shots/harness" && node get-my-card.mjs 8825 ../get-my-card
 ```
 
-Expected: 20 `PASS` lines, then `PASS: Get my card works end to end`. Then open the pictures in `redesign-shots/get-my-card/` and look at them:
+Expected: 24 `PASS` lines, then `PASS: Get my card works end to end`. Then open the pictures in `redesign-shots/get-my-card/` and look at them:
 
 - **`1-signed-out-phone.png`:** the card; the share bar with **Send link quiet**; Lofi's "What's your Gift Personality?" with the ember **Get my card** and AISUM's notice under it.
+- **`1c-too-late-phone.png`:** after sign-in, the card page with "Corgift wraps up on Dec 3, so new cards are closed. Thanks for playing!" under Get my card.
 - **`3-end-phone.png`:** the Home button and the title, Lofi's line, the card, one ember button, the quiet share bar.
 - **`5-own-card-phone.png`:** "This one is yours!"
 - **`6-end-laptop.png`:** the card beside the buttons, nothing cut off.
