@@ -413,12 +413,22 @@ GET_MY_CARD_LINES = [
 ]
 
 
+GET_MY_CARD_PAGES = ["cardpage.js", "solo.js", "reuse.js", "cardstep.js"]
+SHOWN = re.compile(r"""\bt\(\s*(?:'((?:\\.|[^'\\])*)'|"((?:\\.|[^"\\])*)")|label="([^"]+)(?=")""")
+
+
 @needs_node
 def test_get_my_card_reads_in_chinese():
-    missing = run_js("i18n/zh.js", f"{json.dumps(GET_MY_CARD_LINES)}.filter((k) => typeof m.default[k] !== 'string')")
-    assert missing == []
-    for line in GET_MY_CARD_LINES:
-        assert any(line in f.read_text() for f in (JS / "pages").glob("*.js")), f"no page shows: {line}"
+    # Every line these pages show: in t(...) or a sign-in button's label="...", not just in a comment.
+    shown = {next(g for g in m.groups() if g is not None).replace("\\'", "'").replace('\\"', '"')
+             for name in GET_MY_CARD_PAGES for m in SHOWN.finditer((JS / "pages" / name).read_text())}
+    assert [line for line in GET_MY_CARD_LINES if line not in shown] == []
+    # Each one in Chinese: Chinese words (not the English pasted in), with every {placeholder} kept.
+    zh = run_js("i18n/zh.js", f"Object.fromEntries({json.dumps(sorted(shown))}.map((k) => [k, m.default[k]]))")
+    wrong = [line for line in sorted(shown)
+             if not isinstance(zh.get(line), str) or not re.search("[\u4e00-\u9fff]", zh[line])
+             or any(p not in zh[line] for p in re.findall(r"\{\w+\}", line))]
+    assert wrong == []
 
 
 @needs_node

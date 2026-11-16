@@ -141,11 +141,11 @@ export default {
   'Chat with me for a few minutes and get your own card. Bring it to your next gift swap.':
     '陪我聊几分钟，就能拿到你自己的卡。下次礼物交换直接带上它。',
   'Get my card': '我也来测测',
-  'Or start a gift exchange': '或者直接办一场礼物交换',
+  'Or start a gift exchange': '或者直接发起礼物交换',
   'This one is yours!': '这张就是你的！',
   "Start a gift exchange and I'll bring this card along, so you skip the questions.":
     '办一场礼物交换吧，我会帮你带上这张卡，问题就不用再答一遍啦。',
-  'Start a gift exchange with this card': '带着这张卡办一场礼物交换',
+  'Start a gift exchange with this card': '带上这张卡发起礼物交换',
   'You have your own card already': '你已经有自己的卡啦',
   'Open yours, or start a gift exchange and bring it along.': '看看你的那张，或者办一场礼物交换把它带上。',
   'See my card': '看看我的卡',
