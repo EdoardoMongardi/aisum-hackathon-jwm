@@ -8,8 +8,8 @@ from fastapi import APIRouter, Depends, Request
 
 from ..auth import User, require_user
 from ..catalog import occasion_label
-from ..domain.dates import draws_open, local_today, valid_timezone
-from ..errors import Invalid, NotFound, TooLate
+from ..domain.dates import local_today, valid_timezone
+from ..errors import Invalid, NotFound
 from ..i18n import get_lang
 from ..models import ExchangeDoc, MemberDoc, QuizState
 from ..schemas import MyExchangeOut, SoloIn, SoloOut
@@ -66,8 +66,6 @@ def my_solo_campfire(body: SoloIn, request: Request, user: User = Depends(requir
     exchange_id = solo_id(user.uid)
     if own_solo(st, exchange_id, user.uid):
         return SoloOut(exchange_id=exchange_id)
-    if not draws_open(t):
-        raise TooLate("Corgift wraps up on Dec 3, so new cards are closed. Thanks for playing!")
     if not valid_timezone(body.timezone):
         raise Invalid("We couldn't read your time zone. Reload the page and try again.")
     solo = solo_exchange(exchange_id, user, body.timezone, t)

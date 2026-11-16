@@ -10,7 +10,7 @@ from ..auth import User, require_user
 from ..catalog import (OCCASION_BY_KEY, OCCASION_ZH, OCCASIONS, PERSONAS, occasion_label,
                        suggested_gift_day)
 from ..config import APP_URL
-from ..domain.dates import PT, check_gift_day, draws_open, local_today, valid_timezone
+from ..domain.dates import PT, check_gift_day, local_today, valid_timezone
 from ..domain.draw import (LADDER_MULTIPLIERS, MAX_PARTICIPANTS, MIN_PARTICIPANTS,
                            ladder_tops)
 from ..errors import (ExchangeDrawn, Invalid, NotDrawn, NotLucky, NotMember, NotOrganizer, TooLate)
@@ -124,8 +124,6 @@ def invite_text_zh(ex: ExchangeDoc, url: str) -> str:
 def create_exchange(body: CreateExchangeIn, request: Request,
                     user: User = Depends(require_user)):
     st, t, lang = store(request), now(request), get_lang(request)
-    if not draws_open(t):
-        raise TooLate("Corgift wraps up on Dec 3, so new exchanges are closed. Thanks for playing!")
     ex = new_exchange(body, user, t)
     st.bump_user_counter(user.uid, f"create:{t.date().isoformat()}", MAX_NEW_EXCHANGES_PER_DAY)
     organizer = MemberDoc(uid=user.uid, first_name=user.first_name, email=user.email,

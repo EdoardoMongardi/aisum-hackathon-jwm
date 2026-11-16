@@ -14,12 +14,6 @@ def test_render_escapes_typed_text_in_html_and_keeps_plain_text():
     assert '<a href="x">' not in page
 
 
-def test_sealed_lines_come_after_spoiler_space():
-    text, page = email.render(["Hi Ana,"], sealed=["Your giver was Ben."])
-    assert text.index("Spoiler space") < text.index("Your giver was Ben.")
-    assert page.index("Spoiler space") < page.index("Your giver was Ben.")
-
-
 class FakeSMTP:
     instances = []
 

@@ -3,10 +3,8 @@
 GitHub Actions calls POST /internal/tick every hour (src/routes/internal.py). Opening the app
 never sends mail. Which emails are due, and when, is decided only by A's src/domain/reveals.py
 (Task A12); this file only writes and sends them, in this order:
-  name    due_name_reveals: to a giver, their recipient's first name, amount and due date (H4).
-          Also the Dec 3 early names, because A caps the name reveal at the wrap-up.
+  name    due_name_reveals: to a giver, their recipient's first name, amount and due date (H4)
   ready   due_gift_day_reveals: to a recipient on their due date, "your reveal is ready" (V1)
-  sealed  due_wrap_up: Dec 3, to recipients whose due date is later, the reveal below spoiler space
 Each message uses A's outbox key. Atomic daily slot claims enforce the limit across
 instances. An ambiguous SMTP result keeps its claims for manual review, avoiding
 a blind retry that might send a second message.
@@ -18,8 +16,7 @@ from datetime import date, datetime, timezone
 from time import monotonic
 from typing import Callable
 
-from ..domain.reveals import (GiftDayMail, NameRevealMail, SealedRevealMail,
-                              due_gift_day_reveals, due_name_reveals, due_wrap_up)
+from ..domain.reveals import GiftDayMail, NameRevealMail, due_gift_day_reveals, due_name_reveals
 from ..i18n import ZH, fmt_day, with_lang
 from ..models import OutboxDoc
 from .email import DeliveryUncertain, Mail, render
@@ -30,10 +27,6 @@ DAILY_CAP = 450              # Gmail allows about 500 a day; the rest is for the
 MAX_RUN_SECONDS = 120       # stop starting work; in-flight I/O retains its own timeout
 PER_RUN_CAP = 100            # keeps one run well inside Cloud Run's request time limit
 MAX_FAILURES_IN_A_ROW = 3    # Gmail is down or refusing: stop, the next run tries again
-TIER_LABELS = {"golden": "🏆 Golden Corgi", "silver": "🥈 Silver Corgi",
-               "bronze": "🥉 Bronze Corgi", "puppy": "🐾 Puppy"}
-TIER_LABELS_ZH = {"golden": "🏆 金柯基", "silver": "🥈 银柯基", "bronze": "🥉 铜柯基",
-                  "puppy": "🐾 柯基宝宝"}
 # Each email is written in its reader's language (MemberDoc.lang, stored when they join or
 # answer the quiz). Subjects never hold a name or an amount: lock screens show them.
 
@@ -55,8 +48,6 @@ def name_mail(item: NameRevealMail, app_url: str) -> Mail:
     if item.amount is not None:
         lines.append(f"Your gift amount: ${item.amount}.")
     lines.append(f"Their gift is due {_day(item.due_date)}.")
-    if item.after_wrap_up:        # A12 decides this; the tick has no date rules of its own
-        lines.append("Corgift wraps up on Dec 3, so this is Lofi's last email about it.")
     lines.append("Keep it secret until the gift day!")
     text, page = render(lines, _link(app_url, item.exchange_id))
     return Mail(key=item.key, to=item.to, kind="name",
@@ -69,8 +60,6 @@ def _name_mail_zh(item: NameRevealMail, app_url: str) -> Mail:
     if item.amount is not None:
         lines.append(f"你的礼物金额：${item.amount}。")
     lines.append(f"ta 的礼物截止日：{_day(item.due_date, ZH)}。")
-    if item.after_wrap_up:
-        lines.append("Corgift 会在 12月3日 收官，所以这是 Lofi 关于这次交换的最后一封邮件。")
     lines.append("送礼日之前要保密哦！")
     text, page = render(lines, _link(app_url, item.exchange_id, ZH), lang=ZH)
     return Mail(key=item.key, to=item.to, kind="name",
@@ -93,47 +82,10 @@ def ready_mail(item: GiftDayMail, app_url: str) -> Mail:
                 subject="Your Corgift reveal is ready 🎁", text=text, html=page)
 
 
-def sealed_mail(item: SealedRevealMail, app_url: str) -> Mail:
-    due = item.due_date
-    if item.lang == ZH:
-        return _sealed_mail_zh(item, app_url)
-    lines = [f"Hi {item.first_name},",
-             "Corgift wraps up on Dec 3, so Lofi is sending your gift-day reveal for "
-             f"“{item.exchange_name}” now, sealed.",
-             f"Please don't scroll down until {_day(due)}."]
-    sealed = [f"Your giver was {item.giver_first_name}."]
-    if item.tier and item.amount is not None:
-        sealed.append(f"They drew {TIER_LABELS.get(item.tier, '')} · ${item.amount}.")
-    elif item.amount is not None:
-        sealed.append(f"Their gift amount was ${item.amount}.")
-    text, page = render(lines, _link(app_url, item.exchange_id), sealed=sealed)
-    return Mail(key=item.key, to=item.to, kind="sealed",
-                subject=f"Don't open until {due:%b} {due.day} 🎁 Your Corgift reveal",
-                text=text, html=page)
-
-
-def _sealed_mail_zh(item: SealedRevealMail, app_url: str) -> Mail:
-    due = item.due_date
-    lines = [f"嗨，{item.first_name}！",
-             f"Corgift 会在 12月3日 收官，所以 Lofi 现在就把你在“{item.exchange_name}”的"
-             "送礼日揭晓密封寄给你。",
-             f"{_day(due, ZH)}之前，先别往下滑哦。"]
-    sealed = [f"送你礼物的是 {item.giver_first_name}。"]
-    if item.tier and item.amount is not None:
-        sealed.append(f"ta 抽到了 {TIER_LABELS_ZH.get(item.tier, '')} · ${item.amount}。")
-    elif item.amount is not None:
-        sealed.append(f"ta 的礼物金额是 ${item.amount}。")
-    text, page = render(lines, _link(app_url, item.exchange_id, ZH), sealed=sealed, lang=ZH)
-    return Mail(key=item.key, to=item.to, kind="sealed",
-                subject=f"{due.month}月{due.day}日前别打开 🎁 你的 Corgift 揭晓",
-                text=text, html=page)
-
-
 def due_mails(store, now: datetime, app_url: str) -> list[Mail]:
     """Every email A's lists say is due now, names first. The outbox skips ones already sent."""
     return ([name_mail(i, app_url) for i in due_name_reveals(store, now)]
-            + [ready_mail(i, app_url) for i in due_gift_day_reveals(store, now)]
-            + [sealed_mail(i, app_url) for i in due_wrap_up(store, now)])
+            + [ready_mail(i, app_url) for i in due_gift_day_reveals(store, now)])
 
 
 def _quota_doc(day: str, slot: int, now: datetime) -> OutboxDoc:

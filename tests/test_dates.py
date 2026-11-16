@@ -2,9 +2,8 @@ from datetime import date, datetime, timezone
 
 import pytest
 
-from src.domain.dates import (DRAW_DEADLINE, KEYS_END, WRAP_UP_AT, check_gift_day, due_date,
-                              gift_day_reveal_at, local_today, name_reveal_at, reveal_available,
-                              valid_timezone)
+from src.domain.dates import (KEYS_END, check_gift_day, due_date, gift_day_reveal_at, local_today,
+                              name_reveal_at, reveal_available, valid_timezone)
 from src.errors import Invalid
 
 NY, SH, LA = "America/New_York", "Asia/Shanghai", "America/Los_Angeles"
@@ -15,9 +14,7 @@ def utc(*args) -> datetime:
     return datetime(*args, tzinfo=timezone.utc)
 
 
-def test_wrap_up_times_are_in_pacific_time():
-    assert DRAW_DEADLINE == utc(2026, 12, 3, 8, 0)     # end of Dec 2 PT
-    assert WRAP_UP_AT == utc(2026, 12, 3, 16, 0)       # Dec 3, 8:00 AM PT
+def test_aisums_keys_stop_at_1pm_pacific_time_on_dec_3():
     assert KEYS_END == utc(2026, 12, 3, 21, 0)         # Dec 3, 1:00 PM PT
 
 
@@ -45,9 +42,9 @@ def test_name_reveal_never_comes_before_the_draw():
     assert name_reveal_at(date(2026, 11, 20), "mailing", NY, drawn) == drawn
 
 
-def test_name_reveal_comes_by_the_dec_3_wrap_up_at_the_latest():
-    assert name_reveal_at(date(2026, 12, 25), "in_person", NY, EARLY) == WRAP_UP_AT
-    assert name_reveal_at(date(2026, 12, 9), "mailing", NY, EARLY) == utc(2026, 12, 2, 13, 0)
+def test_a_gift_day_after_dec_3_keeps_its_usual_name_time():
+    assert name_reveal_at(date(2026, 12, 25), "in_person", NY, EARLY) == utc(2026, 12, 25, 13, 0)
+    assert name_reveal_at(date(2026, 12, 25), "mailing", NY, EARLY) == utc(2026, 12, 18, 13, 0)
 
 
 def test_daylight_saving_keeps_8am_local():

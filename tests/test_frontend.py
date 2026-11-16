@@ -572,8 +572,7 @@ def test_get_my_card_reads_in_chinese():
 
 @needs_node
 def test_get_my_card_server_messages_read_in_chinese():
-    lines = ["Corgift wraps up on Dec 3, so new cards are closed. Thanks for playing!",
-             "We couldn't find your card chat. Try again?"]
+    lines = ["We couldn't find your card chat. Try again?"]
     assert all(line in (ROOT / "src" / "routes" / "me.py").read_text() for line in lines)
     missing = run_js("i18n/zh.js", f"{json.dumps(lines)}.filter((k) => typeof m.default[k] !== 'string')")
     assert missing == []

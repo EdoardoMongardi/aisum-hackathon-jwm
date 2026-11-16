@@ -10,7 +10,6 @@ from fastapi.testclient import TestClient
 from src.agent import ask, gifts, profile, questionnaire, quiz, search
 from src.agent.quiz_steps import question as quiz_question
 from src.agent.safety import avoid_terms, copies_raw, identity_words, scrub, unsafe
-from src.domain.dates import WRAP_UP_AT
 from src.i18n import ZH_STYLE, fmt_day, has_cjk, parse_lang, remember, with_lang, words
 from src.models import MemberDoc, Profile, QuizState
 from src.schemas import DoneEvent, QuizAnswerIn, StepEvent
@@ -463,17 +462,15 @@ def test_reveal_emails_follow_each_readers_language():
     assert to_ben.text.startswith("Hi Ben,") and "?lang" not in to_ben.text
 
 
-def test_the_sealed_reveal_in_chinese():
+def test_a_chinese_reader_with_a_gift_day_after_dec_3_gets_the_usual_emails():
     store, out = make_store(gift_day=date(2026, 12, 25)), Outbox()
-    speaks_chinese(store, "ben")                 # ana gave to ben: a silver ticket, $45
-    tick_at(store, WRAP_UP_AT + timedelta(minutes=17), out)
-    sealed = next(m for m in out.sent if m.kind == "sealed" and m.to == "ben@example.com")
-    assert sealed.subject == "12月25日前别打开 🎁 你的 Corgift 揭晓"
-    assert sealed.text.index("下面是防剧透空白") < sealed.text.index("送你礼物的是 Ana。")
-    assert "ta 抽到了 🥈 银柯基 · $45。" in sealed.text and "12月25日 周五之前" in sealed.text
-    assert "Ana" not in sealed.subject and "45" not in sealed.subject
-    english = next(m for m in out.sent if m.kind == "sealed" and m.to == "cy@example.com")
-    assert english.subject == "Don't open until Dec 25 🎁 Your Corgift reveal"
+    speaks_chinese(store, "ben")                 # ben gives to cy, and ana gives to ben
+    tick_at(store, morning(date(2026, 12, 25)) + timedelta(minutes=17), out)
+    name = next(m for m in out.sent if m.kind == "name" and m.to == "ben@example.com")
+    assert "你在“4th <b>Floor</b>”里的神秘好友是 Cy。" in name.text and "最后一封" not in name.text
+    ready = next(m for m in out.sent if m.kind == "gift" and m.to == "ben@example.com")
+    assert ready.subject == "你的送礼日揭晓准备好啦 🎁"
+    assert {m.kind for m in out.sent} == {"name", "gift"}
 
 
 def test_a_tick_without_stored_languages_still_writes_english():

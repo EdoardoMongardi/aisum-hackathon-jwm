@@ -5,8 +5,8 @@ No stand-ins: every test runs run_tick on a MemoryStore with A's real rules
 """
 from datetime import date, datetime, timedelta, timezone
 
-from src.domain.dates import WRAP_UP_AT, at_local
-from src.domain.reveals import due_gift_day_reveals, due_name_reveals, due_wrap_up
+from src.domain.dates import at_local
+from src.domain.reveals import due_gift_day_reveals, due_name_reveals
 from src.models import ExchangeDoc, MemberDoc, TicketView
 from src.notify import tick
 from src.notify.tick import run_tick
@@ -65,8 +65,7 @@ def test_sends_exactly_what_the_reveal_lists_say_with_their_keys():
     store, out = make_store(), Outbox()
     now = morning(date(2026, 11, 20)) + timedelta(minutes=17)
     expected = ([m.key for m in due_name_reveals(store, now)]
-                + [m.key for m in due_gift_day_reveals(store, now)]
-                + [m.key for m in due_wrap_up(store, now)])
+                + [m.key for m in due_gift_day_reveals(store, now)])
     assert len(expected) == 6
     tick_at(store, now, out)
     assert [m.key for m in out.sent] == expected
@@ -138,22 +137,14 @@ def test_daily_cap_stops_sending_and_keeps_the_rest_for_later(monkeypatch):
     assert tick_at(store, now + timedelta(days=1), out)["sent"] == 2
 
 
-def test_wrap_up_sends_early_names_and_sealed_reveals_for_later_gift_days():
-    store, out = make_store(gift_day=date(2026, 12, 25), no_ticket=("cy",)), Outbox()
-    assert tick_at(store, WRAP_UP_AT - timedelta(minutes=1), out)["sent"] == 0
-    tick_at(store, WRAP_UP_AT + timedelta(minutes=17), out)
-    assert [m.kind for m in out.sent] == ["name"] * 3 + ["sealed"] * 3
-    sealed_for_ben = next(m for m in out.sent if m.kind == "sealed" and m.to == "ben@example.com")
-    assert sealed_for_ben.subject == "Don't open until Dec 25 🎁 Your Corgift reveal"
-    assert sealed_for_ben.text.index("Spoiler space") < sealed_for_ben.text.index("giver was Ana")
-    assert "🥈 Silver Corgi · $45" in sealed_for_ben.text
-    sealed_for_ana = next(m for m in out.sent if m.kind == "sealed" and m.to == "ana@example.com")
-    assert "giver was Cy." in sealed_for_ana.text and "$" not in sealed_for_ana.text  # never picked
+def test_a_gift_day_after_dec_3_gets_its_emails_on_the_usual_morning():
+    store, out = make_store(gift_day=date(2026, 12, 25)), Outbox()
+    assert tick_at(store, datetime(2026, 12, 3, 20, tzinfo=timezone.utc), out)["sent"] == 0  # Dec 3
+    assert tick_at(store, morning(date(2026, 12, 25)) - timedelta(minutes=1), out)["sent"] == 0
+    tick_at(store, morning(date(2026, 12, 25)) + timedelta(minutes=17), out)
+    assert [m.kind for m in out.sent] == ["name"] * 3 + ["gift"] * 3     # nothing sealed
     name_for_ana = next(m for m in out.sent if m.kind == "name" and m.to == "ana@example.com")
-    assert "wraps up on Dec 3" in name_for_ana.text
-    out.sent.clear()
-    tick_at(store, morning(date(2026, 12, 25)), out)
-    assert out.sent == []                    # no second name and no "ready" after a sealed one
+    assert "is Ben." in name_for_ana.text and "last email" not in name_for_ana.text
 
 
 def test_per_run_cap_defers_remaining_messages(monkeypatch):
