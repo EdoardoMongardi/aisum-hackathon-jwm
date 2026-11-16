@@ -83,6 +83,7 @@ You still run every check yourself. Patches are written for `git apply` from the
 | `src/views.py` | changed | The campfire view says `solo` |
 | `src/routes/common.py` | changed | `solo_id(uid)` and `load_group()` |
 | `src/routes/me.py` | changed | `POST /api/me/solo`; Home leaves the solo campfire out |
+| `src/routes/cards.py` | changed | The `/x/{id}` link preview treats a solo campfire as unknown (added during review) |
 | `src/routes/exchanges.py` | changed | Eight routes load the campfire with `load_group` |
 | `src/agent/questionnaire.py`, `src/agent/quiz.py` | changed | `last_step(ex)`: 14 for solo; the gift day is saved by its own step |
 | `src/agent/reuse.py` | changed | `MyCardOut.solo`; reusing a card in a solo campfire finishes it |
@@ -1053,6 +1054,8 @@ Someone who opens a shared Gift Personality card will be able to get their own c
 - /team counts cards made alone on their own row, with team accounts left out.
 
 Edoardo builds every part, so this touches B's quiz files (`quiz.py`, `questionnaire.py`, `reuse.py`) and D's `cards.py` too.
+
+Deploy order: put this PR on live before any build that can make solo campfires runs on app-preview, which shares the live database.
 
 Rolling back: once solo campfires exist on the live app, a revision without this PR would list them on Home as "Just me" and drop the guards. Roll forward instead.
 

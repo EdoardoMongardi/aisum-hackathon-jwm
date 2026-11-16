@@ -4,7 +4,7 @@
 |---|---|
 | Status | Approved by Edoardo, Nov 15, 2026 · server built (PR 1); pages wait for share links (PR 2) |
 | Owner | Edoardo builds every part (no split by workstream), in two PRs off `main` (branch `edoardo/get-my-card`) |
-| Touches | Models, schemas and both stores; `routes/me.py` and `routes/exchanges.py`; the quiz (`agent/quiz.py`, `agent/questionnaire.py`) and `agent/reuse.py`; `team_stats.py` and `/team`; the pages `cardpage.js`, `lib/steps.js`, a new `lib/cardask.js`, `exchange.js`, a new `solo.js`, `reuse.js` and `cardstep.js`; the Chinese words. Shares the card page with the share-links work; see the last section |
+| Touches | Models, schemas and both stores; `routes/me.py`, `routes/exchanges.py` and the link preview in `routes/cards.py`; the quiz (`agent/quiz.py`, `agent/questionnaire.py`) and `agent/reuse.py`; `team_stats.py` and `/team`; the pages `cardpage.js`, `lib/steps.js`, a new `lib/cardask.js`, `exchange.js`, a new `solo.js`, `reuse.js` and `cardstep.js`; the Chinese words. Shares the card page with the share-links work; see the last section |
 
 ## Problem
 
@@ -191,6 +191,10 @@ drawn campfire, and a solo one is never drawn. Emails only go out for drawn camp
      numbers and the row on the team's page) and their tests. Safe alone, because no page
      links to the route yet.
   2. Pages: the card page, the solo screens, the reuse wording and the words.
+- **Deploy order: PR 1 on live first.** `app-preview` uses the live Firestore database. A build
+  there that makes solo campfires (PR 2's phone test, or a call to `/api/me/solo` by hand)
+  puts them in live data. A live app without PR 1 would list them on Home as "Just me",
+  preview their links as invitations, let anyone join and count them on /team.
 - **Effort:** about 1.5 to 2 days. Shipping by Nov 18 catches Thanksgiving and Black Friday
   sharing.
 - **Measuring:** sign-ins on `/team` before and after, and the new solo row. The funnel events
@@ -217,7 +221,8 @@ built. It changes what a shared card leads to, and both changes meet on the card
   `/c/{id}` under "What's your Gift Personality? / Scan and chat with Lofi to find out".
   **Get my card** is what makes that line true: one tap from the scan to the chat.
 - **Merge order: share links first.**
-  - PR 1 (backend) shares no files with share links, so it can go up and merge any time.
+  - PR 1 (backend) shares no code with share links, only a few rows of the code map in
+    `AGENTS.md`, which merge cleanly. So it can go up and merge any time.
   - PR 2 (pages) starts after share links is on `main` and builds on it. Everyone builds on
     `main`, never on someone else's branch.
   - If share links slips, PR 2 can go first. Share links then rebases: it keeps its
