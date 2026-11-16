@@ -13,6 +13,7 @@ from ..errors import Invalid, NotFound, TooLate
 from ..i18n import get_lang
 from ..models import ExchangeDoc, MemberDoc, QuizState
 from ..schemas import MyExchangeOut, SoloIn, SoloOut
+from ..store.base import Store
 from .common import now, solo_id, store
 
 router = APIRouter()
@@ -45,6 +46,17 @@ def solo_exchange(exchange_id: str, user: User, tz: str, t: datetime) -> Exchang
         organizer_first_name=user.first_name, member_count=1, created_at=t, solo=True)
 
 
+def own_solo(st: Store, exchange_id: str, uid: str) -> bool:
+    """True when this person's "just me" campfire is there, False when nothing is at its id yet.
+    Anything else at that id answers like a campfire that doesn't exist."""
+    ex = st.get_exchange(exchange_id)
+    if ex is None:
+        return False
+    if not (ex.solo and ex.organizer_uid == uid):
+        raise NotFound("We couldn't find your card chat. Try again?")
+    return True
+
+
 @router.post("/api/me/solo", response_model=SoloOut)
 def my_solo_campfire(body: SoloIn, request: Request, user: User = Depends(require_user)):
     """Get my card: the caller's own "just me" campfire, made the first time. One per person,
@@ -52,21 +64,19 @@ def my_solo_campfire(body: SoloIn, request: Request, user: User = Depends(requir
     before the gift-day question."""
     st, t = store(request), now(request)
     exchange_id = solo_id(user.uid)
-    ex = st.get_exchange(exchange_id)
-    if ex is not None:
-        if not (ex.solo and ex.organizer_uid == user.uid):
-            raise NotFound("We couldn't find your card chat. Try again?")
+    if own_solo(st, exchange_id, user.uid):
         return SoloOut(exchange_id=exchange_id)
     if not draws_open(t):
         raise TooLate("Corgift wraps up on Dec 3, so new cards are closed. Thanks for playing!")
     if not valid_timezone(body.timezone):
         raise Invalid("We couldn't read your time zone. Reload the page and try again.")
+    solo = solo_exchange(exchange_id, user, body.timezone, t)
     host = MemberDoc(uid=user.uid, first_name=user.first_name, email=user.email, joined_at=t,
                      lang=get_lang(request), quiz=QuizState(version=2))
     try:
-        st.create_exchange(solo_exchange(exchange_id, user, body.timezone, t), host)
+        st.create_exchange(solo, host)
     except Exception:
         # Two taps at once: the other request made it first, and that's the one to open.
-        if st.get_exchange(exchange_id) is None:
+        if not own_solo(st, exchange_id, user.uid):
             raise
     return SoloOut(exchange_id=exchange_id)

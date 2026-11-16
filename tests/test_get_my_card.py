@@ -19,7 +19,7 @@ def code(answer) -> str:
     return answer.json()["error"]["code"]
 
 
-def test_one_solo_campfire_per_person(client):
+def test_one_solo_campfire_per_person(client, store):
     mine = solo(client, "mia")
     assert solo(client, "mia") == mine == solo_id("mia")
     assert solo(client, "ben") != mine
@@ -27,6 +27,37 @@ def test_one_solo_campfire_per_person(client):
     assert view["solo"] is True and view["is_organizer"] is True
     assert [m["first_name"] for m in view["members"]] == ["Mia"]
     assert view["budget"]["mode"] == "classic" and view["me"]["quiz_done"] is False
+    assert store.get_member(mine, "mia").quiz.version == 2     # the 15-step quiz, set by the server
+
+
+def test_two_taps_at_once_open_the_same_campfire(client, store, monkeypatch):
+    real = store.create_exchange
+
+    def other_tap_won(exchange, organizer):
+        real(exchange, organizer)                 # the other request saved it first
+        raise RuntimeError("Document already exists")
+    monkeypatch.setattr(store, "create_exchange", other_tap_won)
+    assert solo(client, "mia") == solo_id("mia")
+    assert [m.uid for m in store.list_members(solo_id("mia"))] == ["mia"]
+
+
+def test_a_failed_create_is_not_hidden(client, store, monkeypatch):
+    def broken(exchange, organizer):
+        raise RuntimeError("Firestore is down")
+    monkeypatch.setattr(store, "create_exchange", broken)
+    try:
+        client.post("/api/me/solo", json=TZ, headers=user_headers("mia"))
+    except RuntimeError as error:
+        assert "Firestore is down" in str(error)
+    else:
+        raise AssertionError("a failed create was answered as a success")
+
+
+def test_someone_elses_campfire_at_your_id_is_not_yours(client, store):
+    from tests.lofi_support import exchange, member   # made some other way, at Mia's id
+    store.create_exchange(exchange(id=solo_id("mia"), organizer_uid="ben"), member("ben"))
+    out = client.post("/api/me/solo", json=TZ, headers=user_headers("mia"))
+    assert out.status_code == 404 and code(out) == "NOT_FOUND"
 
 
 def test_get_my_card_needs_sign_in_and_a_real_time_zone(client):
