@@ -76,17 +76,21 @@ class FirebaseAccounts:
 
 def error_code(error: Exception) -> str:
     """A short code for why a request failed, for the team to look up: the HTTP status and
-    Google's one-word status (HTTP 403 PERMISSION_DENIED), or the kind of error. Never the
+    Google's one-word reason (HTTP 403 PERMISSION_DENIED), or the kind of error. Never the
     error's own words, which can hold addresses or names."""
     answer = getattr(error, "response", None)
     status = getattr(answer, "status_code", None)
     if not status:
         return type(error).__name__
     try:
-        word = str(answer.json()["error"]["status"])
+        body = answer.json()["error"]
     except Exception:
-        word = ""
-    return f"HTTP {status} {word}" if re.fullmatch(r"[A-Z_]{1,40}", word) else f"HTTP {status}"
+        body = {}
+    # Newer replies name the reason in "status". The sign-in list's older format starts its
+    # message with it ("INSUFFICIENT_PERMISSION : ..."); only that first word is kept.
+    words = [str(body.get("status") or ""), str(body.get("message") or "").split(":", 1)[0].strip()]
+    word = next((w for w in words if re.fullmatch(r"[A-Z_]{1,40}", w)), "")
+    return f"HTTP {status} {word}" if word else f"HTTP {status}"
 
 
 def sign_in_problem(error: Exception) -> str:
