@@ -482,10 +482,11 @@ const onSignedIn = lofi(await visit()).signIn[0].props.onSignedIn;
 user = {uid: 'u1'};
 let release;
 makeSolo = () => new Promise((resolve) => { release = resolve; });
-await visit();
+f.reset(); calls.length = 0;
+f.render(CardPage, {id: 'abc'});                  // the sign-in remounts the page: the new one draws first,
 navs.length = 0;
-const carrying = onSignedIn();
-await tick();
+const carrying = onSignedIn();                    // then the old page's callback runs,
+f.flush(); await tick(); await tick();            // then the new page's effects (Preact runs them after paint)
 shown = lofi(f.render(CardPage, {id: 'abc'}));
 assert.equal(shown.ask, 'get');
 assert.equal(shown.progress.busy, true);          // the page that came back shows Lofi getting ready
@@ -518,7 +519,9 @@ assert.equal(lofi(await visit()).progress.error, null);   // leaving the page dr
 // Signing in from your own card: you stay on it, with no second copy in Back.
 meCard = {card: {card_id: 'abc'}};
 navs.length = 0;
+at = '/c/abc/';                                   // the same card, with a trailing slash
 await onSignedIn();
+at = '/c/abc';
 assert.deepEqual(navs, [['/c/abc', true]]);
 
 // Leaving mid-way: the answer that comes late doesn't pull you back, and no other card shows it.
@@ -534,11 +537,13 @@ assert.deepEqual(navs, []);
 makeSolo = async () => { throw new Error('offline'); };
 at = '/c/abc';
 const failing = lofi(await visit('abc')).buttons[0].props.onClick();
-at = '/c/xyz';
+at = '/';
+f.reset();                                        // you leave for Home before it fails
 await failing;
-assert.equal(lofi(await visit('xyz')).progress.error, null);
 at = '/c/abc';
-assert.equal(lofi(await visit('abc')).progress.error, null);   // nor under the card you left
+assert.equal(lofi(await visit('abc')).progress.error, null);   // not under the card you left
+at = '/c/xyz';
+assert.equal(lofi(await visit('xyz')).progress.error, null);   // nor under another
 
 // A tap on one card, then another on a second card: the older answer, late or failed, can't
 // undo the newer one.
