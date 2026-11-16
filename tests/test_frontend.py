@@ -387,6 +387,13 @@ def test_the_shared_card_page_offers_get_my_card():
     assert "<${CardShare} card=${card} quiet=${true} />" in page   # Lofi's button is the ember one
 
 
+def test_a_solo_campfire_ends_on_its_own_screen():
+    assert "solo: () => html`<${SoloView}" in (JS / "pages" / "exchange.js").read_text()
+    end = (JS / "pages" / "solo.js").read_text()
+    assert "Start a gift exchange with this card" in end
+    assert "<${CardShare} card=${mine} quiet=${true} />" in end
+
+
 @needs_node
 def test_who_has_finished():
     members = [

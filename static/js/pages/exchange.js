@@ -4,6 +4,7 @@
 import { html, useCallback, useEffect, useRef, useState } from '../ui.js';
 import { track } from '../components/track.js';
 import { api } from '../api.js';
+import { navigate } from '../router.js';
 import { pickStep } from '../lib/steps.js';
 import { t } from '../lib/i18n.js';
 import { readFlag, useAuth, usePolling, writeFlag } from './hooks.js';
@@ -16,6 +17,7 @@ import { QuizOrReuse } from './reuse.js';
 import { CardView, WaitingView } from './waiting.js';
 import { ObserverView, PileView, RevealView, Scratch } from './drawnight.js';
 import { Recipient } from './recipient.js';
+import { SoloView } from './solo.js';
 
 const POLL_MS = 5000;
 
@@ -116,7 +118,7 @@ export function ExchangePage({ id }) {
   const views = {
     intro: () => html`<${IntroView} ex=${ex} justJoined=${local.justJoined} onEx=${accept}
       onChat=${() => set({ chatting: true })} />`,
-    quiz: () => html`<${QuizOrReuse} ex=${ex} onEx=${accept} onBack=${() => set({ chatting: false })}
+    quiz: () => html`<${QuizOrReuse} ex=${ex} onEx=${accept} onBack=${ex.solo ? () => navigate('/') : () => set({ chatting: false })}
       onDone=${(card) => { set({ cardJustMade: card, chatting: false }); reload().catch(() => {}); }} />`,
     vote: () => html`<${VoteStep} ex=${ex} onBack=${local.changingVote ? () => set({ changingVote: false }) : null}
       onSaved=${(next) => { accept(next); set({ changingVote: false }); }} />`,
@@ -132,6 +134,7 @@ export function ExchangePage({ id }) {
     scratch: () => html`<${Scratch} ex=${ex} onBack=${toFire}
       onDone=${() => { writeFlag(scratchKey); set({ scratched: true }); window.scrollTo(0, 0); }} />`,
     recipient: () => html`<${Recipient} ex=${ex} onEx=${accept} onBack=${toFire} />`,
+    solo: () => html`<${SoloView} ex=${ex} card=${local.cardJustMade} />`,
   };
   return html`<div class="exchange">
     ${error && html`<p class="notice-soft" role="status">${t('Reconnecting…')}</p>`}
