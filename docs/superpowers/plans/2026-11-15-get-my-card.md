@@ -17,7 +17,7 @@
 ### Where, and who for
 
 - Repo folder: `/Users/edoardomongardi/Desktop/AISUM Hackathon/code-get-my-card`, a git worktree of the private repo `EdoardoMongardi/aisum-hackathon-jwm`. All commands run from there unless a step says otherwise.
-- **Don't work in the main `code` folder.** Another session is building share links there on `edoardo/share-links`.
+- **Don't work in the main `code` folder.** Other sessions use it.
 - **Two PRs, one at a time:**
   - **PR 1, the server (Tasks 1 to 6):** on `edoardo/get-my-card`, which already holds the spec and this plan. If `origin/main` moved past `4975e96`, run `git fetch origin && git rebase origin/main` first.
   - **PR 2, the pages (Tasks 7 to 16):** starts only after PR 1 **and** share links are both merged into `main`, on a new branch `edoardo/get-my-card-pages` from the latest `main` (Task 7).
@@ -1088,6 +1088,13 @@ After PR 1, `tests/test_get_my_card.py` has 22 tests and `tests/test_team_stats.
 
 # PR 2: the pages (Tasks 7 to 16)
 
+### Changed before PR 2 started
+
+Share links merged as #88 (10aca11) and PR 1 as #89 (45a208b), both on Nov 15. Every patch below was checked again on that `main`.
+
+- **Task 13, Step 4:** skipped, because share links already added the shared Chinese line. Its check now looks for that exact line; the old one also matched the longer "I'm {persona} 🐾 What's your Gift Personality?".
+- **Task 15:** its patch is redone for the spec's newer top rows. A second step fixes lines that went stale when share links merged: both specs' status and branch lines, the spec's note on what happens if share links slips, and K4 in `docs/PRODUCT.md`.
+
 ### Task 7: Start from a `main` that has PR 1 and share links
 
 - [ ] **Step 1: Check both are on `main`**
@@ -1725,8 +1732,8 @@ PATCH
 
 - [ ] **Step 4 (only if share links isn't on `main`): add the shared line**
 
-Run: `git grep -n "What's your Gift Personality?\": " -- static/js/i18n`
-If it prints nothing, apply this, and tell Edoardo that share links must drop its own copy when it rebases:
+Run: `git grep -n "^  \"What's your Gift Personality?\": " -- static/js/i18n`
+With share links on `main` it prints `static/js/i18n/zh-quiz.js:174`, so skip this step. If it prints nothing, apply this, and tell Edoardo that share links must drop its own copy when it rebases:
 
 ```bash
 git apply <<'PATCH'
@@ -2011,21 +2018,35 @@ git apply <<'PATCH'
 -| Status | Approved by Edoardo, Nov 15, 2026 · server built (PR 1); pages wait for share links (PR 2) |
 +| Status | Approved by Edoardo, Nov 15, 2026 · built: server in PR 1, pages in PR 2 |
  | Owner | Edoardo builds every part (no split by workstream), in two PRs off `main` (branch `edoardo/get-my-card`) |
- | Touches | Models, schemas and both stores; `routes/me.py` and `routes/exchanges.py`; the quiz (`agent/quiz.py`, `agent/questionnaire.py`) and `agent/reuse.py`; `team_stats.py` and `/team`; the pages `cardpage.js`, `lib/steps.js`, a new `lib/cardask.js`, `exchange.js`, a new `solo.js`, `reuse.js` and `cardstep.js`; the Chinese words. Shares the card page with the share-links work; see the last section |
+ | Touches | Models, schemas and both stores; `routes/me.py`, `routes/exchanges.py` and the link preview in `routes/cards.py`; the quiz (`agent/quiz.py`, `agent/questionnaire.py`) and `agent/reuse.py`; `team_stats.py` and `/team`; the pages `cardpage.js`, `lib/steps.js`, a new `lib/cardask.js`, `exchange.js`, a new `solo.js`, `reuse.js` and `cardstep.js`; the Chinese words. Shares the card page with the share-links work; see the last section |
  
 PATCH
 ```
 
-- [ ] **Step 2: One line in the share-links spec.** In `docs/superpowers/specs/2026-11-15-share-links-design.md`, the share bar section still names the card page's old ember button. Replace
+- [ ] **Step 2: Lines that went stale when share links merged.** In the share-links spec: its status, and the card page's ember button. In this spec: its branches, where share links stands, and the plan for share links slipping. In `docs/PRODUCT.md`: K4, which still names the old card page button and the old two ways to share.
 
-```
-  ("Start your own exchange" is that page's ember button), and on the screen after lighting a
-```
-
-with
-
-```
-  (Lofi's Get my card is that page's ember button), and on the screen after lighting a
+```bash
+python3 - <<'PYEOF'
+from pathlib import Path
+def sub(path, old, new):
+    p = Path(path); s = p.read_text()
+    assert s.count(old) == 1, (path, old[:60], s.count(old))
+    p.write_text(s.replace(old, new))
+SL = "docs/superpowers/specs/2026-11-15-share-links-design.md"
+GM = "docs/superpowers/specs/2026-11-15-get-my-card-design.md"
+sub(SL, "· built on `edoardo/share-links`, in review |", "· built, merged as #88 (Nov 15) |")
+sub(SL, '  ("Start your own exchange" is that page\'s ember button), and on the screen after lighting a\n',
+        "  (Lofi's button, such as Get my card, is that page's ember button), and on the screen after lighting a\n")
+sub(GM, "in two PRs off `main` (branch `edoardo/get-my-card`) |",
+        "in two PRs off `main` (`edoardo/get-my-card`, then `edoardo/get-my-card-pages`) |")
+sub(GM, "branch `edoardo/share-links`) is planned and about to be\nbuilt. It changes",
+        "branch `edoardo/share-links`) merged first, as #88. It\nchanges")
+sub(GM, "  - If share links slips, PR 2 can go first. Share links then rebases: it keeps its\n"
+        "    one-line `cardpage.js` change and drops its own copy of the shared Chinese line.\n", "")
+sub("docs/PRODUCT.md",
+    "| K4 | Save as an image (3:4) or share a link; the link opens a public card page with **Start your own exchange** | P0 |",
+    "| K4 | Share it from the share bar (Send link, IG Story, a 3:4 picture, Copy link); the link opens a public card page where Lofi offers **Get my card** | P0 |")
+PYEOF
 ```
 
 - [ ] **Step 3: Commit**
@@ -2061,7 +2082,7 @@ Someone who opens a shared Gift Personality card now sees Lofi ask "What's your 
 - Every new line has Chinese, written the way `docs/i18n.md` asks.
 - The share bar stays quiet on these screens; Lofi's button is the ember one.
 
-Edoardo builds every part, so this touches C's pages too. Share links' files are untouched apart from one line in its spec.
+Edoardo builds every part, so this touches C's pages too. Share links' files are untouched apart from two lines in its spec: its status, and the card page's ember button.
 
 Tested: `scripts/check.sh` (10 new tests), and the local stand-in by browser: signed out, Get my card, the chat, the end screen on a phone and a laptop, Home, See my card, your own card, Chinese. Not tested: a real phone, and real Google sign-in.
 
