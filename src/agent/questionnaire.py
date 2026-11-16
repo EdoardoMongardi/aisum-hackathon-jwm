@@ -189,12 +189,17 @@ PLACEHOLDERS_ZH = {
 }
 
 
+def last_step(ex) -> int:
+    """A "just me" campfire (Get my card) has no gift day, so its quiz ends one step early."""
+    return GIFT_DAY_STEP - 1 if ex.solo else TOTAL
+
+
 def question(step, ex, member, lang=EN):
     zh = lang == ZH
     prompts = PROMPTS_ZH if zh else PROMPTS
     data = dict(
         step=step,
-        total=TOTAL,
+        total=last_step(ex),
         version=VERSION,
         estimated_minutes=5,
         title=(TITLES_ZH if zh else TITLES)[step],

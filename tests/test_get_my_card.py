@@ -5,8 +5,10 @@ import pytest
 
 from src.domain.dates import DRAW_DEADLINE
 from src.routes.common import solo_id
-from tests.fakes import user_headers
-from tests.helpers import create
+from tests.fakes import reply, user_headers
+from tests.helpers import create, join
+from tests.test_profile import GOOD
+from tests.test_questionnaire import FULL
 
 TZ = {"timezone": "America/New_York"}
 
@@ -116,3 +118,34 @@ def test_nobody_can_open_join_or_change_a_solo_campfire(client, method, path, bo
             options["json"] = body
         out = getattr(client, method)(f"/api/exchanges/{mine}{path}", **options)
         assert out.status_code == 404 and code(out) == "NOT_FOUND", (uid, out.text)
+
+
+def answer(client, exchange_id: str, step: int, value=None, uid: str = "mia") -> dict:
+    out = client.post(f"/api/exchanges/{exchange_id}/quiz",
+                      json={"step": step, "answer": value, "version": 2}, headers=user_headers(uid))
+    assert out.status_code == 200, out.text
+    return out.json()
+
+
+def test_the_solo_quiz_ends_before_the_gift_day_with_a_card(client, store, llm):
+    llm.replies = [reply({"question": "Which materials do you enjoy using?"}), reply(GOOD)]
+    mine = solo(client)
+    first = answer(client, mine, 0)
+    assert first["question"]["step"] == 1 and first["question"]["total"] == 14
+    for step in range(1, 15):
+        out = answer(client, mine, step, FULL[step])
+    assert out["question"] is None and out["card"]
+    assert len(llm.calls) == 2      # the follow-up question and the card
+    mia = store.get_member(mine, "mia")
+    assert mia.quiz.done and mia.card_id == out["card"]["card_id"] and mia.personal_date is None
+    assert answer(client, mine, 0)["card"]["card_id"] == mia.card_id
+
+
+def test_a_group_quiz_still_ends_on_the_gift_day(client, store):
+    group = create(client, "org")
+    join(client, group, "mia")
+    assert answer(client, group, 0)["question"]["total"] == 15
+    for step in range(1, 15):
+        assert answer(client, group, step)["question"]["step"] == step + 1
+    out = answer(client, group, 15, "2026-11-19")
+    assert out["card"] and str(store.get_member(group, "mia").personal_date) == "2026-11-19"
