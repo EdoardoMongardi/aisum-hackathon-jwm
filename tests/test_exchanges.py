@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 
 import pytest
 
+from src.domain.dates import DRAW_DEADLINE
 from src.models import CardDoc
 from src.routes.common import ID_ALPHABET
 from src.schemas import PreviewOut, member_ref
@@ -103,10 +104,10 @@ def test_five_new_exchanges_a_day(client, clock):
     create(client)
 
 
-def test_new_exchanges_can_still_start_after_dec_3(client, store, clock):
-    clock.set(datetime(2026, 12, 4, 20, 0, tzinfo=timezone.utc))     # Dec 4, noon PT
-    ex_id = create(client, gift_day="2026-12-20")
-    assert str(store.get_exchange(ex_id).gift_day) == "2026-12-20"
+def test_no_new_exchanges_once_draws_close(client, clock):
+    clock.set(DRAW_DEADLINE)
+    answer = client.post("/api/exchanges", json=create_body(gift_day="2026-12-20"), headers=ORG)
+    assert answer.status_code == 409 and error_code(answer) == "TOO_LATE"
 
 
 def test_preview_is_public_and_shows_only_its_fields(client):

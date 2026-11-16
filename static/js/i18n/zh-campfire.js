@@ -54,12 +54,15 @@ export default {
     '我们聊着聊着，你的蛋就会开始裂开。等大家都聊完，{name} 就会开始抽签，所有的蛋会一起孵化！',
   'Then I hand out the gift tickets. You pick one and scratch it to see your gift budget.': '然后我来发礼物签。你挑一张刮开，就能看到自己的送礼预算。',
   'Then everyone gives the same: ${amount}. Simple and sweet.': '然后大家都送一样的金额：${amount}。简单又贴心。',
+  "After that, I'll help you find something lovely for your mystery friend. Their name stays a secret until Dec 3.":
+    '之后我会帮你给神秘好友挑一份贴心的礼物。ta 的名字会一直保密到12月3日。',
   "After that, I'll help you find something lovely for your mystery friend. Their name stays a secret until a week before the gift day.":
     '之后我会帮你给神秘好友挑一份贴心的礼物。ta 的名字会一直保密到送礼日前一周。',
   "After that, I'll help you find something lovely for your mystery friend. Their name stays a secret until the morning of the gift day.":
     '之后我会帮你给神秘好友挑一份贴心的礼物。ta 的名字会一直保密到送礼日当天早上。',
   'Shall we have our chat now? A few little scenarios, and a few things only you can tell me. About five minutes, no right answers, and you can skip anything you like.':
     '现在就来聊聊吧？几个小场景，再加几件只有你知道的事。大概五分钟，没有标准答案，不想答就跳过。',
+  'until Dec 3': '一直到12月3日',
   'until a week before the gift day': '一直到送礼日前一周',
   'until the morning of the gift day': '一直到送礼日当天早上',
   "No rush! I'll be right here by the fire whenever you're ready for our chat.": '不急不急！我就在篝火边等你，想聊了随时来。',

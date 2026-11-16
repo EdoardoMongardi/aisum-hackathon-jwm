@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 
 import pytest
 
+from src.domain.dates import DRAW_DEADLINE
 from src.schemas import member_ref
 from tests.fakes import user_headers
 from tests.helpers import create, draw, finish_quiz, join, ready_group, vote
@@ -103,10 +104,10 @@ def test_nothing_changes_after_the_draw(client, store):
     assert client.get(f"/api/exchanges/{ex_id}/preview").json()["status"] == "drawn"
 
 
-def test_the_host_can_still_draw_after_dec_3(client, store, clock):
+def test_draws_close_at_the_end_of_dec_2_pt(client, store, clock):
     ex_id = ready_group(client, store, gift_day="2026-12-12")
-    clock.set(datetime(2026, 12, 4, 20, 0, tzinfo=timezone.utc))     # Dec 4, noon PT
-    assert draw(client, ex_id)["status"] == "drawn"
+    clock.set(DRAW_DEADLINE)
+    assert error_code(post_draw(client, ex_id)) == "TOO_LATE"
 
 
 def test_no_draw_once_the_gift_day_came(client, store, clock):

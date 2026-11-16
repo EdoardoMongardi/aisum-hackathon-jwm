@@ -92,7 +92,8 @@ Answers `{"exchange_id": "<id>"}`.
   taps at once can't make two: on Firestore, `create` refuses an id that exists, and the route
   then returns the one the other request made.
 - **No daily limit.** It doesn't use the 5-a-day campfire limit (`MAX_NEW_EXCHANGES_PER_DAY`).
-- **No closing date.** Like the rest of Corgift, it keeps working after Dec 3 (Edoardo, Nov 15).
+- **Closes with the draws.** New solo campfires close on Dec 3 (`TOO_LATE`); an existing one
+  still opens.
 - The host's quiz is created on version 2, the 15-step questionnaire, so a solo campfire never
   runs the older 8-step quiz. (Elsewhere the page opts a new quiz into version 2 at its first
   step; here the server sets it.)

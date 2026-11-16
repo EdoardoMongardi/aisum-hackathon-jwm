@@ -2143,15 +2143,6 @@ Each task was first checked against this plan mechanically: its own blocks, appl
   - The end screen waits on "Loading…" if a finished chat has no card. That needs a failed write between the two.
   - An older card of yours counts as someone else's on the card page. The server doesn't say whose a card is.
 
-### Corgift keeps going after Dec 3 (added to PR 2)
+### The Dec 3 wrap-up stays
 
-On Nov 15 Edoardo decided Corgift should keep working after Dec 3, when the evaluation ends, and asked for it in this PR. So Corgift's own wrap-up is gone:
-
-- New exchanges, Get my card and draws stay open.
-- Names and "your reveal is ready" emails come on their real dates.
-- There's no sealed Dec 3 email and no "last email" line.
-- There's no create-form warning and no Dec 1–3 banner.
-- The host's "Draw by" day no longer stops at Dec 2.
-- Once AISUM's key has stopped, the hourly run has no budget to read, so it says so instead of failing every hour.
-
-What stays is AISUM's: their keys end on Dec 3 at 1:00 PM PT. Then Lofi's gift ideas and questions pause, and his other lines use their fixed versions. Task 13 Step 5's "new cards are closed" message went with the rule, and the browser check's step 1c fails Get my card with a server error instead.
+On Nov 15 Edoardo first asked to drop Corgift's own Dec 3 wrap-up in this PR, then kept it after reading AISUM's rules. The hosting, sign-in and database are for the event and the evaluation period only (section 3), and end-user data may only be used then (section 8). The wrap-up makes sure everyone with a later gift day gets their name and a sealed reveal by email on Dec 3. The removal was undone before this PR opened. Step 1c of the browser check still fails Get my card with a server error, a failure that can happen on any day.

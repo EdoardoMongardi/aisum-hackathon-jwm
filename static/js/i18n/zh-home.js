@@ -78,6 +78,7 @@ export default {
   'Pick a whole-dollar amount from ${min} to ${max}.': '金额请填 ${min} 到 ${max} 之间的整数。',
   'Each top is a whole-dollar amount above the one before it (the floor is ${floor}), up to ${max}.': '每档上限都要填整数，而且要比前一档高（起步价是 ${floor}），最高 ${max}。',
   'Heads up: online orders may not arrive in time.': '提醒一下：网购的礼物可能来不及送到。',
+  'Corgift wraps up Dec 3: draw by Dec 2 so Lofi can pick gifts.': 'Corgift 12月3日收摊：最晚12月2日抽签，Lofi 才来得及帮大家挑礼物。',
 
   // --- the invite, right after lighting it ---
   'Your campfire is lit!': '篝火点燃啦！',

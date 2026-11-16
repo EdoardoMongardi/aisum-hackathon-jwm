@@ -1,4 +1,4 @@
-"""Dates and times: due dates, name reveals, gift-day reveals and AISUM's hackathon dates.
+"""Dates and times: due dates, name reveals, gift-day reveals and the Dec 2/Dec 3 wrap-up.
 
 Gift days and personal dates are plain dates, never times, so a phone in another zone
 never shows a different day. Each exchange stores the organizer's IANA time zone, and
@@ -18,6 +18,8 @@ REVEAL_HOUR = 8               # "the morning of": 8:00 AM in the exchange's zone
 MAILING_LEAD_DAYS = 7         # mailing givers learn the name 7 days before (H4)
 MAX_DAYS_AHEAD = 365          # a gift day at most a year away
 
+DRAW_DEADLINE = datetime(2026, 12, 3, 0, 0, tzinfo=PT)   # draws close at the end of Dec 2 PT
+WRAP_UP_AT = datetime(2026, 12, 3, 8, 0, tzinfo=PT)      # early names and sealed reveal emails
 KEYS_END = datetime(2026, 12, 3, 13, 0, tzinfo=PT)       # AISUM's keys stop: Lofi stops
 SCORE_START = datetime(2026, 11, 8, 13, 0, tzinfo=PT)    # sign-ins count from here to KEYS_END
 
@@ -62,11 +64,12 @@ def name_reveal_at(due: date, style: str, tz: str, drawn_at: datetime,
     """When a giver learns their recipient's name (H4), in UTC.
 
     8:00 AM on the due date (in person) or 7 days before it (mailing), in the exchange's
-    zone, and never before the draw. `early`: when the host revealed every name at once;
-    never later than that.
+    zone. Never before the draw, and never after the Dec 3 wrap-up, when Corgift stops.
+    `early`: when the host revealed every name at once; never later than that.
     """
     day = due - timedelta(days=MAILING_LEAD_DAYS) if style == "mailing" else due
-    at = max(at_local(day, REVEAL_HOUR, tz), drawn_at.astimezone(timezone.utc))
+    at = min(at_local(day, REVEAL_HOUR, tz), WRAP_UP_AT.astimezone(timezone.utc))
+    at = max(at, drawn_at.astimezone(timezone.utc))
     return min(at, early.astimezone(timezone.utc)) if early else at
 
 
@@ -77,3 +80,7 @@ def gift_day_reveal_at(due: date, tz: str) -> datetime:
 
 def reveal_available(due: date, tz: str, now: datetime) -> bool:
     return now >= gift_day_reveal_at(due, tz)
+
+
+def draws_open(now: datetime) -> bool:
+    return now < DRAW_DEADLINE

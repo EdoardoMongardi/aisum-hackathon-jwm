@@ -97,9 +97,9 @@ Owners are assigned at kickoff.
 | `src/i18n.py`, `tests/test_i18n.py` | The caller's language from the `X-Lang` header (English unless `zh`), kept on the member so emails follow it; Chinese dates and `?lang=zh` links. Rules and glossary: `docs/i18n.md` | Edoardo (A) |
 | `static/js/lib/i18n.js`, `static/js/i18n/`, `static/js/pages/langswitch.js`, `docs/i18n.md` | The page in English or Simplified Chinese: which language a visitor sees, `t()` keyed by the English text, the Chinese words (downloaded only for Chinese), the 中文/EN switch, and the rules and glossary every Chinese line follows | Edoardo (A) |
 | `src/domain/draw.py` | Ladder choice, tiers, ticket pile, gift loop | Edoardo (A) |
-| `src/domain/dates.py` | Due dates, name reveal and gift-day reveal times, and when AISUM's keys end | Edoardo (A) |
+| `src/domain/dates.py` | Due dates, name reveal and gift-day reveal times, the Dec 2/Dec 3 wrap-up times | Edoardo (A) |
 | `src/domain/draw_plan.py` | The draw as one atomic plan: rules, ladder, tiers, pile, loop | Edoardo (A) |
-| `src/domain/reveals.py` | Which name-reveal and gift-day emails are due (D sends them) | Edoardo (A) |
+| `src/domain/reveals.py` | Which name-reveal, gift-day and Dec 3 wrap-up emails are due (D sends them) | Edoardo (A) |
 | `src/store/` | `Store` interface; `MemoryStore` (tests, local) and `FirestoreStore` (Cloud Run) | Edoardo (A) |
 | `src/agent/__init__.py`, `src/agent/safety.py`, `src/agent/guard.py` | Lofi package, gift and text safety checks, and protection against duplicate work | B |
 | `src/agent/questionnaire.py`, `tests/test_questionnaire.py` | Version two question copy, strict scale validation, preferences, migration and privacy regressions | B/D |

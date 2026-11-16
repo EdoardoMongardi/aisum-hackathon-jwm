@@ -9,6 +9,7 @@ import { ErrorBoundary, Link, Loading, Screen, Wordmark } from './pages/shared.j
 import { SignInButton } from './pages/signin.js';
 import { NoticeLine } from './pages/notice.js';
 import { OfflineBanner } from './pages/offline.js';
+import { WrapUpBanner } from './pages/wrapup.js';
 import { startLang, t } from './lib/i18n.js';
 
 const FULL_SCREEN = ['landing', 'exchange', 'create'];
@@ -80,6 +81,7 @@ function App() {
   return html`<div class=${bare ? 'page page--bare' : 'page'}>
     ${!bare && html`<${Header} auth=${auth} />`}
     <${OfflineBanner} />
+    <${WrapUpBanner} />
     ${auth.error && html`<p class="error" role="alert">${t(auth.error)}</p>`}
     <main>
       <${ErrorBoundary} key=${path}>

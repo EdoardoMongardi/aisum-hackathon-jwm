@@ -10,7 +10,6 @@ from typing import Callable
 import httpx
 
 from .. import config
-from ..domain.dates import KEYS_END
 from ..models import OutboxDoc
 from .email import DeliveryUncertain, Mail, render
 
@@ -48,8 +47,6 @@ def _team_mail(level: int, percent: float, spent: float, budget: float) -> Mail:
 def check_spend(store, now: datetime, fetch: Callable[[], tuple[float | None, float]],
                 notify: Callable[[Mail], None] | None) -> dict:
     """A failed gateway lookup leaves runtime and outbox state unchanged."""
-    if now >= KEYS_END:               # AISUM's key has stopped: nothing can spend, nothing to read
-        return {"checked": True, "percent": None}
     try:
         budget, spent = fetch()
     except Exception as e:            # network or gateway trouble: try again next hour

@@ -1,10 +1,9 @@
 """Get my card: someone who opens a shared card can get their own, in a hidden one-person
 "just me" campfire, and bring it to a real exchange later. Nobody can preview, join, vote in,
 edit or draw a solo campfire, and it stays off Home's list."""
-from datetime import datetime, timezone
-
 import pytest
 
+from src.domain.dates import DRAW_DEADLINE
 from src.routes.common import solo_id
 from tests.fakes import reply, user_headers
 from tests.helpers import create, finish_quiz, join
@@ -77,11 +76,12 @@ def test_get_my_card_is_outside_the_daily_campfire_limit(client):
     assert solo(client, "mia") == solo_id("mia")
 
 
-def test_get_my_card_still_works_after_dec_3(client, clock):
+def test_new_solo_campfires_close_with_the_draws_but_yours_still_opens(client, clock):
     mine = solo(client, "mia")
-    clock.set(datetime(2026, 12, 4, 20, 0, tzinfo=timezone.utc))     # Dec 4, noon PT
+    clock.set(DRAW_DEADLINE)
     assert solo(client, "mia") == mine
-    assert solo(client, "ben") == solo_id("ben")                     # a new one opens too
+    late = client.post("/api/me/solo", json=TZ, headers=user_headers("ben"))
+    assert late.status_code == 409 and code(late) == "TOO_LATE"
 
 
 def test_home_leaves_the_solo_campfire_out(client):

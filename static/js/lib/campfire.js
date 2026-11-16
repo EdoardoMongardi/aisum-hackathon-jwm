@@ -100,15 +100,16 @@ export function stillGoing(ex) {
 }
 
 // When a giver learns the name (A3): the morning of the gift day in person, a week before
-// when mailing.
-const revealWhen = (ex) => (ex.style === 'mailing' ? 'mailing' : 'in_person');
-const REVEAL_WORDS = { mailing: 'until a week before the gift day',
+// when mailing, and Dec 3 at the latest, when Corgift wraps up.
+const revealWhen = (ex) => (ex.gift_day > '2026-12-03' ? 'late' : ex.style === 'mailing' ? 'mailing' : 'in_person');
+const REVEAL_WORDS = { late: 'until Dec 3', mailing: 'until a week before the gift day',
   in_person: 'until the morning of the gift day' };
 export const nameRevealWords = (ex) => t(REVEAL_WORDS[revealWhen(ex)]);
 
 // Lofi's welcome, one line per tap of Next, and his expression for each line.
 export const INTRO_FACES = ['wave', 'talk', 'bow', 'talk2', 'joy', 'talk'];
 const SECRET = {
+  late: "After that, I'll help you find something lovely for your mystery friend. Their name stays a secret until Dec 3.",
   mailing: "After that, I'll help you find something lovely for your mystery friend. Their name stays a secret "
     + 'until a week before the gift day.',
   in_person: "After that, I'll help you find something lovely for your mystery friend. Their name stays a secret "

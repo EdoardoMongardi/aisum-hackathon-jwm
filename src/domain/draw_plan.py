@@ -12,7 +12,7 @@ from ..errors import (ExchangeDrawn, NotEveryoneFinished, NotOrganizer, TooFewPa
                       TooLate)
 from ..models import ExchangeDoc, MemberDoc, TicketDoc, TierView
 from ..store.base import DrawResult
-from .dates import local_today
+from .dates import draws_open, local_today
 from .draw import (MAX_PARTICIPANTS, MIN_PARTICIPANTS, assign_loop, build_pile, build_tiers,
                    choose_ladder)
 
@@ -29,6 +29,8 @@ def plan_draw(ex: ExchangeDoc, members: list[MemberDoc], caller_uid: str, now: d
         raise NotOrganizer("Only the organizer can start the draw.")
     if ex.status == "drawn":
         raise ExchangeDrawn("The draw already happened.")
+    if not draws_open(now):
+        raise TooLate("Draws closed at the end of Dec 2, when Corgift wrapped up.")
     today = local_today(ex.timezone, now)
     if ex.gift_day <= today:
         raise TooLate("The gift day has already come. Start a new exchange with a later date.")

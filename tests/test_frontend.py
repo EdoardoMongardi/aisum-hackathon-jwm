@@ -259,11 +259,12 @@ def test_create_body_fits_the_api_model():
 @needs_node
 def test_create_warnings():
     mailing_soon = {**FORM, "style": "mailing", "gift_day": "2026-11-13"}
-    after_dec_3 = {**FORM, "gift_day": "2026-12-12"}
+    after_wrap_up = {**FORM, "gift_day": "2026-12-12"}
     got = run_js("lib/forms.js", f"[m.createWarnings({json.dumps(mailing_soon)}, '2026-11-07'), "
-                 f"m.createWarnings({json.dumps(after_dec_3)}, '2026-11-07'), "
+                 f"m.createWarnings({json.dumps(after_wrap_up)}, '2026-11-07'), "
                  f"m.createWarnings({json.dumps(FORM)}, '2026-11-01')]")
-    assert got == [["Heads up: online orders may not arrive in time."], [], []]
+    assert got == [["Heads up: online orders may not arrive in time."],
+                   ["Corgift wraps up Dec 3: draw by Dec 2 so Lofi can pick gifts."], []]
 
 
 @needs_node
@@ -618,7 +619,8 @@ def test_get_my_card_reads_in_chinese():
 
 @needs_node
 def test_get_my_card_server_messages_read_in_chinese():
-    lines = ["We couldn't find your card chat. Try again?"]
+    lines = ["Corgift wraps up on Dec 3, so new cards are closed. Thanks for playing!",
+             "We couldn't find your card chat. Try again?"]
     assert all(line in (ROOT / "src" / "routes" / "me.py").read_text() for line in lines)
     missing = run_js("i18n/zh.js", f"{json.dumps(lines)}.filter((k) => typeof m.default[k] !== 'string')")
     assert missing == []
@@ -644,10 +646,9 @@ def test_invite_and_draw_by():
     ex = {"name": "4th Floor", "occasion_label": "Singles' Day (11/11)", "gift_day": "2026-12-12", "style": "mailing"}
     got = run_js("lib/text.js", f"(() => {{ const ex = {json.dumps(ex)}; return [m.inviteText(ex, 'https://x.test/x/abc'), "
                  "m.drawByDay(ex), m.drawByDay({...ex, gift_day: '2026-11-11', style: 'in_person'}), "
-                 "m.drawByDay({...ex, gift_day: '2026-12-25', style: 'in_person'}), m.drawByDay({...ex, gift_day: '2026-12-25'}), "
                  "m.budgetLine({mode: 'lucky', floor: 20}), m.budgetLine({mode: 'classic', classic_amount: 30})]; })()")
     assert "https://x.test/x/abc" in got[0] and "Safari or Chrome" in got[0] and "Sat, Dec 12" in got[0]
-    assert got[1:] == ["2026-12-02", "2026-11-08", "2026-12-22", "2026-12-15",
+    assert got[1:] == ["2026-12-02", "2026-11-08",
                        "The smallest budget is $20. You'll vote privately on how wild it can get.",
                        "Everyone gives $30."]
 
@@ -739,6 +740,15 @@ def test_reminder_names_nobody():
     got = run_js("lib/reminder.js", f"[m.reminderText({ex}, 'https://x.test/x/abc', 2), m.reminderText({ex}, 'L', 0)]")
     assert "2 of us still need" in got[0] and got[0].endswith("https://x.test/x/abc")
     assert got[1].startswith("🐾 Everyone's in")
+
+
+
+# --- wrap-up banner (C14) ----------------------------------------------------------------------
+
+@needs_node
+def test_wrap_up_banner_dates():
+    got = run_js("lib/wrapup.js", "['2026-11-30', '2026-12-01', '2026-12-03', '2026-12-04'].map((d) => m.wrapUpNotice(d))")
+    assert got == [None, "Corgift wraps up Dec 3: draw by Dec 2.", "Corgift wraps up Dec 3: draw by Dec 2.", None]
 
 
 
@@ -908,7 +918,7 @@ def test_lofi_welcome_matches_the_exchange():
     assert "Mia starts the draw" in member_lines[2] and "gift tickets" in member_lines[3]
     assert "until the morning of the gift day" in member_lines[4]
     assert "you start the draw" in host_lines[2] and "a week before the gift day" in host_lines[4]
-    assert "$30" in classic_lines[3] and "until the morning of the gift day" in classic_lines[4]
+    assert "$30" in classic_lines[3] and "until Dec 3" in classic_lines[4]
 
 
 @needs_node
