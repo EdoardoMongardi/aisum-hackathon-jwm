@@ -104,6 +104,18 @@ def test_pages_stay_small():
         assert len(f.read_text().splitlines()) <= 200, f"{f.name}: split it into smaller files"
 
 
+def test_shares_send_a_link_or_a_picture_never_text():
+    """WeChat refuses shared text, and apps keep only one part of a picture sent with text, so
+    the share menu only ever gets a link alone or a picture alone (lib/clipboard.js)."""
+    calls = []
+    for f in js_files():
+        if "vendor" in f.parts:
+            continue
+        for m in re.finditer(r"navigator\.share\(([^)]*)\)", f.read_text()):
+            calls.append((f.relative_to(JS).as_posix(), " ".join(m.group(1).split())))
+    assert sorted(calls) == [("lib/clipboard.js", "{ files: [file] }"), ("lib/clipboard.js", "{ url }")]
+
+
 # --- in-app browsers (A3) -----------------------------------------------------------------
 
 IN_APP = {

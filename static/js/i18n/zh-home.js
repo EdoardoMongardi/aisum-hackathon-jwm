@@ -87,4 +87,19 @@ export default {
   'Just the link:': '只要链接的话：',
   'Next: join in yourself': '下一步：你也加入吧',
   'Go to your campfire': '去你的篝火',
+  // the invite's share bar and picture (invite.js, InviteShare.js, inviteImage.js)
+  "Yay, the fire's going! Send the link to your group chat, or post the picture. Its QR code opens the campfire.":
+    '耶，火生起来啦！把链接发到群里，或者发张图片，扫图上的二维码就能来篝火边。',
+  'Copy the full invite message': '复制完整的邀请文字',
+  'Invite message copied.': '邀请文字已复制。',
+  '{host} invites you to': '{host}邀请你加入',
+  'A friend': '朋友',
+  'Gift day {day}': '送礼日 {day}',
+  'From ${floor}': '预算 ${floor} 起',
+  '${amount} each': '每人 ${amount}',
+  'Be the first by the fire': '第一个位置留给你',
+  '{n} friend by the fire': '篝火边已有 {n} 位朋友',
+  '{n} friends by the fire': '篝火边已有 {n} 位朋友',
+  'Scan to join the campfire': '扫码加入篝火',
+  'Lofi runs the gift swap': '礼物交换，Lofi 来张罗',
 };

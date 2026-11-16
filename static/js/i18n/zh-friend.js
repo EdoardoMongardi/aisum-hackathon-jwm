@@ -165,4 +165,8 @@ export default {
   'This photo type does not work here. Pick a JPEG or PNG, or skip the photo.': '这种格式的照片用不了。换一张 JPEG 或 PNG，或者不加照片。',
   'This browser could not read the photo': '这个浏览器读不了这张照片。',
   'We could not read that photo. Try another, or skip it.': '这张照片读不出来。换一张，或者不加照片。',
+  // the reveal picture (RevealComposer.js)
+  '{name} was my giver': '送我礼物的是{name}',
+  'Start your own gift exchange': '你也来办一场礼物交换',
+  'Scan to light a campfire with Lofi': '扫码，和 Lofi 一起点燃篝火',
 };

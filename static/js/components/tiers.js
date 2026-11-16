@@ -13,6 +13,12 @@ export function tierLabel(tier) {
   return t ? `${t.emoji} ${tierName(tier, t.name)}` : '';
 }
 
+// The tier's name without its emoji, in the page's language ("Silver Corgi", 银柯基).
+export function tierText(tier) {
+  const x = TIERS[tier];
+  return x ? tierName(tier, x.name) : '';
+}
+
 export function money(n) {
   if (n === null || n === undefined || Number.isNaN(Number(n))) return '';
   const v = Number(n);

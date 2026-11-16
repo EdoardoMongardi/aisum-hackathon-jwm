@@ -31,6 +31,7 @@ export function fixture() {
     measureText: value=>({width:Array.from(String(value)).length*10}),
     fillText: value=>text.push(value),
     createLinearGradient: ()=>({addColorStop(){}}),
+    createRadialGradient: ()=>({addColorStop(){}}),
   }, {get:(target,key)=>target[key] || (()=>{})});
   const document = {
     fonts:{load:async()=>[]},
@@ -63,15 +64,19 @@ export function fixture() {
     },{context,identifier:key});
     cache.set(key,module); return module;
   }
+  // One module per file, made once. Node links the imports itself (with the same linker), so
+  // two modules importing the same file never race to link it twice.
+  function source(absolute) {
+    if(!cache.has(absolute)) cache.set(absolute,readFile(absolute,'utf8')
+      .then(text=>new vm.SourceTextModule(text,{context,identifier:absolute})));
+    return cache.get(absolute);
+  }
   async function load(filename, overrides={}) {
-    const absolute=path.resolve(filename);
-    if(cache.has(absolute)) return cache.get(absolute);
-    const module=new vm.SourceTextModule(await readFile(absolute,'utf8'),{context,identifier:absolute});
-    cache.set(absolute,module);
-    await module.link(async(specifier,parent)=>{
+    const module=await source(path.resolve(filename));
+    if(module.status==='unlinked') await module.link(async(specifier,parent)=>{
       if(specifier==='../ui.js') return synthetic('ui',ui);
       if(overrides[specifier]) return synthetic(specifier,overrides[specifier]);
-      return load(path.resolve(path.dirname(parent.identifier),specifier),overrides);
+      return source(path.resolve(path.dirname(parent.identifier),specifier));
     });
     return module;
   }

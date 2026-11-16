@@ -124,7 +124,7 @@ Owners are assigned at kickoff.
 | `src/routes/agent.py`, `tests/test_agent_routes.py` | Lofi's signed-in quiz, card reuse, gift-round, question, and favorites endpoints and route tests | B |
 | `src/routes/cards.py` | Public card data, the card share page, and the link previews (Open Graph and X tags, English or Chinese with `?lang=zh`) for `/`, invites and cards | D |
 | `scripts/make_link_previews.py`, `static/img/og/`, `static/img/icons/` | Link-preview pictures (1200×630, English and Chinese) and app icons, drawn with Playwright | D |
-| `static/js/components/cardImage.js`, `canvasKit.js`, `brand.js`, `CardShare.js`, `ShareButton.js` | D3 browser-only image rendering and sharing; integrated through the shared component barrel | D |
+| `static/js/components/ShareBar.js`, `CardShare.js`, `InviteShare.js`, `ShareButton.js`, `cardImage.js`, `inviteImage.js`, `shareArt.js`, `qr.js`, `canvasKit.js`, `brand.js`, `static/js/vendor/` (uqr 0.1.3, MIT), `tests/share_behavior.mjs` | Sharing: the share bar for cards and invites (Send link, IG Story, Picture, Copy link; the share menu only ever gets a link alone or a picture alone), the reveal's Share button, and the share pictures drawn in the browser, each with a QR code to its link | D |
 | `static/index.html`, `static/css/layout.css` | Mobile app shell, first-paint notice and page layout | C |
 | `static/js/ui.js`, `static/js/router.js`, `static/js/app.js` | Shared Preact import, routing and lazy page loading | C |
 | `static/js/auth.js`, `static/js/inapp.js`, `static/js/api.js` | Google sign-in, in-app browser guard and authenticated requests/streams | C |
