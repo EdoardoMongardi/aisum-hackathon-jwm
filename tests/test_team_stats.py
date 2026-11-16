@@ -1,6 +1,7 @@
 """The team's stats page: only team accounts get in, the team is left out of every number,
 nothing names anyone, and a broken sign-in list or budget lookup leaves the rest working."""
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from types import SimpleNamespace
 
 import httpx
@@ -155,6 +156,64 @@ def test_a_missing_sign_in_list_still_shows_the_rest(client, store, live, team, 
     data = stats(client)
     assert data["signins"]["available"] is False and says in data["signins"]["problem"]
     assert data["signins"]["counted"] == [] and data["campfires"]["outside"] == 2
+
+
+class Answer:
+    """A failed reply from the sign-in list, as requests hands it over."""
+    def __init__(self, status, body=None):
+        self.status_code, self.body = status, body
+
+    def json(self):
+        if self.body is None:
+            raise ValueError("not JSON")
+        return self.body
+
+
+@pytest.mark.parametrize("error, shows", [
+    (requests.HTTPError(response=Answer(403, {"error": {"status": "PERMISSION_DENIED",
+                                                         "message": "caller x@y.com lacks it"}})),
+     "(HTTP 403 PERMISSION_DENIED)"),
+    (requests.HTTPError(response=Answer(400, {"error": {"status": "INVALID_ARGUMENT"}})), "(HTTP 400 INVALID_ARGUMENT)"),
+    (requests.HTTPError(response=Answer(502)), "(HTTP 502)"),
+    (requests.HTTPError(response=Answer(400, {"error": {"status": "see x@y.com"}})), "(HTTP 400)"),
+    (requests.ConnectionError("down at 10.0.0.1"), "(ConnectionError)"),
+])
+def test_a_missing_sign_in_list_says_why_without_its_own_words(client, store, live, team, error, shows):
+    # The team needs the code to fix it; the error's own words can hold addresses or names.
+    def broken():
+        raise error
+    live.accounts = broken
+    problem = stats(client)["signins"]["problem"]
+    assert shows in problem
+    assert "x@y.com" not in problem and "10.0.0.1" not in problem and "lacks" not in problem
+
+
+def iso(t: datetime) -> str:
+    return t.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def test_while_the_sign_in_list_is_down_the_top_number_counts_cards_made_alone(client, store, clock, live, team):
+    """Until the sign-in list loads, the top number counts everyone outside the team who used
+    Corgift: joined a campfire, or got their card alone. Each person once, from their first time."""
+    campfires_with_outside_people(client, store)     # amy, ben and cal join campfires at START
+
+    def broken():
+        raise requests.ConnectionError("down")
+    live.accounts = broken
+    clock.set(START + timedelta(hours=1))
+    alone = {"timezone": "America/New_York"}
+    client.post("/api/me/solo", json=alone, headers=user_headers("zoe"))   # zoe: only a card alone
+    client.post("/api/me/solo", json=alone, headers=user_headers("amy"))   # amy: both, counted once
+    client.post("/api/me/solo", json=alone, headers=user_headers("org"))   # the team: never
+    data = stats(client)
+    assert data["people"]["joined"] == [iso(START)] * 3
+    assert data["people"]["used"] == [iso(START)] * 3 + [iso(START + timedelta(hours=1))]
+
+
+def test_the_team_page_falls_back_to_everyone_who_used_corgift():
+    page = (Path(__file__).resolve().parents[1] / "static" / "js" / "team" / "main.js").read_text()
+    assert "perDay(data.people.used, days, today)" in page
+    assert "People who used Corgift" in page
 
 
 def test_a_failed_budget_lookup_leaves_the_budget_empty(app, store, live, team):

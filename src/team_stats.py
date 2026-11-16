@@ -5,6 +5,7 @@ never names or emails, and leaves the team's own accounts out of every number.
 from __future__ import annotations
 
 import logging
+import re
 import time
 from collections import Counter, defaultdict
 from dataclasses import dataclass
@@ -73,15 +74,31 @@ class FirebaseAccounts:
                     return accounts
 
 
+def error_code(error: Exception) -> str:
+    """A short code for why a request failed, for the team to look up: the HTTP status and
+    Google's one-word status (HTTP 403 PERMISSION_DENIED), or the kind of error. Never the
+    error's own words, which can hold addresses or names."""
+    answer = getattr(error, "response", None)
+    status = getattr(answer, "status_code", None)
+    if not status:
+        return type(error).__name__
+    try:
+        word = str(answer.json()["error"]["status"])
+    except Exception:
+        word = ""
+    return f"HTTP {status} {word}" if re.fullmatch(r"[A-Z_]{1,40}", word) else f"HTTP {status}"
+
+
 def sign_in_problem(error: Exception) -> str:
-    """Why the sign-in list didn't load, in plain words. Never the error's own text."""
+    """Why the sign-in list didn't load, in plain words and a code."""
     if isinstance(error, DefaultCredentialsError):
         return "This server has no Google identity to read the sign-in list (normal on a laptop)."
+    code = error_code(error)
     status = getattr(getattr(error, "response", None), "status_code", None)
     if status in (401, 403):
-        return ("This server isn't allowed to read the sign-in list. Its service account needs "
-                "Firebase Authentication read access.")
-    return "The sign-in list didn't load. The page tries again within a minute."
+        return (f"This server isn't allowed to read the sign-in list ({code}). Its service account "
+                "needs Firebase Authentication read access.")
+    return f"The sign-in list didn't load ({code}). The page tries again within a minute."
 
 
 def counted_at(account: Account) -> datetime | None:
@@ -125,6 +142,11 @@ def build_stats(*, now: datetime, team: frozenset[str], exchanges: list[Exchange
         person["joined"] = min(person["joined"], m.joined_at)
         for step in FUNNEL:
             person[step] = person.get(step, False) or getattr(m, step)
+    # Everyone outside the team who used Corgift: joined a campfire, or got their card alone.
+    # The top number falls back to this while the sign-in list doesn't load.
+    used = {uid: person["joined"] for uid, person in people.items()}
+    for s in solos:
+        used[s.uid] = min(used.get(s.uid, s.joined_at), s.joined_at)
     funnel = [{"step": "joined", "count": len(people)}] + [
         {"step": step, "count": sum(1 for p in people.values() if p[step])} for step in FUNNEL]
 
@@ -168,6 +190,7 @@ def build_stats(*, now: datetime, team: frozenset[str], exchanges: list[Exchange
             "team_accounts": len(team),
             "signins": signins,
             "people": {"joined": sorted(_iso(p["joined"]) for p in people.values()),
+                       "used": sorted(_iso(t) for t in used.values()),
                        "funnel": funnel},
             "campfires": campfires,
             "solo": solo,
@@ -181,7 +204,7 @@ def collect(state) -> dict:
         accounts, problem = state.accounts(), None
     except Exception as error:
         accounts, problem = None, sign_in_problem(error)
-        log.warning("sign-in list unreadable: %s", type(error).__name__)
+        log.warning("sign-in list unreadable: %s", error_code(error))
     try:
         budget, spent = state.spend()
     except Exception as error:      # network or gateway trouble: show the rest

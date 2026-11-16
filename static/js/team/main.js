@@ -68,47 +68,49 @@ function Hero({ main, signins, teamAccounts }) {
   const latest = main[main.length - 1] || { total: 0, added: 0 };
   const week = main.slice(-7).reduce((sum, day) => sum + day.added, 0);
   return html`<section class="card">
-    <p class="label">${signins.available ? 'Sign-ins that count (our estimate)' : 'People in campfires'}</p>
+    <p class="label">${signins.available ? 'Sign-ins that count (our estimate)' : 'People who used Corgift'}</p>
     <p class="hero-value">${count(latest.total)}</p>
     <p class="delta">+${count(latest.added)} today · +${count(week)} in the last 7 days</p>
     <p class="muted">${signins.available
       ? `Google accounts outside the team that signed in during the window. ${teamAccounts} team accounts are left out. AISUM's official count can differ.`
-      : `${signins.problem} Until it loads, this counts people outside the team who joined a campfire.`}</p>
+      : `${signins.problem} Until it loads, this counts people outside the team who joined a campfire or got their card alone.`}</p>
   </section>`;
 }
 
-function DayTable({ days, signed, joined }) {
-  const signedByDay = new Map((signed || []).map((row) => [row.day, row]));
+// main: the top number's days (sign-ins, or people who used Corgift while the sign-in list is down).
+function DayTable({ days, main, signed, joined }) {
+  const mainByDay = new Map(main.map((row) => [row.day, row]));
   return html`<div class="table-wrap"><table class="table">
-    <thead><tr><th>Day</th>${signed && html`<th>New sign-ins</th><th>Sign-ins</th>`}<th>New in campfires</th><th>In campfires</th></tr></thead>
+    <thead><tr><th>Day</th>${signed ? html`<th>New sign-ins</th><th>Sign-ins</th>` : html`<th>New people</th><th>People</th>`}<th>New in campfires</th><th>In campfires</th></tr></thead>
     <tbody>${joined.slice().reverse().map((row) => html`<tr key=${row.day}>
       <td>${formatDay(row.day)}</td>
-      ${signed && html`<td>${count(signedByDay.get(row.day)?.added)}</td><td>${count(signedByDay.get(row.day)?.total)}</td>`}
+      <td>${count(mainByDay.get(row.day)?.added)}</td><td>${count(mainByDay.get(row.day)?.total)}</td>
       <td>${count(row.added)}</td><td>${count(row.total)}</td>
     </tr>`)}</tbody>
   </table></div>${days.length === 0 && html`<p class="muted">The window hasn't started.</p>`}`;
 }
 
-function OverTime({ days, signed, joined }) {
+function OverTime({ days, signed, used, joined }) {
   const [table, setTable] = useState(false);
   const points = (rows) => rows.map((row, i) => ({ x: i, y: row.total, note: `+${count(row.added)} that day` }));
-  const series = [signed && { label: 'Signed in', color: SIGNED, points: points(signed) },
-    { label: 'Joined a campfire', color: JOINED, points: points(joined) }].filter(Boolean);
-  const main = signed || joined;
+  const series = [signed ? { label: 'Signed in', color: SIGNED, points: points(signed) }
+    : { label: 'Used Corgift', color: SIGNED, points: points(used) },
+    { label: 'Joined a campfire', color: JOINED, points: points(joined) }];
+  const main = signed || used;
   const xTicks = days.map((day, i) => ({ x: i, label: monthDay(day) }))
     .filter((t) => t.x === days.length - 1 || (t.x % 7 === 0 && days.length - 1 - t.x >= 3));
   const daily = days.map((day, i) => ({ key: day, label: monthDay(day), value: main[i]?.added || 0,
-    tip: formatDay(day), unit: signed ? 'new sign-ins' : 'new people in campfires', future: i >= main.length }));
+    tip: formatDay(day), unit: signed ? 'new sign-ins' : 'new people', future: i >= main.length }));
   return html`<section class="card span-8">
     <div class="card-head"><h2>Over the window</h2>
       <button class="link" onClick=${() => setTable(!table)}>${table ? 'Show the chart' : 'Show a table'}</button></div>
-    ${table ? html`<${DayTable} days=${days} signed=${signed} joined=${joined} />` : html`
+    ${table ? html`<${DayTable} days=${days} main=${main} signed=${signed} joined=${joined} />` : html`
       ${series.length > 1 && html`<ul class="legend">${series.map((s) => html`<li key=${s.label}><i class="legend-key" style=${{ background: s.color }}></i>${s.label}</li>`)}</ul>`}
       <${LineChart} series=${series} domain=${[-0.5, days.length - 0.5]} xTicks=${xTicks}
         title=${(x) => formatDay(days[x])} label="People outside the team over the scoring window" />
       <h3>New each day</h3>
-      <${Columns} items=${daily} color=${signed ? SIGNED : JOINED} right=${52} height=${130}
-        label=${signed ? 'New sign-ins each day' : 'New people in campfires each day'} />`}
+      <${Columns} items=${daily} color=${SIGNED} right=${52} height=${130}
+        label=${signed ? 'New sign-ins each day' : 'New people each day'} />`}
   </section>`;
 }
 
@@ -176,6 +178,7 @@ function Dashboard({ data, error, loading, user }) {
   const today = todayISO();
   const signed = data.signins.available ? perDay(data.signins.counted, days, today) : null;
   const joined = perDay(data.people.joined, days, today);
+  const used = perDay(data.people.used, days, today);   // the top number while the sign-in list is down
   const left = daysLeft(data.window.end);
   const fires = data.campfires;
   return html`<header class="team-head">
@@ -185,7 +188,7 @@ function Dashboard({ data, error, loading, user }) {
     ${error && html`<p class="banner">Couldn't refresh: ${error.message} Showing the last numbers.</p>`}
     <div class=${`team-grid${loading ? ' is-loading' : ''}`}>
       <div class="stack span-4">
-        <${Hero} main=${signed || joined} signins=${data.signins} teamAccounts=${data.team_accounts} />
+        <${Hero} main=${signed || used} signins=${data.signins} teamAccounts=${data.team_accounts} />
         <div class="tiles">
           <${Tile} label="Days left" value=${count(left)}
             note=${`Closes ${at(data.window.end, { month: 'short', day: 'numeric', hour: 'numeric', timeZone: 'America/Los_Angeles' })} PT`} />
@@ -196,7 +199,7 @@ function Dashboard({ data, error, loading, user }) {
             note=${`${count(data.solo.started)} started · ${count(data.solo.then_campfire)} then joined a campfire`} />
         </div>
       </div>
-      <${OverTime} days=${days} signed=${signed} joined=${joined} />
+      <${OverTime} days=${days} signed=${signed} used=${used} joined=${joined} />
       <${Funnel} funnel=${data.people.funnel} signedTotal=${signed ? (signed[signed.length - 1]?.total || 0) : null} />
       <${Budget} llm=${data.llm} end=${data.window.end} />
       <${Campfires} campfires=${fires} meta=${meta} />
