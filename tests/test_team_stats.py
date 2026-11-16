@@ -176,6 +176,14 @@ class Answer:
     (requests.HTTPError(response=Answer(400, {"error": {"status": "INVALID_ARGUMENT"}})), "(HTTP 400 INVALID_ARGUMENT)"),
     (requests.HTTPError(response=Answer(502)), "(HTTP 502)"),
     (requests.HTTPError(response=Answer(400, {"error": {"status": "see x@y.com"}})), "(HTTP 400)"),
+    # The sign-in list's older error format: the word starts its message, then free text.
+    (requests.HTTPError(response=Answer(400, {"error": {"code": 400, "message": "INSUFFICIENT_PERMISSION : "
+        "Credential implementation x@y.com lacks it", "errors": [{"reason": "invalid"}]}})),
+     "(HTTP 400 INSUFFICIENT_PERMISSION)"),
+    (requests.HTTPError(response=Answer(400, {"error": {"code": 400, "message": "CONFIGURATION_NOT_FOUND"}})),
+     "(HTTP 400 CONFIGURATION_NOT_FOUND)"),
+    (requests.HTTPError(response=Answer(400, {"error": {"code": 400, "message": "Bad request for x@y.com"}})),
+     "(HTTP 400)"),
     (requests.ConnectionError("down at 10.0.0.1"), "(ConnectionError)"),
 ])
 def test_a_missing_sign_in_list_says_why_without_its_own_words(client, store, live, team, error, shows):
