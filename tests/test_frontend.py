@@ -379,6 +379,13 @@ def test_get_my_card_opens_your_card_or_your_chat():
                     ["post", "/api/me/solo", {"timezone": "Asia/Shanghai"}]]]
 
 
+def test_the_shared_card_page_offers_get_my_card():
+    page = (JS / "pages" / "cardpage.js").read_text()
+    assert "cardAsk(" in page and "myCardPath(" in page
+    assert 'label="Get my card"' in page           # signed out: Google sign-in, then the chat
+    assert "<${CardShare} card=${card} quiet=${true} />" in page   # Lofi's button is the ember one
+
+
 @needs_node
 def test_who_has_finished():
     members = [
