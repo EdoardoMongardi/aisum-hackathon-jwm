@@ -12,6 +12,15 @@ function toDay(ms) {
   return new Date(ms).toISOString().slice(0, 10);
 }
 
+// This browser's time zone, for a new campfire or Get my card. Los Angeles when it can't tell.
+export function timeZone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Los_Angeles';
+  } catch {
+    return 'America/Los_Angeles';
+  }
+}
+
 export function todayISO(now = new Date()) {
   const pad = (n) => String(n).padStart(2, '0');
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;

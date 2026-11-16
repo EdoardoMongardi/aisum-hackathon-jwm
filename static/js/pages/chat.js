@@ -68,7 +68,8 @@ export function ChatShell({ ex, step = 0, total = 0, label = '', left = '', onBa
     </div>`}
     <div class="lc-side">
       <div class="chat-top">
-        ${onBack && html`<button type="button" class="icon-btn" aria-label=${t('Back to the campfire')} onClick=${onBack}><${BackIcon} /></button>`}
+        ${onBack && html`<button type="button" class="icon-btn" aria-label=${ex && ex.solo ? t('My campfires') : t('Back to the campfire')}
+          onClick=${onBack}><${BackIcon} /></button>`}
         <${Progress} step=${step} total=${total} label=${label} left=${left} />
         <${SoundButton} />
       </div>

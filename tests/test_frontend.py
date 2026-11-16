@@ -335,6 +335,12 @@ STEPS = [
     ("classic skips tickets", exchange(status="drawn", ladder="classic", in_draw=True, amount=20), SEEN, "recipient"),
     ("the back arrow returns to the fire", exchange(status="drawn", ladder="spicy", in_draw=True, ticket=SILVER),
      {**SEEN, "scratched": True, "atFire": True}, "reveal"),
+    ("get my card goes straight into the chat", {**exchange(mode="classic"), "solo": True}, {}, "quiz"),
+    ("get my card ends on its own screen", {**exchange(mode="classic", quiz_done=True), "solo": True}, {}, "solo"),
+    ("right after the chat too", {**exchange(mode="classic"), "solo": True}, {"cardJustMade": {"type": "gym_rat"}}, "solo"),
+    ("get my card never asks for a vote", {**exchange(quiz_done=True), "solo": True}, {"changingVote": True}, "solo"),
+    ("or shows the waiting room", {**exchange(participates=False), "solo": True}, {}, "quiz"),
+    ("or a draw", {**exchange(status="drawn", ladder="spicy", in_draw=True), "solo": True}, SEEN, "quiz"),
 ]
 
 
@@ -342,6 +348,334 @@ STEPS = [
 @pytest.mark.parametrize("name,ex,local,step", STEPS, ids=[s[0] for s in STEPS])
 def test_pick_step(name, ex, local, step):
     assert run_js("lib/steps.js", f"m.pickStep({json.dumps(ex)}, {json.dumps(local)})") == step
+
+
+# --- Get my card ---------------------------------------------------------------------------------
+
+@needs_node
+def test_what_lofi_offers_under_a_shared_card():
+    cases = [{"signedIn": False, "cardId": "abc"},                         # what the page passes
+             {"signedIn": False, "mine": {"card_id": "xyz"}, "cardId": "abc"},  # left from before
+             {"signedIn": True, "cardId": "abc"},                          # still asking
+             {"signedIn": True, "mine": None, "cardId": "abc"},
+             {"signedIn": True, "mine": {"card_id": "abc"}, "cardId": "abc"},
+             {"signedIn": True, "mine": {"card_id": "xyz"}, "cardId": "abc"}]
+    got = run_js("lib/cardask.js", f"{json.dumps(cases)}.map(m.cardAsk)")
+    assert got == ["get", "get", "wait", "get", "start", "see"]
+
+
+@needs_node
+def test_get_my_card_opens_your_card_or_your_chat():
+    got = run_js("lib/cardask.js", """await (async () => {
+      const calls = [];
+      const api = (mine) => ({
+        get: async (path) => { calls.push(['get', path]); return mine; },
+        post: async (path, body) => { calls.push(['post', path, body]); return {exchange_id: 'solo234567'}; },
+      });
+      return [await m.myCardPath(api({card: {card_id: 'mine234567'}}), 'Asia/Shanghai'),
+              await m.myCardPath(api(null), 'Asia/Shanghai'), calls];
+    })()""")
+    assert got == ["/c/mine234567", "/x/solo234567",
+                   [["get", "/api/me/card"], ["get", "/api/me/card"],
+                    ["post", "/api/me/solo", {"timezone": "Asia/Shanghai"}]]]
+
+
+@needs_node
+def test_the_shared_card_page_offers_get_my_card():
+    """What Lofi offers under a shared card for each visitor, and Get my card carrying on after
+    the sign-in remounts the page (app.js keys pages by who's signed in)."""
+    program = r"""
+import {assert, fixture, content} from './tests/frontend_harness.mjs';
+const named = (name) => ({[name]: function () {}})[name];
+// The components a template draws, with their props: htm keeps both as template values.
+function find(node, name, out = []) {
+  if (!node || typeof node !== 'object') return out;
+  if (Array.isArray(node)) { node.forEach((n) => find(n, name, out)); return out; }
+  (node.values || []).forEach((v, i) => {
+    if (typeof v === 'function' && v.name === name && node.strings[i].trimEnd().endsWith('<')) {
+      const props = {};
+      for (let j = i + 1; j < node.values.length; j++) {
+        const m = node.strings[j].match(/(\w+)=\s*$/);
+        if (!m) break;
+        props[m[1]] = node.values[j];
+      }
+      out.push({fn: v, props, attrs: node.strings[i + 1]});
+    }
+    find(v, name, out);
+  });
+  return out;
+}
+const f = fixture();
+let user = null, meCard = null, lookupFails = false, makeSolo = async () => ({exchange_id: 'solo234567'});
+const calls = [], navs = [];
+let at = '/c/abc';                                // where the visitor is now
+const api = {
+  get: async (path) => {
+    calls.push(path);
+    if (path === '/api/me/card') { if (lookupFails) throw new Error('offline'); return meCard; }
+    if (path === '/api/cards/gone') throw Object.assign(new Error('not here'), {code: 'NOT_FOUND'});
+    return {card_id: path.split('/').pop(), type: 'gym_rat'};
+  },
+  post: async (path) => { calls.push(path); return makeSolo(); },
+};
+const {CardPage} = await f.module('static/js/pages/cardpage.js', {
+  '../api.js': {api},
+  '../router.js': {navigate: (path, opts = {}) => navs.push([path, Boolean(opts.replace)]), currentPath: () => at},
+  '../components/index.js': {CardShare: named('CardShare'), PersonaCard: named('PersonaCard')},
+  '../lib/dates.js': {timeZone: () => 'Asia/Shanghai'},
+  '../lib/i18n.js': {t: (s) => s},
+  './hooks.js': {personaFor: () => null, useAuth: () => ({ready: true, user}), useMeta: () => ({meta: null})},
+  './shared.js': {Button: named('Button'), ErrorBox: named('ErrorBox'), Link: named('Link'),
+                  Loading: named('Loading'), Screen: named('Screen')},
+  './signin.js': {SignInButton: named('SignInButton')},
+});
+const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+// A fresh page (as after a sign-in, which remounts it), once its requests have answered.
+async function visit(id = 'abc') {
+  f.reset(); calls.length = 0;
+  f.render(CardPage, {id}); f.flush(); await tick(); await tick();
+  return f.render(CardPage, {id});
+}
+// Lofi's panel: what he asks, and its buttons (with Get my card drawn too).
+function lofi(page) {
+  const [ask] = find(page, 'LofiAsk');
+  const view = ask.fn(ask.props);
+  const [get] = find(view, 'GetMyCard');
+  const inner = get ? get.fn(get.props) : null;
+  return {ask: ask.props.ask, progress: ask.props.progress, view, inner,
+          buttons: [...find(view, 'Button'), ...find(inner, 'Button')], signIn: find(inner, 'SignInButton')};
+}
+
+// Signed out: Get my card is the Google sign-in and the one ember button; no "my card" request.
+const first = await visit();
+assert.equal(find(first, 'CardShare')[0].props.quiet, true);   // the share bar stays quiet
+let shown = lofi(first);
+assert.equal(shown.ask, 'get');
+assert.deepEqual(calls, ['/api/cards/abc']);
+assert.equal(shown.buttons.length, 0);
+assert.equal(shown.signIn.length, 1);
+assert.match(shown.signIn[0].attrs, /label="Get my card"/);
+
+// Signed in with no card yet, with this card, or with another card: one ember button each.
+user = {uid: 'u1'};
+shown = lofi(await visit());
+assert.equal(shown.ask, 'get');
+assert.equal(shown.buttons.length, 1);
+assert.match(content(shown.inner), /Get my card/);
+meCard = {card: {card_id: 'abc'}};
+shown = lofi(await visit());
+assert.equal(shown.ask, 'start');
+assert.equal(shown.buttons.length, 1);
+assert.match(content(shown.view), /Start a gift exchange with this card/);
+meCard = {card: {card_id: 'xyz'}};
+shown = lofi(await visit());
+assert.equal(shown.ask, 'see');
+assert.equal(shown.buttons.length, 1);
+assert.match(content(shown.view), /See my card/);
+
+// A card that isn't here: the same Get my card, and a way into an exchange.
+user = null; meCard = null;
+const gone = await visit('gone');
+assert.equal(find(gone, 'Screen').length, 1);
+assert.equal(find(gone, 'Screen')[0].props.startOwn, false);   // its own ember button would be a second one
+assert.equal(find(gone, 'GetMyCard').length, 1);
+assert.equal(find(gone, 'OrStart').length, 1);
+
+// Signed out, Get my card: the sign-in remounts the page, then the old page's tap carries on.
+const onSignedIn = lofi(await visit()).signIn[0].props.onSignedIn;
+user = {uid: 'u1'};
+let release;
+makeSolo = () => new Promise((resolve) => { release = resolve; });
+f.reset(); calls.length = 0;
+f.render(CardPage, {id: 'abc'});                  // the sign-in remounts the page: the new one draws first,
+navs.length = 0;
+const carrying = onSignedIn();                    // then the old page's callback runs,
+f.flush(); await tick(); await tick();            // then the new page's effects (Preact runs them after paint)
+shown = lofi(f.render(CardPage, {id: 'abc'}));
+assert.equal(shown.ask, 'get');
+assert.equal(shown.progress.busy, true);          // the page that came back shows Lofi getting ready
+release({exchange_id: 'solo234567'});
+await carrying;
+assert.deepEqual(navs, [['/x/solo234567', false]]);
+
+// When making the card fails, the page that came back says why.
+await visit();
+makeSolo = async () => {
+  throw Object.assign(new Error('Lots of people at once! Try again in a moment.'), {code: 'BUSY'});
+};
+await onSignedIn();
+shown = lofi(f.render(CardPage, {id: 'abc'}));
+assert.equal(shown.ask, 'get');
+assert.equal(shown.progress.busy, false);
+assert.match(shown.progress.error.message, /Lots of people at once/);
+
+// It stays on Get my card even when the page knows you have a card, so its error still shows.
+meCard = {card: {card_id: 'xyz'}};
+await visit();
+lookupFails = true;
+await onSignedIn();
+lookupFails = false;
+shown = lofi(f.render(CardPage, {id: 'abc'}));
+assert.equal(shown.ask, 'get');
+assert.match(shown.progress.error.message, /offline/);
+assert.equal(lofi(await visit()).progress.error, null);   // leaving the page drops it
+
+// Signing in from your own card: you stay on it, with no second copy in Back.
+meCard = {card: {card_id: 'abc'}};
+navs.length = 0;
+at = '/c/abc/';                                   // the same card, with a trailing slash
+await onSignedIn();
+at = '/c/abc';
+assert.deepEqual(navs, [['/c/abc', true]]);
+
+// Leaving mid-way: the answer that comes late doesn't pull you back, and no other card shows it.
+meCard = null; navs.length = 0;
+makeSolo = () => new Promise((resolve) => { release = resolve; });
+const tapped = lofi(await visit('abc')).buttons[0].props.onClick();
+at = '/c/xyz';
+shown = lofi(await visit('xyz'));
+assert.equal(shown.progress.busy, false);         // another card's page isn't "getting ready"
+release({exchange_id: 'solo234567'});
+await tapped;
+assert.deepEqual(navs, []);
+makeSolo = async () => { throw new Error('offline'); };
+at = '/c/abc';
+const failing = lofi(await visit('abc')).buttons[0].props.onClick();
+at = '/';
+f.reset();                                        // you leave for Home before it fails
+await failing;
+at = '/c/abc';
+assert.equal(lofi(await visit('abc')).progress.error, null);   // not under the card you left
+at = '/c/xyz';
+assert.equal(lofi(await visit('xyz')).progress.error, null);   // nor under another
+
+// A tap on one card, then another on a second card: the older answer, late or failed, can't
+// undo the newer one.
+for (const late of [(resolve) => resolve({exchange_id: 'solo111111'}), (resolve, reject) => reject(new Error('offline'))]) {
+  const waiting = [];
+  makeSolo = () => new Promise((resolve, reject) => { waiting.push([resolve, reject]); });
+  navs.length = 0;
+  at = '/c/abc';
+  const older = lofi(await visit('abc')).buttons[0].props.onClick();
+  await tick(); await tick();
+  at = '/c/xyz';
+  const newer = lofi(await visit('xyz')).buttons[0].props.onClick();
+  await tick(); await tick();
+  late(...waiting[0]);
+  await older;
+  assert.equal(lofi(f.render(CardPage, {id: 'xyz'})).progress.busy, true);   // still getting ready
+  waiting[1][0]({exchange_id: 'solo222222'});
+  await newer;
+  assert.deepEqual(navs, [['/x/solo222222', false]]);
+}
+console.log('card page passed');
+"""
+    out = subprocess.run([NODE, '--experimental-vm-modules', '--input-type=module', '-e', program],
+                         cwd=ROOT, capture_output=True, text=True, timeout=15)
+    assert out.returncode == 0, out.stderr
+    assert 'card page passed' in out.stdout
+
+
+def test_a_solo_campfire_ends_on_its_own_screen():
+    assert "solo: () => html`<${SoloView}" in (JS / "pages" / "exchange.js").read_text()
+    end = (JS / "pages" / "solo.js").read_text()
+    assert "Start a gift exchange with this card" in end
+    assert "<${CardShare} card=${mine} quiet=${true} />" in end
+
+
+@needs_node
+def test_a_campfire_waits_until_it_knows_who_you_are():
+    """On a reload, sign-in takes a moment to come back. Until it does, the campfire page asks
+    nothing: a member would look like a visitor, and a just-me campfire's invitation is "not
+    found", so the page would flash "We can't find this exchange"."""
+    program = r"""
+import {assert, fixture} from './tests/frontend_harness.mjs';
+const named = (name) => ({[name]: function () {}})[name];
+const f = fixture();
+let auth = {ready: false, user: null};
+const asked = [], polls = [];
+const {ExchangePage} = await f.module('static/js/pages/exchange.js', {
+  '../components/track.js': {track() {}},
+  '../api.js': {api: {get: async (path) => { asked.push(path); return {exchange_id: 'abc', name: 'Dorm 4B'}; }}},
+  '../router.js': {navigate() {}},
+  '../lib/steps.js': {pickStep: () => 'intro'},
+  '../lib/i18n.js': {t: (s) => s},
+  './hooks.js': {readFlag: () => false, writeFlag() {}, useAuth: () => auth, usePolling: (load) => polls.push(load)},
+  './shared.js': {ErrorBox: named('ErrorBox'), Loading: named('Loading')},
+  './closed.js': {Closed: named('Closed')},
+  './preview.js': {PreviewView: named('PreviewView')},
+  './intro.js': {IntroView: named('IntroView')},
+  './vote.js': {VoteStep: named('VoteStep')},
+  './reuse.js': {QuizOrReuse: named('QuizOrReuse')},
+  './waiting.js': {CardView: named('CardView'), WaitingView: named('WaitingView')},
+  './drawnight.js': {ObserverView: named('ObserverView'), PileView: named('PileView'),
+                     RevealView: named('RevealView'), Scratch: named('Scratch')},
+  './recipient.js': {Recipient: named('Recipient')},
+  './solo.js': {SoloView: named('SoloView')},
+});
+f.render(ExchangePage, {id: 'abc'});
+await polls.at(-1)();
+assert.deepEqual(asked, []);                      // sign-in isn't back yet: nothing asked
+auth = {ready: true, user: null};                 // it's back, and nobody is signed in
+f.render(ExchangePage, {id: 'abc'});
+await polls.at(-1)();
+assert.deepEqual(asked, ['/api/exchanges/abc/preview']);
+console.log('campfire waits');
+"""
+    out = subprocess.run([NODE, '--experimental-vm-modules', '--input-type=module', '-e', program],
+                         cwd=ROOT, capture_output=True, text=True, timeout=15)
+    assert out.returncode == 0, out.stderr
+    assert 'campfire waits' in out.stdout
+
+
+def test_lofi_remembers_a_card_made_alone():
+    page = (JS / "pages" / "reuse.js").read_text()
+    alone = page.index("offer.solo")
+    # A card made alone gets its own line; any other card still names its campfire.
+    assert alone < page.index("You made your {persona} card with me.") < page.index("from {campfire}")
+    # ...and that line goes with offer.solo being true, not false.
+    assert re.search(r"(?<![!\w.])offer\.solo\s*\?\s*t\('I remember you! You made your \{persona\} card with me\.'", page)
+
+
+GET_MY_CARD_LINES = [
+    "What's your Gift Personality?",
+    "Chat with me for a few minutes and get your own card. Bring it to your next gift swap.",
+    "Get my card", "Or start a gift exchange", "This one is yours!",
+    "Start a gift exchange and I'll bring this card along, so you skip the questions.",
+    "Start a gift exchange with this card", "You have your own card already",
+    "Open yours, or start a gift exchange and bring it along.", "See my card",
+    "The link may be cut off. Want your own card instead?",
+    "Bring it to a gift exchange. I'll remember it, so you skip the questions.",
+    "I remember you! You made your {persona} card with me.",
+    "Friends who open your card can get their own. It shows your Gift Personality and my line about you, never your answers.",
+]
+
+
+GET_MY_CARD_PAGES = ["cardpage.js", "solo.js", "reuse.js", "cardstep.js"]
+SHOWN = re.compile(r"""\bt\(\s*(?:'((?:\\.|[^'\\])*)'|"((?:\\.|[^"\\])*)")|label="([^"]+)(?=")""")
+
+
+@needs_node
+def test_get_my_card_reads_in_chinese():
+    # Every line these pages show: in t(...) or a sign-in button's label="...", not just in a comment.
+    shown = {next(g for g in m.groups() if g is not None).replace("\\'", "'").replace('\\"', '"')
+             for name in GET_MY_CARD_PAGES for m in SHOWN.finditer((JS / "pages" / name).read_text())}
+    assert [line for line in GET_MY_CARD_LINES if line not in shown] == []
+    # Each one in Chinese: Chinese words (not the English pasted in), with every {placeholder} kept.
+    zh = run_js("i18n/zh.js", f"Object.fromEntries({json.dumps(sorted(shown))}.map((k) => [k, m.default[k]]))")
+    wrong = [line for line in sorted(shown)
+             if not isinstance(zh.get(line), str) or not re.search("[\u4e00-\u9fff]", zh[line])
+             or any(p not in zh[line] for p in re.findall(r"\{\w+\}", line))]
+    assert wrong == []
+
+
+@needs_node
+def test_get_my_card_server_messages_read_in_chinese():
+    lines = ["Corgift wraps up on Dec 3, so new cards are closed. Thanks for playing!",
+             "We couldn't find your card chat. Try again?"]
+    assert all(line in (ROOT / "src" / "routes" / "me.py").read_text() for line in lines)
+    missing = run_js("i18n/zh.js", f"{json.dumps(lines)}.filter((k) => typeof m.default[k] !== 'string')")
+    assert missing == []
 
 
 @needs_node

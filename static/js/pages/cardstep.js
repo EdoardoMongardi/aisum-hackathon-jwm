@@ -30,7 +30,7 @@ export function CardStep({ card, onContinue }) {
     <${PersonaCard} card=${card} persona=${personaFor(meta, card.type)} />
     <div class="card-moment__tools">
       <${CardShare} card=${card} />
-      <p class="card-moment__note">${t('Friends who open your card can start their own exchange. It shows your Gift Personality and my line about you, never your answers.')}</p>
+      <p class="card-moment__note">${t('Friends who open your card can get their own. It shows your Gift Personality and my line about you, never your answers.')}</p>
       <${ErrorBox} error=${error} />
       <${Button} kind="quiet" busy=${busy} busyText=${t('Heading back to the fire…')} onClick=${next}>${t('Back to the fire')}</${Button}>
     </div>

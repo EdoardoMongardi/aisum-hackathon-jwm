@@ -17,7 +17,7 @@
 ### Where, and who for
 
 - Repo folder: `/Users/edoardomongardi/Desktop/AISUM Hackathon/code-get-my-card`, a git worktree of the private repo `EdoardoMongardi/aisum-hackathon-jwm`. All commands run from there unless a step says otherwise.
-- **Don't work in the main `code` folder.** Another session is building share links there on `edoardo/share-links`.
+- **Don't work in the main `code` folder.** Other sessions use it.
 - **Two PRs, one at a time:**
   - **PR 1, the server (Tasks 1 to 6):** on `edoardo/get-my-card`, which already holds the spec and this plan. If `origin/main` moved past `4975e96`, run `git fetch origin && git rebase origin/main` first.
   - **PR 2, the pages (Tasks 7 to 16):** starts only after PR 1 **and** share links are both merged into `main`, on a new branch `edoardo/get-my-card-pages` from the latest `main` (Task 7).
@@ -1088,6 +1088,13 @@ After PR 1, `tests/test_get_my_card.py` has 22 tests and `tests/test_team_stats.
 
 # PR 2: the pages (Tasks 7 to 16)
 
+### Changed before PR 2 started
+
+Share links merged as #88 (10aca11) and PR 1 as #89 (45a208b), both on Nov 15. Every patch below was checked again on that `main`.
+
+- **Task 13, Step 4:** skipped, because share links already added the shared Chinese line. Its check now looks for that exact line; the old one also matched the longer "I'm {persona} 🐾 What's your Gift Personality?".
+- **Task 15:** its patch is redone for the spec's newer top rows. A second step fixes lines that went stale when share links merged: both specs' status and branch lines, the spec's note on what happens if share links slips, and K4 in `docs/PRODUCT.md`.
+
 ### Task 7: Start from a `main` that has PR 1 and share links
 
 - [ ] **Step 1: Check both are on `main`**
@@ -1725,8 +1732,8 @@ PATCH
 
 - [ ] **Step 4 (only if share links isn't on `main`): add the shared line**
 
-Run: `git grep -n "What's your Gift Personality?\": " -- static/js/i18n`
-If it prints nothing, apply this, and tell Edoardo that share links must drop its own copy when it rebases:
+Run: `git grep -n "^  \"What's your Gift Personality?\": " -- static/js/i18n`
+With share links on `main` it prints `static/js/i18n/zh-quiz.js:174`, so skip this step. If it prints nothing, apply this, and tell Edoardo that share links must drop its own copy when it rebases:
 
 ```bash
 git apply <<'PATCH'
@@ -1860,6 +1867,36 @@ const text = (page) => page.evaluate(() => document.body.innerText);
   await context.close();
 }
 
+// 1b. Signed out, Get my card is the sign-in. Signing in remounts the page (app.js keys pages by
+// who's signed in), and the tap still carries on into the chat.
+{
+  const { context, page, errors } = await open(PHONE);
+  await page.goto(`${BASE}/c/${ids.card}`, { waitUntil: 'networkidle' });
+  await page.evaluate((u) => localStorage.setItem('dev-signin-as', u), `rae${RUN}|Rae Kim|rae${RUN}@example.com`);
+  await page.getByRole('button', { name: 'Get my card' }).click();
+  const chat = await page.waitForURL(/\/x\/[a-z0-9]+$/, { timeout: 8000 }).then(() => true, () => false);
+  check(chat, `signing in from a shared card: the chat opens (${page.url()})`);
+  check(!errors.length, `signing in from a shared card: no page errors ${errors.join(' | ')}`);
+  await context.close();
+}
+
+// 1c. The same tap when making the card fails: the page that comes back after sign-in says so.
+{
+  const { context, page, errors } = await open(PHONE);
+  await page.route('**/api/me/solo', (route) => (route.request().method() === 'POST'
+    ? route.fulfill({ status: 500, contentType: 'text/plain', body: 'down' })
+    : route.continue()));
+  await page.goto(`${BASE}/c/${ids.card}`, { waitUntil: 'networkidle' });
+  await page.evaluate((u) => localStorage.setItem('dev-signin-as', u), `max${RUN}|Max Wu|max${RUN}@example.com`);
+  await page.getByRole('button', { name: 'Get my card' }).click();
+  await page.getByText('Something went wrong on our side').waitFor({ timeout: 8000 }).catch(() => {});
+  const body = await text(page);
+  check(page.url().endsWith(`/c/${ids.card}`) && body.includes('Something went wrong on our side'), 'a failed Get my card: the card page says so');
+  check(!errors.length, `a failed Get my card: no page errors ${errors.join(' | ')}`);
+  await page.screenshot({ path: `${out}/1c-failed-phone.png`, fullPage: true });
+  await context.close();
+}
+
 // 2. Zoe (no card yet) taps Get my card: her "just me" chat opens on the first question.
 let soloId;
 {
@@ -1950,9 +1987,10 @@ process.exit(bad ? 1 : 0);
 cd "/Users/edoardomongardi/Desktop/AISUM Hackathon/redesign-shots/harness" && node get-my-card.mjs 8825 ../get-my-card
 ```
 
-Expected: 20 `PASS` lines, then `PASS: Get my card works end to end`. Then open the pictures in `redesign-shots/get-my-card/` and look at them:
+Expected: 24 `PASS` lines, then `PASS: Get my card works end to end`. Then open the pictures in `redesign-shots/get-my-card/` and look at them:
 
 - **`1-signed-out-phone.png`:** the card; the share bar with **Send link quiet**; Lofi's "What's your Gift Personality?" with the ember **Get my card** and AISUM's notice under it.
+- **`1c-failed-phone.png`:** after sign-in, the card page with "Something went wrong on our side. Try again in a moment." under Get my card.
 - **`3-end-phone.png`:** the Home button and the title, Lofi's line, the card, one ember button, the quiet share bar.
 - **`5-own-card-phone.png`:** "This one is yours!"
 - **`6-end-laptop.png`:** the card beside the buttons, nothing cut off.
@@ -2011,21 +2049,35 @@ git apply <<'PATCH'
 -| Status | Approved by Edoardo, Nov 15, 2026 · server built (PR 1); pages wait for share links (PR 2) |
 +| Status | Approved by Edoardo, Nov 15, 2026 · built: server in PR 1, pages in PR 2 |
  | Owner | Edoardo builds every part (no split by workstream), in two PRs off `main` (branch `edoardo/get-my-card`) |
- | Touches | Models, schemas and both stores; `routes/me.py` and `routes/exchanges.py`; the quiz (`agent/quiz.py`, `agent/questionnaire.py`) and `agent/reuse.py`; `team_stats.py` and `/team`; the pages `cardpage.js`, `lib/steps.js`, a new `lib/cardask.js`, `exchange.js`, a new `solo.js`, `reuse.js` and `cardstep.js`; the Chinese words. Shares the card page with the share-links work; see the last section |
+ | Touches | Models, schemas and both stores; `routes/me.py`, `routes/exchanges.py` and the link preview in `routes/cards.py`; the quiz (`agent/quiz.py`, `agent/questionnaire.py`) and `agent/reuse.py`; `team_stats.py` and `/team`; the pages `cardpage.js`, `lib/steps.js`, a new `lib/cardask.js`, `exchange.js`, a new `solo.js`, `reuse.js` and `cardstep.js`; the Chinese words. Shares the card page with the share-links work; see the last section |
  
 PATCH
 ```
 
-- [ ] **Step 2: One line in the share-links spec.** In `docs/superpowers/specs/2026-11-15-share-links-design.md`, the share bar section still names the card page's old ember button. Replace
+- [ ] **Step 2: Lines that went stale when share links merged.** In the share-links spec: its status, and the card page's ember button. In this spec: its branches, where share links stands, and the plan for share links slipping. In `docs/PRODUCT.md`: K4, which still names the old card page button and the old two ways to share.
 
-```
-  ("Start your own exchange" is that page's ember button), and on the screen after lighting a
-```
-
-with
-
-```
-  (Lofi's Get my card is that page's ember button), and on the screen after lighting a
+```bash
+python3 - <<'PYEOF'
+from pathlib import Path
+def sub(path, old, new):
+    p = Path(path); s = p.read_text()
+    assert s.count(old) == 1, (path, old[:60], s.count(old))
+    p.write_text(s.replace(old, new))
+SL = "docs/superpowers/specs/2026-11-15-share-links-design.md"
+GM = "docs/superpowers/specs/2026-11-15-get-my-card-design.md"
+sub(SL, "· built on `edoardo/share-links`, in review |", "· built, merged as #88 (Nov 15) |")
+sub(SL, '  ("Start your own exchange" is that page\'s ember button), and on the screen after lighting a\n',
+        "  (Lofi's button, such as Get my card, is that page's ember button), and on the screen after lighting a\n")
+sub(GM, "in two PRs off `main` (branch `edoardo/get-my-card`) |",
+        "in two PRs off `main` (`edoardo/get-my-card`, then `edoardo/get-my-card-pages`) |")
+sub(GM, "branch `edoardo/share-links`) is planned and about to be\nbuilt. It changes",
+        "branch `edoardo/share-links`) merged first, as #88. It\nchanges")
+sub(GM, "  - If share links slips, PR 2 can go first. Share links then rebases: it keeps its\n"
+        "    one-line `cardpage.js` change and drops its own copy of the shared Chinese line.\n", "")
+sub("docs/PRODUCT.md",
+    "| K4 | Save as an image (3:4) or share a link; the link opens a public card page with **Start your own exchange** | P0 |",
+    "| K4 | Share it from the share bar (Send link, IG Story, a 3:4 picture, Copy link); the link opens a public card page where Lofi offers **Get my card** | P0 |")
+PYEOF
 ```
 
 - [ ] **Step 3: Commit**
@@ -2061,7 +2113,7 @@ Someone who opens a shared Gift Personality card now sees Lofi ask "What's your 
 - Every new line has Chinese, written the way `docs/i18n.md` asks.
 - The share bar stays quiet on these screens; Lofi's button is the ember one.
 
-Edoardo builds every part, so this touches C's pages too. Share links' files are untouched apart from one line in its spec.
+Edoardo builds every part, so this touches C's pages too. Share links' files are untouched apart from two lines in its spec: its status, and the card page's ember button.
 
 Tested: `scripts/check.sh` (10 new tests), and the local stand-in by browser: signed out, Get my card, the chat, the end screen on a phone and a laptop, Home, See my card, your own card, Chinese. Not tested: a real phone, and real Google sign-in.
 
@@ -2070,3 +2122,32 @@ BODY
 ```
 
 - [ ] **Step 4: Stop.** Tell Edoardo the PR is up and ask for a review. Deploying is his call.
+
+### Changed during review (PR 2)
+
+Each task was first checked against this plan mechanically: its own blocks, applied to the commit before it, had to give exactly the files of its commit. Then it was reviewed for code quality. The reviews added these commits:
+
+- **Task 8:** three more `pickStep` rows (a vote, the waiting room, a draw), so a just-me campfire can't reach a group screen.
+- **Task 9:** the signed-out cases pass no card at all, as the page really does.
+- **Task 10:** Get my card carries on after signing in.
+  - Signing in remounts the card page (`app.js` keys pages by who's signed in), so the tap's progress lives outside the page, and the page that comes back shows "Lofi is getting ready…", or why it failed.
+  - Lofi's panel stays on Get my card while it runs or after it fails.
+  - The "isn't here" view keeps "Or start a gift exchange".
+  - The progress belongs to the card it was tapped on. Leave that card and a late answer neither pulls you back nor shows its error under another card; a newer tap on another card wins.
+  - The card page test now draws the page for each visitor and walks the sign-in. The browser check (Task 14) has the same path, steps 1b and 1c.
+  - The test harness's `reset()` now acts like an unmount: a page that's gone can't write into the next one, so the test can tell the fixed page from the broken one.
+- **Task 11:** in a just-me chat, the back arrow is labelled "My campfires", where it goes.
+- **Task 12:** the reuse test checks which line goes with `offer.solo`.
+- **Task 13:** the Chinese test reads every line the four pages show, and needs real Chinese with each `{placeholder}` kept. Wording: 领新卡, and 发起礼物交换 on both start buttons.
+- **Final review, across the whole PR:**
+  - The campfire page waits until sign-in is back before it asks anything. Reloading a just-me chat no longer flashes "We can't find this exchange", and a member's reload no longer flashes the invitation.
+  - The card page test pins the quiet share bar, and the reuse test pins which way `offer.solo` goes.
+  - The create page and Get my card share one time-zone helper, `timeZone()` in `lib/dates.js`.
+- **Left as is:**
+  - The just-me chat's back arrow goes Home, which doesn't list an unfinished chat. Get my card on any shared card picks it up again.
+  - The end screen waits on "Loading…" if a finished chat has no card. That needs a failed write between the two.
+  - An older card of yours counts as someone else's on the card page. The server doesn't say whose a card is.
+
+### The Dec 3 wrap-up stays
+
+On Nov 15 Edoardo first asked to drop Corgift's own Dec 3 wrap-up in this PR, then kept it after reading AISUM's rules. The hosting, sign-in and database are for the event and the evaluation period only (section 3), and end-user data may only be used then (section 8). The wrap-up makes sure everyone with a later gift day gets their name and a sealed reveal by email on Dec 3. The removal was undone before this PR opened. Step 1c of the browser check still fails Get my card with a server error, a failure that can happen on any day.

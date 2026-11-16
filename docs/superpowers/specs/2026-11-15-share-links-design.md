@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Approved by Edoardo, Nov 15, 2026 · built on `edoardo/share-links`, in review |
+| Status | Approved by Edoardo, Nov 15, 2026 · built, merged as #88 (Nov 15) |
 | Owner | Edoardo, in one PR off `main` (branch `edoardo/share-links`) |
 | Touches | D's share components, picture drawing and event list; C's invite screen, card pages, reveal picture page and `lib/clipboard.js`; A's `roster.js` and the Chinese words. The PR description gives Wayne (D) and C a heads-up, as #87 did |
 
@@ -74,7 +74,7 @@ Send link works in Messages, WeChat, WhatsApp and Instagram DMs.
   memory). Until they're ready, IG Story and Picture wait and the hint says "Getting your
   pictures ready…". If drawing fails, a line says so, with Try again; the link buttons always work.
 - One ember button per screen: on the shared card page `/c/{id}` Send link is a quiet button
-  ("Start your own exchange" is that page's ember button), and on the screen after lighting a
+  (Lofi's button, such as Get my card, is that page's ember button), and on the screen after lighting a
   campfire "Next" becomes the quiet one.
 
 Where it appears:

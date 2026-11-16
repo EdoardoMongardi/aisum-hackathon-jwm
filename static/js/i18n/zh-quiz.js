@@ -121,6 +121,7 @@ export default {
   // keeping a card from another campfire
   'Welcome back to the campfire': '欢迎回到篝火边',
   "I remember you! You're {persona} from {campfire}.": '我记得你！你是「{campfire}」里的{persona}。',
+  'I remember you! You made your {persona} card with me.': '我记得你！你的{persona}卡是跟我一起测出来的。',
   "Keep that card and skip the questions? You'll just confirm the gift day.": '要不要直接用这张卡，跳过提问？只要再确认一下送礼日就好。',
   'Use my {persona} card': '就用我的{persona}卡',
   'Take the quiz again': '重新答一遍',
@@ -129,17 +130,27 @@ export default {
   'Gift Personality card: {name}': '送礼人格卡：{name}',
   'Your mystery recipient: {name}': '你的神秘好友：{name}',
   'Your mystery recipient is a': '你的神秘好友是',
-  'Friends who open your card can start their own exchange. It shows your Gift Personality and my line about you, never your answers.':
-    '朋友打开你的卡，也能发起自己的礼物交换。卡上只有你的送礼人格和我写给你的那句话，不会出现你的回答。',
+  'Friends who open your card can get their own. It shows your Gift Personality and my line about you, never your answers.':
+    '朋友打开你的卡，也能测一张自己的。卡上只有你的送礼人格和我写给你的那句话，不会出现你的回答。',
   'Heading back to the fire…': '正在回篝火边…',
   'Back to the fire': '回到篝火边',
   "This card isn't here": '找不到这张卡',
-  'The link may be cut off. Make your own card by starting an exchange.': '链接可能不完整。发起一场礼物交换，就能做一张自己的卡。',
+  'The link may be cut off. Want your own card instead?': '链接可能不完整。要不要测一张你自己的？',
   'Lofi says': 'Lofi 说',
-  'Want your own Gift Personality?': '也想测测你的送礼人格？',
-  'Start a gift exchange with your friends. I run the quiz, the draw and the gift ideas.':
-    '和朋友们来一场礼物交换吧。问答、抽签和礼物灵感，都交给我。',
-  'Start your own exchange': '自己发起一场',
+  // Get my card: the shared card page and the end of a "just me" chat
+  'Chat with me for a few minutes and get your own card. Bring it to your next gift swap.':
+    '陪我聊几分钟，就能拿到你自己的卡。下次礼物交换直接带上它。',
+  'Get my card': '我也来测测',
+  'Or start a gift exchange': '或者直接发起礼物交换',
+  'This one is yours!': '这张就是你的！',
+  "Start a gift exchange and I'll bring this card along, so you skip the questions.":
+    '办一场礼物交换吧，我会帮你带上这张卡，问题就不用再答一遍啦。',
+  'Start a gift exchange with this card': '带上这张卡发起礼物交换',
+  'You have your own card already': '你已经有自己的卡啦',
+  'Open yours, or start a gift exchange and bring it along.': '看看你的那张，或者办一场礼物交换把它带上。',
+  'See my card': '看看我的卡',
+  "Bring it to a gift exchange. I'll remember it, so you skip the questions.":
+    '带它去参加礼物交换吧。我会记得它，你就不用再答一遍问题啦。',
   // saving and sharing pictures
   "I'm {persona} 🐾 What's your Gift Personality?": '我是{persona} 🐾 你是哪种送礼人格？',
   'MY GIFT PERSONALITY': '我的送礼人格',

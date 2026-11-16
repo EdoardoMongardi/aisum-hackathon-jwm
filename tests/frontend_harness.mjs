@@ -6,14 +6,15 @@ import vm from 'node:vm';
 export {assert};
 
 export function fixture() {
-  let cells = [], cursor = 0, effects = [];
+  let cells = [], cursor = 0, effects = [], generation = 0;   // generation: one per mount
   const same = (a,b) => a && b && a.length === b.length && a.every((v,i)=>v===b[i]);
   const ui = {
     html: (strings,...values) => ({strings:[...strings],values}),
     useState: initial => {
-      const i=cursor++;
+      const i=cursor++, born=generation;
       if (!(i in cells)) cells[i]=typeof initial==='function'?initial():initial;
-      return [cells[i], value=>{cells[i]=typeof value==='function'?value(cells[i]):value;}];
+      // After reset() the old page is gone: its setters do nothing, as in Preact.
+      return [cells[i], value=>{if(born!==generation)return;cells[i]=typeof value==='function'?value(cells[i]):value;}];
     },
     useRef: initial => ui.useState(()=>({current:initial}))[0],
     useCallback: fn=>fn,
@@ -82,7 +83,7 @@ export function fixture() {
   }
   return {ui,sandbox,canvases,outputs,text,downloads,events,ctx,
     render(fn,props){cursor=0;return fn(props);},
-    reset(){for(const cell of cells)cell?.cleanup?.();cells=[];cursor=0;effects=[];},
+    reset(){for(const cell of cells)cell?.cleanup?.();cells=[];cursor=0;effects=[];generation++;},
     flush(){const jobs=effects;effects=[];jobs.forEach(fn=>fn());},
     async module(filename,overrides){const mod=await load(filename,overrides);await mod.evaluate();return mod.namespace;},
   };
