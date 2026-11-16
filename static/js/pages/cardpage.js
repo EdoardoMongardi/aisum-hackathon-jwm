@@ -4,7 +4,7 @@
 // The card shows even inside in-app browsers; only the sign-in button turns into the guard.
 import { html, useEffect, useState } from '../ui.js';
 import { api } from '../api.js';
-import { navigate } from '../router.js';
+import { currentPath, navigate } from '../router.js';
 import { CardShare, PersonaCard } from '../components/index.js';
 import { cardAsk, myCardPath } from '../lib/cardask.js';
 import { t } from '../lib/i18n.js';
@@ -20,42 +20,49 @@ function zone() {
   }
 }
 
-// Get my card's progress. Signing in remounts this page (app.js keys each page by who's signed
-// in), so it lives out here, where the page that comes back after the sign-in can still show it.
-let going = { busy: false, error: null };
+// Get my card's progress, for the card it was tapped on (id). Signing in remounts this page
+// (app.js keys each page by who's signed in), so it lives out here, where the page that comes
+// back after the sign-in can still show it.
+const IDLE = { id: null, busy: false, error: null };
+let going = IDLE;
+let latest = 0;   // the newest tap: an older one that answers late is dropped
 const watchers = new Set();
 function tell(next) {
   going = next;
   watchers.forEach((fn) => fn(next));
 }
+const onCard = (id) => currentPath().replace(/\/+$/, '') === `/c/${id}`;
 
 // Get my card: your card if you have one, else your "just me" chat. Signed out, the tap is the
-// Google sign-in, and this carries on once you're in. here: this page's own path.
-async function getMyCard(here) {
-  if (going.busy) return;
-  tell({ busy: true, error: null });
+// Google sign-in, and this carries on once you're in. If you've left the card by the time it
+// answers, it stays quiet: no jump to the chat, no error under another card.
+async function getMyCard(id) {
+  if (going.busy && going.id === id) return;   // already on its way
+  const tap = ++latest;
+  tell({ id, busy: true, error: null });
   try {
     const path = await myCardPath(api, zone());
-    tell({ busy: false, error: null });
-    navigate(path, { replace: path === here });   // it was your own card: no second copy in Back
+    if (tap !== latest) return;
+    tell(IDLE);
+    if (onCard(id)) navigate(path, { replace: path === `/c/${id}` });   // your own card: no second copy in Back
   } catch (e) {
-    tell({ busy: false, error: e });
+    if (tap !== latest) return;
+    tell(onCard(id) ? { id, busy: false, error: e } : IDLE);
   }
 }
 
-// The page's view of that progress. Leaving the page drops a finished error, so it can't show
-// up under the next card.
-function useGoing() {
+// What this card's page shows of it. Leaving the page drops a finished error.
+function useGoing(id) {
   const [now, setNow] = useState(going);
   useEffect(() => {
     setNow(going);
     watchers.add(setNow);
     return () => {
       watchers.delete(setNow);
-      if (!going.busy) going = { busy: false, error: null };
+      if (!going.busy) going = IDLE;
     };
   }, []);
-  return now;
+  return now.id === id ? now : IDLE;
 }
 
 function GetMyCard({ signedIn, progress, go }) {
@@ -92,8 +99,8 @@ export function CardPage({ id }) {
   const auth = useAuth();
   const signedIn = Boolean(auth.user);
   const { meta } = useMeta();
-  const progress = useGoing();
-  const go = () => getMyCard(`/c/${id}`);
+  const progress = useGoing(id);
+  const go = () => getMyCard(id);
   const [card, setCard] = useState(null);
   const [error, setError] = useState(null);
   const [mine, setMine] = useState(undefined);   // your newest card: undefined while asking, null if none

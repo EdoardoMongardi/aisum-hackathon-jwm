@@ -407,6 +407,7 @@ function find(node, name, out = []) {
 const f = fixture();
 let user = null, meCard = null, lookupFails = false, makeSolo = async () => ({exchange_id: 'solo234567'});
 const calls = [], navs = [];
+let at = '/c/abc';                                // where the visitor is now
 const api = {
   get: async (path) => {
     calls.push(path);
@@ -418,7 +419,7 @@ const api = {
 };
 const {CardPage} = await f.module('static/js/pages/cardpage.js', {
   '../api.js': {api},
-  '../router.js': {navigate: (path, opts = {}) => navs.push([path, Boolean(opts.replace)])},
+  '../router.js': {navigate: (path, opts = {}) => navs.push([path, Boolean(opts.replace)]), currentPath: () => at},
   '../components/index.js': {CardShare: named('CardShare'), PersonaCard: named('PersonaCard')},
   '../lib/i18n.js': {t: (s) => s},
   './hooks.js': {personaFor: () => null, useAuth: () => ({ready: true, user}), useMeta: () => ({meta: null})},
@@ -439,7 +440,7 @@ function lofi(page) {
   const view = ask.fn(ask.props);
   const [get] = find(view, 'GetMyCard');
   const inner = get ? get.fn(get.props) : null;
-  return {ask: ask.props.ask, progress: ask.props.progress, view,
+  return {ask: ask.props.ask, progress: ask.props.progress, view, inner,
           buttons: [...find(view, 'Button'), ...find(inner, 'Button')], signIn: find(inner, 'SignInButton')};
 }
 
@@ -456,6 +457,7 @@ user = {uid: 'u1'};
 shown = lofi(await visit());
 assert.equal(shown.ask, 'get');
 assert.equal(shown.buttons.length, 1);
+assert.match(content(shown.inner), /Get my card/);
 meCard = {card: {card_id: 'abc'}};
 shown = lofi(await visit());
 assert.equal(shown.ask, 'start');
@@ -471,6 +473,7 @@ assert.match(content(shown.view), /See my card/);
 user = null; meCard = null;
 const gone = await visit('gone');
 assert.equal(find(gone, 'Screen').length, 1);
+assert.equal(find(gone, 'Screen')[0].props.startOwn, false);   // its own ember button would be a second one
 assert.equal(find(gone, 'GetMyCard').length, 1);
 assert.equal(find(gone, 'OrStart').length, 1);
 
@@ -517,6 +520,45 @@ meCard = {card: {card_id: 'abc'}};
 navs.length = 0;
 await onSignedIn();
 assert.deepEqual(navs, [['/c/abc', true]]);
+
+// Leaving mid-way: the answer that comes late doesn't pull you back, and no other card shows it.
+meCard = null; navs.length = 0;
+makeSolo = () => new Promise((resolve) => { release = resolve; });
+const tapped = lofi(await visit('abc')).buttons[0].props.onClick();
+at = '/c/xyz';
+shown = lofi(await visit('xyz'));
+assert.equal(shown.progress.busy, false);         // another card's page isn't "getting ready"
+release({exchange_id: 'solo234567'});
+await tapped;
+assert.deepEqual(navs, []);
+makeSolo = async () => { throw new Error('offline'); };
+at = '/c/abc';
+const failing = lofi(await visit('abc')).buttons[0].props.onClick();
+at = '/c/xyz';
+await failing;
+assert.equal(lofi(await visit('xyz')).progress.error, null);
+at = '/c/abc';
+assert.equal(lofi(await visit('abc')).progress.error, null);   // nor under the card you left
+
+// A tap on one card, then another on a second card: the older answer, late or failed, can't
+// undo the newer one.
+for (const late of [(resolve) => resolve({exchange_id: 'solo111111'}), (resolve, reject) => reject(new Error('offline'))]) {
+  const waiting = [];
+  makeSolo = () => new Promise((resolve, reject) => { waiting.push([resolve, reject]); });
+  navs.length = 0;
+  at = '/c/abc';
+  const older = lofi(await visit('abc')).buttons[0].props.onClick();
+  await tick(); await tick();
+  at = '/c/xyz';
+  const newer = lofi(await visit('xyz')).buttons[0].props.onClick();
+  await tick(); await tick();
+  late(...waiting[0]);
+  await older;
+  assert.equal(lofi(f.render(CardPage, {id: 'xyz'})).progress.busy, true);   // still getting ready
+  waiting[1][0]({exchange_id: 'solo222222'});
+  await newer;
+  assert.deepEqual(navs, [['/x/solo222222', false]]);
+}
 console.log('card page passed');
 """
     out = subprocess.run([NODE, '--experimental-vm-modules', '--input-type=module', '-e', program],
