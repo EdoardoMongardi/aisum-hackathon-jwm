@@ -84,7 +84,7 @@ class FirestoreStore:
         batch.set(self._members(exchange.id).document(organizer.uid), _dump(organizer))
         batch.set(self._membership(organizer.uid, exchange.id), _dump(MembershipDoc(
             exchange_id=exchange.id, name=exchange.name, role="organizer",
-            joined_at=organizer.joined_at)))
+            joined_at=organizer.joined_at, solo=exchange.solo)))
         batch.commit()
 
     def get_exchange(self, exchange_id: str) -> ExchangeDoc | None:

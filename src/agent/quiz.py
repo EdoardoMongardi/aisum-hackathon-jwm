@@ -15,8 +15,8 @@ from ..schemas import QuizAnswerIn, QuizOut
 from . import llm as lofi_llm
 from . import profile, questionnaire
 from .guard import Busy
-from .quiz_steps import (ADAPTIVE_STEP, FALLBACK_FOLLOW_UP, KEEP, TOTAL, exchange_today,
-                         normalize, question)
+from .quiz_steps import (ADAPTIVE_STEP, FALLBACK_FOLLOW_UP, GIFT_DAY_STEP, KEEP, TOTAL,
+                         exchange_today, normalize, question)
 from .safety import copies_raw, identity_words, scrub_answer, unsafe
 
 FOLLOW_UP_TIMEOUT_S = 10
@@ -61,7 +61,7 @@ async def answer(store, llm, clock, exchange_id: str, uid: str, body: QuizAnswer
         raise ExchangeDrawn("The draw already happened, so the quiz is closed.")
     if body.version == 2 and body.step == 0 and not member.quiz.turns and member.quiz.step <= 1:
         member = await run_in_threadpool(store.update_member, exchange_id, uid, _start_revised)
-    total = questionnaire.TOTAL if member.quiz.version == 2 else TOTAL
+    total = questionnaire.last_step(ex) if member.quiz.version == 2 else TOTAL
     adaptive = questionnaire.ADAPTIVE_STEP if member.quiz.version == 2 else ADAPTIVE_STEP
     current = min(max(member.quiz.step, 1), total)
     if body.step == 0:
@@ -107,9 +107,9 @@ def _save_turn(ex: ExchangeDoc, m: MemberDoc, step: int, asked: str, value, vers
     turns = [t for t in m.quiz.turns if t.step != step]   # one answer per step
     turns.append(QuizTurn(step=step, question=asked, answer=value))
     m.quiz.turns = sorted(turns, key=lambda t: t.step)
-    total = questionnaire.TOTAL if m.quiz.version == 2 else TOTAL
+    total = questionnaire.last_step(ex) if m.quiz.version == 2 else TOTAL
     m.quiz.step = min(max(m.quiz.step, step + 1), total)
-    if step == total:
+    if step == (questionnaire.GIFT_DAY_STEP if m.quiz.version == 2 else GIFT_DAY_STEP):
         m.personal_date = None if value == KEEP else date.fromisoformat(value)
     return m
 

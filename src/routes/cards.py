@@ -279,7 +279,7 @@ def card_page(card_id: str, request: Request) -> HTMLResponse:
 def invite_page(request: Request, exchange_id: str) -> HTMLResponse:
     """The /x/{id} page: the app, with a preview of the invitation."""
     exchange = request.app.state.store.get_exchange(exchange_id) if ID_RE.match(exchange_id) else None
-    if exchange is None:
+    if exchange is None or exchange.solo:   # a "just me" campfire isn't an invitation either
         return HTMLResponse(_index_html(), headers=HEADERS)   # the app shows its own "not found"
     lang = link_lang(request)
     return HTMLResponse(page_with_tags(invite_preview(exchange, lang), lang, _base_url(request)),

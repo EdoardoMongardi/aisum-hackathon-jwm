@@ -58,8 +58,8 @@ function useStats() {
   return state;
 }
 
-function Tile({ label, value, note }) {
-  return html`<section class="card tile">
+function Tile({ label, value, note, wide = false }) {
+  return html`<section class=${wide ? 'card tile tile--wide' : 'card tile'}>
     <p class="label">${label}</p><p class="tile-value">${value}</p>${note && html`<p class="muted">${note}</p>`}
   </section>`;
 }
@@ -192,6 +192,8 @@ function Dashboard({ data, error, loading, user }) {
           <${Tile} label="People in campfires" value=${count(data.people.funnel[0].count)} note="Outside the team" />
           <${Tile} label="Campfires" value=${count(fires.outside)} note=${`with outside people · ${count(fires.ready_to_draw)} ready to draw`} />
           <${Tile} label="Outside organizers" value=${count(fires.outside_organizers)} note="Started their own campfire" />
+          <${Tile} label="Cards made alone" value=${count(data.solo.finished)} wide=${true}
+            note=${`${count(data.solo.started)} started · ${count(data.solo.then_campfire)} then joined a campfire`} />
         </div>
       </div>
       <${OverTime} days=${days} signed=${signed} joined=${joined} />

@@ -91,6 +91,24 @@ def test_the_numbers_leave_the_team_out(client, store, live, team):
     assert data["team_accounts"] == 1
 
 
+def test_cards_made_alone_are_counted_on_their_own(client, store, clock, live, team):
+    """A "just me" campfire (Get my card) isn't a campfire: it gets its own row."""
+    group = create(client, "org")
+    join(client, group, "amy")                       # amy: a campfire first, then a card alone
+    clock.set(START + timedelta(hours=1))
+    alone = {"timezone": "America/New_York"}
+    amy = client.post("/api/me/solo", json=alone, headers=user_headers("amy")).json()["exchange_id"]
+    finish_quiz(store, amy, "amy")
+    client.post("/api/me/solo", json=alone, headers=user_headers("ben"))   # ben starts one
+    clock.set(START + timedelta(hours=2))
+    join(client, group, "ben")                       # then joins a campfire
+    data = stats(client)
+    assert data["solo"] == {"started": 2, "finished": 1, "then_campfire": 1}
+    assert data["campfires"]["total"] == 1
+    funnel = {row["step"]: row["count"] for row in data["people"]["funnel"]}
+    assert funnel["joined"] == 2 and funnel["quiz_done"] == 0
+
+
 def test_the_numbers_hold_no_names_or_emails(client, store, live, team):
     campfires_with_outside_people(client, store)
     live.accounts = lambda: [Account("amy", "amy@example.com", at(8, 22), at(8, 22))]
@@ -216,3 +234,9 @@ def test_the_team_page_keeps_the_sign_in_notice(client):
     assert "Sign in with Google" in page.text and PRIVACY_LINK in page.text
     assert page.headers["cache-control"] == "no-cache"
     assert page.headers["x-robots-tag"] == "noindex"
+
+
+def test_a_team_members_card_made_alone_is_left_out(client, store, live, team):
+    """org is on the team: their own "just me" campfire never counts."""
+    client.post("/api/me/solo", json={"timezone": "America/New_York"}, headers=user_headers("org"))
+    assert stats(client)["solo"] == {"started": 0, "finished": 0, "then_campfire": 0}
