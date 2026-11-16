@@ -42,6 +42,14 @@ assert.ok(f.text.includes('Academic Weapon'));
 assert.ok(f.text.some(line=>line.startsWith('“One chapter ahead')));
 assert.ok(f.text.includes("What's your Gift Personality?"));
 assert.ok(f.text.includes('MY GIFT PERSONALITY'),'the story has its kicker');
+const drawnAt=[];                     // for each square painted, how many pictures were made by then
+f.ctx.fillRect=()=>drawnAt.push(f.outputs.length);
+const madeBefore=f.outputs.length;
+await renderCardImage(card,'post');
+await settle();
+delete f.ctx.fillRect;
+assert.ok(drawnAt.length>100,'the QR code is painted');
+assert.ok(drawnAt.every(n=>n===madeBefore),'every square goes on before the picture is made');
 
 // --- the invite picture: only what the public invitation shows ---------------------------------
 const {renderInviteImage,budgetWords,inviteFacts}=await f.module('static/js/components/inviteImage.js');
@@ -62,6 +70,13 @@ assert.ok(!f.text.some(line=>line.includes('SECRETNAME')),'never anyone but the 
 assert.equal(budgetWords({mode:'classic',classic_amount:30}),'$30 each');
 assert.equal(inviteFacts({...invite,member_count:0}).at(-1),'Be the first by the fire');
 assert.equal(inviteFacts({...invite,member_count:1}).at(-1),'1 friend by the fire');
+const inviteSquares=[];
+f.ctx.fillRect=()=>inviteSquares.push(f.outputs.length);
+const invitesBefore=f.outputs.length;
+await renderInviteImage(invite,'post');
+await settle();
+delete f.ctx.fillRect;
+assert.ok(inviteSquares.length>100 && inviteSquares.every(n=>n===invitesBefore),'its QR code goes on before the picture is made');
 
 // --- the share bar on a phone (iPhone Safari) ----------------------------------------------------
 const {ShareBar}=await f.module('static/js/components/ShareBar.js');
@@ -126,6 +141,11 @@ const failed=bar({pictures:{post:null,story:null},error:'We couldn’t make the 
 handlers(failed)[COPY+1]();
 assert.equal(retried,1);
 
+// Pictures that can't come (the invitation didn't load): no "Getting your pictures ready…" forever.
+const none=content(bar({pictures:{post:null,story:null},drawing:false}));
+assert.equal(none.includes('Getting your pictures ready'),false);
+assert.match(none,/Send link works in WeChat/);
+
 // --- the share bar on a laptop: pictures download --------------------------------------------------
 const g=fixture();
 g.sandbox.window.isSecureContext=true;
@@ -141,6 +161,17 @@ await handlers(desk())[COPY+1]();
 assert.equal(copied.at(-1),'Join us!');
 assert.match(content(desk()),/Invite message copied./);
 assert.deepEqual(await names(g),['invite_picture_saved']);
+// A laptop with a share menu (Safari on a Mac, Chrome or Edge on Windows): the pictures still
+// download, and Send link still opens the menu.
+const deskShared=[];
+g.sandbox.navigator.canShare=()=>true;
+g.sandbox.navigator.share=async data=>{deskShared.push(data);};
+await handlers(desk())[PICTURE]();
+await handlers(desk())[STORY]();
+assert.equal(g.downloads.length,4);
+assert.deepEqual(deskShared,[]);
+await handlers(desk())[SEND]();
+assert.deepEqual(Object.keys(deskShared.at(-1)),['url']);
 
 // --- the card's share bar draws both pictures, one after the other ---------------------------------
 const h=fixture();
@@ -150,3 +181,37 @@ const drawn=h.render(CardShare,{card});
 const pictures=drawn.values.find(value=>value&&typeof value==='object'&&'post' in value&&'story' in value);
 assert.ok(pictures.post instanceof Blob&&pictures.story instanceof Blob);
 assert.deepEqual(h.outputs,[[1080,1440],[1080,1920]],'Picture first, then the story');
+
+// --- the invite's share bar: quiet where the page's ember button is something else, and no
+// pictures promised when the invitation didn't load ------------------------------------------------
+const prop=(node,name)=>node.values[node.strings.findIndex(s=>s.trimEnd().endsWith(name+'='))];
+const m=fixture();
+const {InviteShare}=await m.module('static/js/components/InviteShare.js');
+let inviteBar=m.render(InviteShare,{exchangeId:'mnpqrstuvw',invite:null,quiet:true,failed:true});
+assert.equal(prop(inviteBar,'quiet'),true);
+assert.equal(prop(inviteBar,'drawing'),false);
+inviteBar=m.render(InviteShare,{exchangeId:'mnpqrstuvw',invite:null});
+assert.equal(prop(inviteBar,'quiet'),false);
+assert.equal(prop(inviteBar,'drawing'),true);
+
+// --- right after lighting a campfire: if the invitation doesn't load, its share bar knows --------
+const named=(name)=>({[name]:function(){}})[name];
+let reachable=false;
+const n=fixture();
+const {InviteScreen}=await n.module('static/js/pages/invite.js',{
+  '../api.js':{api:{get:async()=>{if(!reachable)throw new Error('offline');return invite;}}},
+  '../router.js':{navigate(){}},
+  '../components/index.js':{InviteShare:named('InviteShare')},
+  './shared.js':{ErrorBox:named('ErrorBox')},
+  './campfire.js':{DeskHead:named('DeskHead'),NightHead:named('NightHead'),Says:named('Says')},
+});
+const created={exchange_id:'mnpqrstuvw',invite_text:'Join us!'};
+n.render(InviteScreen,{created,takesPart:true});n.flush();await settle();
+let lit=n.render(InviteScreen,{created,takesPart:true});
+assert.equal(prop(lit,'failed'),true);
+reachable=true;
+prop(lit,'onRetry')();                // the error box's Try again
+await settle();
+lit=n.render(InviteScreen,{created,takesPart:true});
+assert.equal(prop(lit,'failed'),false);
+

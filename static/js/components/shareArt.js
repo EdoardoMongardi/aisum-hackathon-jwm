@@ -5,7 +5,6 @@
 // 250 px and bottom 270 px free of words: Instagram draws its own bars there.
 import { COLORS, FONT, VOICE, roundRect, wrapText } from './canvasKit.js';
 import { SHARE_HOST } from './brand.js';
-import { drawQr } from './qr.js';
 
 export const SIZES = { post: [1080, 1440], story: [1080, 1920] };
 
@@ -75,7 +74,10 @@ export function lineCount(ctx, text, maxWidth, maxLines) {
 
 // The ticket stub at the foot of every picture: paper with a notch in each side, the link as a QR
 // code on the left, and on the right a line in Fraunces with a smaller line under it.
-export function ticketStub(ctx, { x, y, w, h, url, title, sub }) {
+// The QR code library (qr.js and uqr) loads here, with the first picture: every page loads the
+// components index, and most never draw a picture.
+export async function ticketStub(ctx, { x, y, w, h, url, title, sub }) {
+  const { drawQr } = await import('./qr.js');
   paper(ctx, x, y, w, h, 28);
   ctx.save();                                 // a notch bitten out of each side, inside the paper only
   roundRect(ctx, x, y, w, h, 28);

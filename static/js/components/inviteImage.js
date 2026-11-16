@@ -111,7 +111,7 @@ export async function renderInviteImage(invite, kind = 'post') {
     drawSeal(ctx, px + pw - 96, py + ph - 92, 58);
 
     const [x, y, w, h] = L.stub;
-    ticketStub(ctx, { x, y, w, h, url: inviteShareUrl(invite.exchange_id),
+    await ticketStub(ctx, { x, y, w, h, url: inviteShareUrl(invite.exchange_id),
       title: t('Scan to join the campfire'), sub: t('Lofi runs the gift swap') });
     return await canvasToBlob(canvas);
   } finally {

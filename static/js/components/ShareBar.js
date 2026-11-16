@@ -54,9 +54,10 @@ function saveFile(blob, filename) {
 }
 
 // kind: 'card' or 'invite' (file and event names). url: the link. pictures: { post, story } Blobs,
-// null while they draw. error and onRetry: when drawing failed. message: the invite's long text.
-// quiet: Send link as a quiet button, where the page's ember button is something else.
-export function ShareBar({ kind, url, pictures, error = '', onRetry, message = '', quiet = false }) {
+// null while they draw. drawing: false when they can't come (the invitation didn't load). error and
+// onRetry: when drawing failed. message: the invite's long text. quiet: Send link as a quiet button,
+// where the page's ember button is something else.
+export function ShareBar({ kind, url, pictures, drawing = true, error = '', onRetry, message = '', quiet = false }) {
   const [note, setNote] = useState('');
   const [manual, setManual] = useState('');   // text to copy by hand when copying is blocked
   const [shown, setShown] = useState(null);   // { src }: a picture shown full size, to save by hand
@@ -107,7 +108,7 @@ export function ShareBar({ kind, url, pictures, error = '', onRetry, message = '
     clear();
     if (!pictures.story) return;
     const copying = copied(url);              // starts in this tap; the share menu doesn't wait for it
-    if (!inApp) {
+    if (!inApp && !MOUSE) {                   // a phone: the share menu. A laptop downloads it.
       const result = await shareFile(asFile(pictures.story, 'story'));
       if (result === 'cancelled') return;
       if (result === 'shared') {
@@ -124,7 +125,7 @@ export function ShareBar({ kind, url, pictures, error = '', onRetry, message = '
   async function picture() {
     clear();
     if (!pictures.post) return;
-    if (!inApp) {
+    if (!inApp && !MOUSE) {                   // a phone: the share menu. A laptop downloads it.
       const result = await shareFile(asFile(pictures.post, 'post'));
       if (result === 'cancelled') return;
       if (result === 'shared') { track(kind === 'card' ? 'card_shared' : `${kind}_picture_shared`); return; }
@@ -152,7 +153,7 @@ export function ShareBar({ kind, url, pictures, error = '', onRetry, message = '
   }
 
   const ready = pictures.post && pictures.story;
-  const hint = error ? '' : ready ? t('Send link works in WeChat, Messages, WhatsApp and Instagram DMs.')
+  const hint = error ? '' : ready || !drawing ? t('Send link works in WeChat, Messages, WhatsApp and Instagram DMs.')
     : t('Getting your pictures ready…');
   return html`<div class="sharebar">
     <button type="button" class=${quiet ? 'btn btn--ghost sharebar__main' : 'btn btn--primary sharebar__main'}

@@ -628,6 +628,23 @@ console.log('campfire waits');
     assert 'campfire waits' in out.stdout
 
 
+def test_the_share_bars_by_the_fire_are_quiet():
+    # By the fire, Lofi's button is the screen's ember one, so the Invite and My card panels'
+    # share bars are quiet (one ember button per screen).
+    page = (JS / "pages" / "roster.js").read_text()
+    assert "<${InviteShare} exchangeId=${ex.exchange_id} invite=${ex} message=${text} quiet=${true} />" in page
+    assert "<${CardShare} card=${card} quiet=${true} />" in page
+
+
+def test_the_qr_code_library_loads_only_for_a_picture():
+    # Every page loads the components index, so a plain import would fetch the QR code library
+    # (27 KB, and too new for iOS 13) on every first visit. It loads with the first picture.
+    for f in JS.rglob("*.js"):
+        assert not re.search(r"from\s+['\"][^'\"]*/qr\.js['\"]", f.read_text()), \
+            f"{f.name} imports the QR code library up front"
+    assert "import('./qr.js')" in (JS / "components" / "shareArt.js").read_text()
+
+
 def test_lofi_remembers_a_card_made_alone():
     page = (JS / "pages" / "reuse.js").read_text()
     alone = page.index("offer.solo")

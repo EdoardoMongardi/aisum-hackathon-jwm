@@ -50,3 +50,13 @@ f.render(RevealComposer,props);f.flush();
 for(let i=0;i<8;i++)await new Promise(resolve=>setImmediate(resolve));
 assert.equal(blobs(f.render(RevealComposer,props)).length,2);
 assert.equal(blobs(f.render(RevealComposer,{card,reveal:{giver_first_name:'Ben',amount:25}})).length,0);
+
+// The reveal picture's QR code (it loads with the first picture) goes on before the picture is made.
+const squares=[];
+f.ctx.fillRect=()=>squares.push(f.outputs.length);
+const before=f.outputs.length;
+await composeReveal('post',null,card,{giver_first_name:'Ana',amount:45});
+for(let i=0;i<12;i++)await new Promise(resolve=>setImmediate(resolve));
+delete f.ctx.fillRect;
+assert.ok(squares.length>100 && squares.every(n=>n===before),'every square goes on before the picture is made');
+

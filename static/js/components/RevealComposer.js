@@ -159,7 +159,7 @@ export async function composeReveal(kind, photo, card, reveal) {
       wrapText(ctx, ticket, x, last + 56, width, 40, 1);
     }
     const [sx, sy, sw, sh] = L.stub;
-    ticketStub(ctx, { x: sx, y: sy, w: sw, h: sh, url: homeShareUrl(),
+    await ticketStub(ctx, { x: sx, y: sy, w: sw, h: sh, url: homeShareUrl(),
       title: t('Start your own gift exchange'), sub: t('Scan to light a campfire with Lofi') });
     return await canvasToBlob(canvas);
   } finally {

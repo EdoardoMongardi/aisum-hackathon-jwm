@@ -60,11 +60,12 @@ function WhoIsHere({ ex, organizer, onEx }) {
   </div>`;
 }
 
-// The invite's share bar: the link, the invite pictures, and the long invite text.
+// The invite's share bar: the link, the invite pictures, and the long invite text. By the fire
+// Lofi's button is the screen's ember one, so this share bar (and the card's below) is quiet.
 function InviteMore({ ex }) {
   const text = inviteText(ex, `${window.location.origin}/x/${ex.exchange_id}`);
   return html`<div class="tool-panel">
-    <${InviteShare} exchangeId=${ex.exchange_id} invite=${ex} message=${text} />
+    <${InviteShare} exchangeId=${ex.exchange_id} invite=${ex} message=${text} quiet=${true} />
   </div>`;
 }
 
@@ -73,7 +74,7 @@ function MyCardPanel({ ex }) {
   const card = ex.me.card;
   return html`<div class="tool-panel">
     <${PersonaCard} card=${card} persona=${personaFor(meta, card.type)} />
-    <${CardShare} card=${card} />
+    <${CardShare} card=${card} quiet=${true} />
   </div>`;
 }
 

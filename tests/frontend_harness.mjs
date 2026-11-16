@@ -69,7 +69,13 @@ export function fixture() {
   // two modules importing the same file never race to link it twice.
   function source(absolute) {
     if(!cache.has(absolute)) cache.set(absolute,readFile(absolute,'utf8')
-      .then(text=>new vm.SourceTextModule(text,{context,identifier:absolute})));
+      .then(text=>new vm.SourceTextModule(text,{context,identifier:absolute,
+        // import() inside a page (the QR code library loads late): the same file, linked and run.
+        importModuleDynamically:async(specifier,parent)=>{
+          const module=await load(path.resolve(path.dirname(parent.identifier),specifier));
+          if(module.status==='linked')await module.evaluate();
+          return module;
+        }})));
     return cache.get(absolute);
   }
   async function load(filename, overrides={}) {

@@ -116,7 +116,7 @@ export async function renderCardImage(card, kind = 'post') {
     }
     drawCard(ctx, card, await loadImage(card.image_url), L.card);
     const [x, y, w, h] = L.stub;
-    ticketStub(ctx, { x, y, w, h, url: cardShareUrl(card),
+    await ticketStub(ctx, { x, y, w, h, url: cardShareUrl(card),
       title: t("What's your Gift Personality?"), sub: t('Scan and chat with Lofi to find out') });
     return await canvasToBlob(canvas);
   } finally {
