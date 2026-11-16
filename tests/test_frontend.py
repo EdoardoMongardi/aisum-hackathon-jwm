@@ -335,6 +335,9 @@ STEPS = [
     ("classic skips tickets", exchange(status="drawn", ladder="classic", in_draw=True, amount=20), SEEN, "recipient"),
     ("the back arrow returns to the fire", exchange(status="drawn", ladder="spicy", in_draw=True, ticket=SILVER),
      {**SEEN, "scratched": True, "atFire": True}, "reveal"),
+    ("get my card goes straight into the chat", {**exchange(mode="classic"), "solo": True}, {}, "quiz"),
+    ("get my card ends on its own screen", {**exchange(mode="classic", quiz_done=True), "solo": True}, {}, "solo"),
+    ("right after the chat too", {**exchange(mode="classic"), "solo": True}, {"cardJustMade": {"type": "gym_rat"}}, "solo"),
 ]
 
 
