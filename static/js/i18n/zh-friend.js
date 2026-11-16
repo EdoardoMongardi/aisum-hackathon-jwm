@@ -158,7 +158,6 @@ export default {
   'Change photo': '换一张照片',
   'Skip photo': '不加照片',
   'Reading your photo…': '正在读取照片…',
-  'We couldn’t make the picture. Try again, or skip the photo.': '图片没做出来。再试一次，或者不加照片。',
   'Photo is too large. Choose a photo under 32 MB, or skip it.': '照片太大了。换一张 32 MB 以内的，或者不加照片。',
   'This photo type does not work here. Pick a JPEG or PNG, or skip the photo.': '这种格式的照片用不了。换一张 JPEG 或 PNG，或者不加照片。',
   'This browser could not read the photo': '这个浏览器读不了这张照片。',

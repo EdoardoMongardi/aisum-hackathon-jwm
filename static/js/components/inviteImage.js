@@ -8,7 +8,7 @@ import { occasionShort } from '../lib/occasions.js';
 import {
   COLORS, FONT, VOICE, canvasToBlob, coverDraw, fontsReady, freeCanvas, loadImage, roundRect, wrapText,
 } from './canvasKit.js';
-import { SIZES, drawWordmark, paintSky, paper, ticketStub } from './shareArt.js';
+import { SIZES, drawWordmark, loadQr, paintSky, paper, ticketStub } from './shareArt.js';
 import { inviteShareUrl } from './brand.js';
 
 const SCENE = '/static/img/campfire/scene-wave.jpg';   // Lofi waving by the fire
@@ -65,6 +65,7 @@ function drawSeal(ctx, cx, cy, r) {
 
 // invite: the public invitation (PreviewOut or ExchangeOut). Returns a JPEG Blob.
 export async function renderInviteImage(invite, kind = 'post') {
+  loadQr().catch(() => {});                  // starts now; ticketStub waits for it
   await fontsReady();
   const [W, H] = SIZES[kind];
   const L = LAYOUT[kind];

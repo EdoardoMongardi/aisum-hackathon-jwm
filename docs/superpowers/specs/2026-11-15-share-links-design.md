@@ -121,7 +121,7 @@ back at full size and with the picture squeezed to 540 px wide.
 |---|---|
 | `static/js/vendor/uqr.js` + `LICENSE-uqr.txt` | New. uqr 0.1.3 (MIT, unjs, a port of Nayuki's QR Code generator), downloaded once from unpkg.com and kept unchanged |
 | `static/js/components/qr.js` | New. Link to QR squares (uses `uqr`); draws them on a canvas |
-| `static/js/components/shareArt.js` | New. The shared drawing: sky, stars, glow, wordmark, paper card, ticket stub |
+| `static/js/components/shareArt.js` | New. The shared drawing: sky, stars, glow, wordmark, paper card, ticket stub. The stub's QR code library loads with the first picture (`loadQr()`), not with every page |
 | `static/js/components/cardImage.js` | Redrawn with `shareArt.js`; draws `post` and `story` |
 | `static/js/components/inviteImage.js` | New. The invite picture |
 | `static/js/components/RevealComposer.js` | Redrawn with `shareArt.js`; shares the picture only |
@@ -131,7 +131,7 @@ back at full size and with the picture squeezed to 540 px wide.
 | `static/js/components/tiers.js` | `tierText`: a tier's name without its emoji, for the reveal picture |
 | `static/js/lib/clipboard.js` | The one copy helper; adds sharing a link and sharing a picture; `shareText` goes |
 | `static/js/pages/invite.js`, `roster.js`, `cardpage.js` | Use the share bar. The invite screen loads the public invitation for its pictures and shows `ErrorBox` if that fails. `cardstep.js` and `revealpic.js` need no change |
-| `tests/frontend_harness.mjs` | Loads each module once: with the new files, two importers of one file could race to link it |
+| `tests/frontend_harness.mjs` | Loads and links each module once: with the new files, two importers of one file could race to link it. It also runs a page's `import()` (the QR code library loads late) |
 | `static/css/components.css` | Share bar and full-size picture styles |
 | `static/js/i18n/zh-*.js` | The new Chinese lines, written the way `docs/i18n.md` asks |
 | `src/routes/events.py` | New event names: `card_link_shared`, `card_story_shared`, `invite_link_shared`, `invite_story_shared`, `invite_picture_shared`, `invite_picture_saved`, `share_link_copied` (the card and reveal picture events keep their names) |

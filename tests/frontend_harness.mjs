@@ -57,7 +57,7 @@ export function fixture() {
   const sandbox={console,URL:LocalURL,Blob,File,Image,document,navigator,
     location:{origin:'https://corgift.test',host:'corgift.test'},
     window:{},setTimeout,clearTimeout,fetch(){throw new Error('Network prohibited');}};
-  const context=vm.createContext(sandbox), cache=new Map();
+  const context=vm.createContext(sandbox), cache=new Map(), linking=new Map(), late=new Map();
   function synthetic(key,values) {
     if(cache.has(key)) return cache.get(key);
     const module=new vm.SyntheticModule(Object.keys(values),function(){
@@ -70,21 +70,26 @@ export function fixture() {
   function source(absolute) {
     if(!cache.has(absolute)) cache.set(absolute,readFile(absolute,'utf8')
       .then(text=>new vm.SourceTextModule(text,{context,identifier:absolute,
-        // import() inside a page (the QR code library loads late): the same file, linked and run.
-        importModuleDynamically:async(specifier,parent)=>{
-          const module=await load(path.resolve(path.dirname(parent.identifier),specifier));
-          if(module.status==='linked')await module.evaluate();
-          return module;
+        // import() inside a page (the QR code library loads late): the real file, linked and run
+        // once, however many pictures ask at the same time. A test's overrides don't reach it.
+        importModuleDynamically:(specifier,parent)=>{
+          const file=path.resolve(path.dirname(parent.identifier),specifier);
+          if(!late.has(file)) late.set(file,load(file).then(async module=>{
+            if(module.status==='linked')await module.evaluate();
+            return module;
+          }));
+          return late.get(file);
         }})));
     return cache.get(absolute);
   }
   async function load(filename, overrides={}) {
     const module=await source(path.resolve(filename));
-    if(module.status==='unlinked') await module.link(async(specifier,parent)=>{
+    if(module.status==='unlinked'&&!linking.has(module)) linking.set(module,module.link(async(specifier,parent)=>{
       if(specifier==='../ui.js') return synthetic('ui',ui);
       if(overrides[specifier]) return synthetic(specifier,overrides[specifier]);
       return source(path.resolve(path.dirname(parent.identifier),specifier));
-    });
+    }));
+    if(linking.has(module)) await linking.get(module);
     return module;
   }
   return {ui,sandbox,canvases,outputs,text,downloads,events,ctx,

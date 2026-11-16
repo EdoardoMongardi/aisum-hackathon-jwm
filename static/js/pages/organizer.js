@@ -137,7 +137,7 @@ export function HostView({ ex, onEx, onChangeVote, news = null }) {
           </div>`
         : html`<button type="button" class="btn" onClick=${() => setNudge(true)}><${MailIcon} />${t('Send a gentle reminder')}</button>`)}
       <${ErrorBox} error=${error} />
-      <${GroupTools} ex=${ex} organizer=${true} onEx=${onEx} tools=${tools} actions=${{ budget: onChangeVote }} />
+      <${GroupTools} ex=${ex} organizer=${true} onEx=${onEx} tools=${tools} actions=${{ budget: onChangeVote }} quiet=${ready} />
     </${Voice}>
   </${ScenePage}>`;
 }

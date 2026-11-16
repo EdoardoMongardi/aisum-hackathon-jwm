@@ -172,11 +172,21 @@ assert.equal(g.downloads.length,4);
 assert.deepEqual(deskShared,[]);
 await handlers(desk())[SEND]();
 assert.deepEqual(Object.keys(deskShared.at(-1)),['url']);
+// A laptop inside WeChat's own browser: no menu and no download; the picture shows full size.
+g.sandbox.navigator.userAgent=WECHAT;
+const sharedBefore=deskShared.length,downloadsBefore=g.downloads.length;
+await handlers(desk())[PICTURE]();
+assert.equal(g.downloads.length,downloadsBefore);
+assert.equal(deskShared.length,sharedBefore);
+assert.match(content(desk()),/Right-click the picture to save it./);
+g.sandbox.navigator.userAgent='';
 
 // --- the card's share bar draws both pictures, one after the other ---------------------------------
 const h=fixture();
 const {CardShare}=await h.module('static/js/components/CardShare.js');
-h.render(CardShare,{card});h.flush();await settle();
+h.render(CardShare,{card});h.flush();
+for(let i=0;i<400&&h.outputs.length<2;i++)await new Promise(resolve=>setTimeout(resolve,5));   // the QR code library loads late
+await settle();
 const drawn=h.render(CardShare,{card});
 const pictures=drawn.values.find(value=>value&&typeof value==='object'&&'post' in value&&'story' in value);
 assert.ok(pictures.post instanceof Blob&&pictures.story instanceof Blob);
@@ -214,4 +224,47 @@ prop(lit,'onRetry')();                // the error box's Try again
 await settle();
 lit=n.render(InviteScreen,{created,takesPart:true});
 assert.equal(prop(lit,'failed'),false);
+
+// --- by the fire: the panels' share bars follow GroupTools' quiet, which the screens set only
+// where Lofi shows his own ember button --------------------------------------------------------------
+const find=(node,name,out=[])=>{
+  if(!node||typeof node!=='object')return out;
+  if(Array.isArray(node)){node.forEach(n=>find(n,name,out));return out;}
+  (node.values||[]).forEach((v,i)=>{
+    if(typeof v==='function'&&v.name===name&&node.strings[i].trimEnd().endsWith('<')){
+      const props={};
+      for(let j=i+1;j<node.values.length;j++){const m=node.strings[j].match(/(\w+)=\s*$/);if(!m)break;props[m[1]]=node.values[j];}
+      out.push({fn:v,props});
+    }
+    find(v,name,out);
+  });
+  return out;
+};
+const r=fixture();
+r.sandbox.window.location={origin:'https://corgift.test'};
+const {GroupTools}=await r.module('static/js/pages/roster.js',{
+  '../api.js':{api:{}},
+  '../components/index.js':{CardShare:named('CardShare'),InviteShare:named('InviteShare'),
+    PersonaCard:named('PersonaCard'),PersonaMini:named('PersonaMini')},
+  './hooks.js':{personaFor:()=>null,useMeta:()=>({meta:null})},
+  './shared.js':{ErrorBox:named('ErrorBox')},
+  './campfire.js':{Tools:named('Tools')},
+  './edit.js':{EditExchange:named('EditExchange'),RevealNamesNow:named('RevealNamesNow')},
+  './icons.js':{BudgetIcon:named('BudgetIcon'),CardIcon:named('CardIcon'),ChevronIcon:named('ChevronIcon'),
+    EditIcon:named('EditIcon'),InviteIcon:named('InviteIcon'),ReplayIcon:named('ReplayIcon'),WhoIcon:named('WhoIcon')},
+});
+const fireEx={exchange_id:'mnpqrstuvw',name:'Dorm 4B',status:'open',occasion_label:'Christmas',gift_day:'2026-12-12',
+  me:{card:{card_id:'abcdefghjk',type:'gym_rat'}}};
+function shareBarIn(tool,quiet){
+  r.reset();
+  const props={ex:fireEx,onEx(){},tools:['who','invite','card'],...(quiet===undefined?{}:{quiet})};
+  prop(r.render(GroupTools,props),'items').find(item=>item[0]===tool)[3]();   // open the panel
+  const [panel]=find(r.render(GroupTools,props),tool==='invite'?'InviteMore':'MyCardPanel');
+  const [bar]=find(panel.fn(panel.props),tool==='invite'?'InviteShare':'CardShare');
+  return bar.props.quiet;
+}
+assert.equal(shareBarIn('invite',true),true,'beside Lofi\'s ember button, Send link is quiet');
+assert.equal(shareBarIn('card',true),true);
+assert.equal(shareBarIn('invite',false),false,'with none of his, Send link is the ember button');
+assert.equal(shareBarIn('card',undefined),false);
 

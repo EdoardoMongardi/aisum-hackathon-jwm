@@ -5,7 +5,7 @@ import { html, useEffect, useMemo, useRef, useState } from '../ui.js';
 import {
   COLORS, FONT, VOICE, canvasToBlob, coverDraw, fontsReady, freeCanvas, loadImage, roundRect, wrapText,
 } from './canvasKit.js';
-import { SIZES, drawWordmark, italicFor, paintSky, paper, ticketStub } from './shareArt.js';
+import { SIZES, drawWordmark, italicFor, loadQr, paintSky, paper, ticketStub } from './shareArt.js';
 import { homeShareUrl } from './brand.js';
 import { money, tierLabel, tierText } from './tiers.js';
 import { ShareButton } from './ShareButton.js';
@@ -126,6 +126,7 @@ function drawPolaroid(ctx, photo, art, card, [cx, top, w, h]) {
 }
 
 export async function composeReveal(kind, photo, card, reveal) {
+  loadQr().catch(() => {});                  // starts now; ticketStub waits for it
   await fontsReady();
   const [W, H] = SIZES[kind];
   const L = LAYOUT[kind];
@@ -172,10 +173,12 @@ export function RevealComposer({ card, reveal }) {
   const uploadRef = useRef(0);
   const [photo, setPhoto] = useState(null);     // a small canvas that stays on the phone
   const [error, setError] = useState('');
+  const [failed, setFailed] = useState(false);  // the drawing failed: Try again draws it anew
+  const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [blobs, setBlobs] = useState({ key: null, story: null, post: null });
   const line = reveal ? resultLine(reveal) : '';
-  const generation = useMemo(() => ({}), [photo, card && card.image_url, card && card.persona_name, line]);
+  const generation = useMemo(() => ({}), [photo, card && card.image_url, card && card.persona_name, line, attempt]);
   const outputs = blobs.key === generation ? blobs : { story: null, post: null };
   useEffect(() => () => { uploadRef.current += 1; if (photoRef.current) freeCanvas(photoRef.current); }, []);
 
@@ -183,6 +186,7 @@ export function RevealComposer({ card, reveal }) {
     if (!card || !reveal) return undefined;
     let live = true;
     setError('');
+    setFailed(false);
     const snapshot = photo ? document.createElement('canvas') : null;
 
     setBlobs({ key: generation, story: null, post: null });
@@ -198,7 +202,11 @@ export function RevealComposer({ card, reveal }) {
       setBlobs((b) => ({ ...b, key: generation, story }));
       const post = await composeReveal('post', snapshot, card, reveal);
       if (live) setBlobs((b) => ({ ...b, key: generation, post }));
-    })().catch(() => { if (live) setError(t('We couldn’t make the picture. Try again, or skip the photo.')); }).finally(() => { if (snapshot) freeCanvas(snapshot); });
+    })().catch(() => {
+      if (!live) return;
+      setError(t('We couldn’t make the picture.'));   // with Try again beside it, and Skip photo above
+      setFailed(true);
+    }).finally(() => { if (snapshot) freeCanvas(snapshot); });
     return () => { live = false; };
   }, [generation]);
 
@@ -225,8 +233,13 @@ export function RevealComposer({ card, reveal }) {
     }
   }
 
+  function tryAgain() {
+    setAttempt((n) => n + 1);
+  }
+
   function skipPhoto() {
     uploadRef.current += 1;
+    setAttempt((n) => n + 1);                  // draws anew, without a photo, even if there was none
     if (photoRef.current) freeCanvas(photoRef.current);
     photoRef.current = null;
     setPhoto(null);
@@ -247,7 +260,8 @@ export function RevealComposer({ card, reveal }) {
         ${photo || error ? html`<button type="button" class="btn btn--ghost" onClick=${skipPhoto}>${t('Skip photo')}</button>` : null}
       </div>
       ${busy ? html`<p class="composer__note" aria-live="polite">${t('Reading your photo…')}</p>` : null}
-      ${error ? html`<p class="composer__error" role="alert">${error}</p>` : null}
+      ${error ? html`<p class="composer__error" role="alert">${error}${failed
+        ? html` <button type="button" class="btn-link" onClick=${tryAgain}>${t('Try again')}</button>` : null}</p>` : null}
       <div class="composer__outputs">
         <div class="composer__output">
           <h3>${t('Story (9:16)')}</h3>

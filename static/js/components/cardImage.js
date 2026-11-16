@@ -4,7 +4,7 @@ import { personaName, t, zodiacName } from '../lib/i18n.js';
 import {
   COLORS, FONT, VOICE, canvasToBlob, coverDraw, fontsReady, freeCanvas, loadImage, roundRect, wrapText,
 } from './canvasKit.js';
-import { SIZES, drawWordmark, italicFor, paintSky, paper, ticketStub } from './shareArt.js';
+import { SIZES, drawWordmark, italicFor, loadQr, paintSky, paper, ticketStub } from './shareArt.js';
 import { cardShareUrl } from './brand.js';
 
 // Where things sit: the wordmark [x, baseline, align], a kicker's baseline (story only), the card
@@ -97,6 +97,7 @@ function drawCard(ctx, card, art, [cx, top, w, h]) {
 
 // The card as a JPEG Blob. `card` is a SharedCardOut or CardOut.
 export async function renderCardImage(card, kind = 'post') {
+  loadQr().catch(() => {});                  // starts now; ticketStub waits for it
   await fontsReady();
   const [W, H] = SIZES[kind];
   const L = LAYOUT[kind];
