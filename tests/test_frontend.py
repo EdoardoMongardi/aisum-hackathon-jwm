@@ -354,13 +354,14 @@ def test_pick_step(name, ex, local, step):
 
 @needs_node
 def test_what_lofi_offers_under_a_shared_card():
-    cases = [{"signedIn": False, "mine": None, "cardId": "abc"},
+    cases = [{"signedIn": False, "cardId": "abc"},                         # what the page passes
+             {"signedIn": False, "mine": {"card_id": "xyz"}, "cardId": "abc"},  # left from before
              {"signedIn": True, "cardId": "abc"},                          # still asking
              {"signedIn": True, "mine": None, "cardId": "abc"},
              {"signedIn": True, "mine": {"card_id": "abc"}, "cardId": "abc"},
              {"signedIn": True, "mine": {"card_id": "xyz"}, "cardId": "abc"}]
     got = run_js("lib/cardask.js", f"{json.dumps(cases)}.map(m.cardAsk)")
-    assert got == ["get", "wait", "get", "start", "see"]
+    assert got == ["get", "get", "wait", "get", "start", "see"]
 
 
 @needs_node
