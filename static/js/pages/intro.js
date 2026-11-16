@@ -55,7 +55,7 @@ export function IntroView({ ex, onChat, onEx }) {
       <${TypedLine} text=${text} typed=${line.typed} typing=${line.typing} steady=${!started && !later} />
       ${started || later
         ? html`<button type="button" class="btn btn-primary" onClick=${onChat}>${later ? t("I'm ready, let's chat") : t("Let's keep chatting")}</button>
-            <${GroupTools} ex=${ex} organizer=${ex.is_organizer} onEx=${onEx} tools=${tools} actions=${{ replay: again }} />`
+            <${GroupTools} ex=${ex} organizer=${ex.is_organizer} onEx=${onEx} tools=${tools} actions=${{ replay: again }} quiet=${true} />`
         : step < last
           ? html`<div class="intro-next">
               <div class="beats" aria-hidden="true">

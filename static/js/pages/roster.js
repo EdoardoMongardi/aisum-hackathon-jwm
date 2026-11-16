@@ -61,19 +61,19 @@ function WhoIsHere({ ex, organizer, onEx }) {
 }
 
 // The invite's share bar: the link, the invite pictures, and the long invite text.
-function InviteMore({ ex }) {
+function InviteMore({ ex, quiet }) {
   const text = inviteText(ex, `${window.location.origin}/x/${ex.exchange_id}`);
   return html`<div class="tool-panel">
-    <${InviteShare} exchangeId=${ex.exchange_id} invite=${ex} message=${text} />
+    <${InviteShare} exchangeId=${ex.exchange_id} invite=${ex} message=${text} quiet=${quiet} />
   </div>`;
 }
 
-function MyCardPanel({ ex }) {
+function MyCardPanel({ ex, quiet }) {
   const { meta } = useMeta();
   const card = ex.me.card;
   return html`<div class="tool-panel">
     <${PersonaCard} card=${card} persona=${personaFor(meta, card.type)} />
-    <${CardShare} card=${card} />
+    <${CardShare} card=${card} quiet=${quiet} />
   </div>`;
 }
 
@@ -109,7 +109,8 @@ export function CardRow({ card, note = '', onOpen, open = false }) {
 
 // tools: which tools, in order: 'who', 'invite', 'card', 'budget', 'edit', 'replay'.
 // actions: what the action tools do ({budget, replay}). withCard: your card row above the tools.
-export function GroupTools({ ex, onEx, organizer = false, tools, actions = {}, withCard = false }) {
+// quiet: Lofi already shows an ember button on this screen, so the panels' share bars are quiet.
+export function GroupTools({ ex, onEx, organizer = false, tools, actions = {}, withCard = false, quiet = false }) {
   const [open, setOpen] = useState(null);
   const toggle = (key) => setOpen(open === key ? null : key);
   const drawn = ex.status === 'drawn';
@@ -127,8 +128,8 @@ export function GroupTools({ ex, onEx, organizer = false, tools, actions = {}, w
     ${withCard && card && html`<${CardRow} card=${card} open=${open === 'card'} onOpen=${() => toggle('card')} />`}
     <${Tools} items=${items} />
     ${open === 'who' && html`<${WhoIsHere} ex=${ex} organizer=${organizer} onEx=${onEx} />`}
-    ${open === 'invite' && html`<${InviteMore} ex=${ex} />`}
-    ${open === 'card' && card && html`<${MyCardPanel} ex=${ex} />`}
+    ${open === 'invite' && html`<${InviteMore} ex=${ex} quiet=${quiet} />`}
+    ${open === 'card' && card && html`<${MyCardPanel} ex=${ex} quiet=${quiet} />`}
     ${open === 'edit' && html`<div class="tool-panel"><${EditExchange} ex=${ex} onEx=${onEx} startOpen=${true}
       onClose=${() => setOpen(null)} />${drawn && html`<${RevealNamesNow} ex=${ex} onEx=${onEx} />`}</div>`}`;
 }

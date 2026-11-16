@@ -628,6 +628,27 @@ console.log('campfire waits');
     assert 'campfire waits' in out.stdout
 
 
+def test_share_bars_by_the_fire_are_quiet_only_beside_lofis_button():
+    # One ember button per screen. Lofi shows his own in the intro (the chat button) and for a host
+    # once everyone's ready (hold to draw), so the Invite and My card panels' share bars are quiet
+    # there. A host still waiting, or a guest who's done, has none of his: Send link is the ember one.
+    # (tests/share_behavior.mjs checks that GroupTools passes quiet on to both share bars.)
+    assert "actions=${{ replay: again }} quiet=${true} />" in (JS / "pages" / "intro.js").read_text()
+    assert "actions=${{ budget: onChangeVote }} quiet=${ready} />" in (JS / "pages" / "organizer.js").read_text()
+    assert "quiet=" not in (JS / "pages" / "waiting.js").read_text()
+
+
+def test_the_qr_code_library_loads_only_for_a_picture():
+    # Every page loads the components index, so a plain import would fetch the QR code library
+    # (27 KB, and too new for iOS 13) on every first visit. It loads with the first picture.
+    for f in JS.rglob("*.js"):
+        text = f.read_text()
+        assert not re.search(r"from\s+['\"][^'\"]*/qr\.js['\"]", text), f"{f.name} imports the QR code library up front"
+        if f.name != "qr.js":      # only qr.js, which loads late itself, may import uqr
+            assert not re.search(r"from\s+['\"][^'\"]*/uqr\.js['\"]", text), f"{f.name} imports uqr up front"
+    assert "import('./qr.js')" in (JS / "components" / "shareArt.js").read_text()
+
+
 def test_lofi_remembers_a_card_made_alone():
     page = (JS / "pages" / "reuse.js").read_text()
     alone = page.index("offer.solo")

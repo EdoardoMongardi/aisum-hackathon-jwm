@@ -152,9 +152,7 @@ export default {
   "Bring it to a gift exchange. I'll remember it, so you skip the questions.":
     '带它去参加礼物交换吧。我会记得它，你就不用再答一遍问题啦。',
   // saving and sharing pictures
-  "I'm {persona} 🐾 What's your Gift Personality?": '我是{persona} 🐾 你是哪种送礼人格？',
   'MY GIFT PERSONALITY': '我的送礼人格',
-  'We couldn’t prepare your picture. Try again, or copy the link.': '图片没做出来。再试一次，或者复制链接吧。',
   'Try again': '再试一次',
   'Save or share': '保存或分享',
   'Getting your picture ready…': '图片准备中…',
@@ -164,7 +162,6 @@ export default {
   'Sharing didn’t work here. Right-click the picture below to save it.': '这里没法直接分享。右键点击下面的图片就能保存。',
   'Sharing didn’t work here. Press and hold the picture below to save it.': '这里没法直接分享。长按下面的图片就能保存。',
   'Link copied.': '链接已复制。',
-  'Copy this link: {url}': '复制这个链接：{url}',
   'Your picture, ready to save': '你的图片，可以保存啦',
   'Or right-click the picture to save it.': '也可以右键点击图片保存。',
   'Or press and hold the picture to save it.': '也可以长按图片保存。',

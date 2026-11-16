@@ -123,7 +123,6 @@ export default {
   'In the draw': '已参加抽签',
   'Removing…': '移除中…',
   Remove: '移除',
-  'Paste this in the group chat. It reminds people to open the link in Safari or Chrome.': '把这段发到群里，它会提醒大家用 Safari 或 Chrome 打开链接。',
   'Around the fire': '篝火边',
   Invite: '邀请',
   'My card': '我的卡片',

@@ -20,8 +20,6 @@ export default {
   Copy: '复制',
   'Copied!': '已复制！',
   'Copy link': '复制链接',
-  'Copy invite': '复制邀请',
-  'Share…': '分享…',
   'Copy is blocked here. Press and hold the text above, then tap Copy.': '这里没法一键复制。长按上面的文字，再点「复制」。',
   'Something went wrong': '出了点小问题',
   'Lofi tripped over this page. Refreshing usually fixes it.': 'Lofi 在这一页绊了一跤。刷新一下通常就好了。',

@@ -73,9 +73,12 @@ Send link works in Messages, WeChat, WhatsApp and Instagram DMs.
 - Both pictures are drawn as soon as the bar appears, one after the other (phones have little
   memory). Until they're ready, IG Story and Picture wait and the hint says "Getting your
   pictures ready…". If drawing fails, a line says so, with Try again; the link buttons always work.
+  If the invitation itself didn't load (right after lighting a campfire), the hint doesn't promise
+  pictures: the page's error box has Try again.
 - One ember button per screen: on the shared card page `/c/{id}` Send link is a quiet button
   (Lofi's button, such as Get my card, is that page's ember button), and on the screen after lighting a
-  campfire "Next" becomes the quiet one.
+  campfire "Next" becomes the quiet one. By the fire, the Invite and My card panels' share bars are
+  quiet too: Lofi's button is the ember one there.
 
 Where it appears:
 
@@ -98,7 +101,7 @@ back at full size and with the picture squeezed to 540 px wide.
 
 | Picture | Sizes | What's on it | QR opens | Stub words |
 |---|---|---|---|---|
-| Card | 3:4 (1080×1440), 9:16 (1080×1920) | The paper card, tilted a little: art, name (Chinese name with the English name small under it), vibe, MBTI and star sign, Lofi's line | The card's page, `/c/{id}` | "What's your Gift Personality?" / "Scan and chat with Lofi to find out" · 你是哪种送礼人格？/ 扫码和 Lofi 聊几句就知道 |
+| Card | 3:4 (1080×1440), 9:16 (1080×1920) | The paper card, tilted a little: art, name (Chinese name with the English name small under it), MBTI and star sign, Lofi's line | The card's page, `/c/{id}` | "What's your Gift Personality?" / "Scan and chat with Lofi to find out" · 你是哪种送礼人格？/ 扫码和 Lofi 聊几句就知道 |
 | Reveal | 3:4, 9:16 (as today) | The photo as a polaroid, or the card art when there is no photo; Lofi's sticker; "Sam was my giver", the tier and the amount (as today) | Home, `/` | "Start your own gift exchange" / "Scan to light a campfire with Lofi" · 你也来办一场礼物交换 / 扫码，和 Lofi 一起点燃篝火 |
 | Invite (new) | 3:4, 9:16 | The campfire art with Lofi; a paper invitation with a wax seal: host's first name, campfire name, occasion, gift day, budget words, how many have joined | The invite, `/x/{id}` | "Scan to join the campfire" / "Lofi runs the gift swap" · 扫码加入篝火 / 礼物交换，Lofi 来张罗 |
 
@@ -116,9 +119,9 @@ back at full size and with the picture squeezed to 540 px wide.
 
 | File | Change |
 |---|---|
-| `static/js/vendor/uqr.mjs` + `LICENSE-uqr.txt` | New. uqr 0.1.3 (MIT, unjs, a port of Nayuki's QR Code generator), downloaded once from unpkg.com and kept unchanged |
+| `static/js/vendor/uqr.js` + `LICENSE-uqr.txt` | New. uqr 0.1.3 (MIT, unjs, a port of Nayuki's QR Code generator), downloaded once from unpkg.com and kept unchanged |
 | `static/js/components/qr.js` | New. Link to QR squares (uses `uqr`); draws them on a canvas |
-| `static/js/components/shareArt.js` | New. The shared drawing: sky, stars, glow, wordmark, paper card, ticket stub |
+| `static/js/components/shareArt.js` | New. The shared drawing: sky, stars, glow, wordmark, paper card, ticket stub. The stub's QR code library loads with the first picture (`loadQr()`), not with every page |
 | `static/js/components/cardImage.js` | Redrawn with `shareArt.js`; draws `post` and `story` |
 | `static/js/components/inviteImage.js` | New. The invite picture |
 | `static/js/components/RevealComposer.js` | Redrawn with `shareArt.js`; shares the picture only |
@@ -128,7 +131,7 @@ back at full size and with the picture squeezed to 540 px wide.
 | `static/js/components/tiers.js` | `tierText`: a tier's name without its emoji, for the reveal picture |
 | `static/js/lib/clipboard.js` | The one copy helper; adds sharing a link and sharing a picture; `shareText` goes |
 | `static/js/pages/invite.js`, `roster.js`, `cardpage.js` | Use the share bar. The invite screen loads the public invitation for its pictures and shows `ErrorBox` if that fails. `cardstep.js` and `revealpic.js` need no change |
-| `tests/frontend_harness.mjs` | Loads each module once: with the new files, two importers of one file could race to link it |
+| `tests/frontend_harness.mjs` | Loads and links each module once: with the new files, two importers of one file could race to link it. It also runs a page's `import()` (the QR code library loads late) |
 | `static/css/components.css` | Share bar and full-size picture styles |
 | `static/js/i18n/zh-*.js` | The new Chinese lines, written the way `docs/i18n.md` asks |
 | `src/routes/events.py` | New event names: `card_link_shared`, `card_story_shared`, `invite_link_shared`, `invite_story_shared`, `invite_picture_shared`, `invite_picture_saved`, `share_link_copied` (the card and reveal picture events keep their names) |

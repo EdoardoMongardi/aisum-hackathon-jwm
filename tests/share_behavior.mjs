@@ -42,6 +42,14 @@ assert.ok(f.text.includes('Academic Weapon'));
 assert.ok(f.text.some(line=>line.startsWith('“One chapter ahead')));
 assert.ok(f.text.includes("What's your Gift Personality?"));
 assert.ok(f.text.includes('MY GIFT PERSONALITY'),'the story has its kicker');
+const drawnAt=[];                     // for each square painted, how many pictures were made by then
+f.ctx.fillRect=()=>drawnAt.push(f.outputs.length);
+const madeBefore=f.outputs.length;
+await renderCardImage(card,'post');
+await settle();
+delete f.ctx.fillRect;
+assert.ok(drawnAt.length>100,'the QR code is painted');
+assert.ok(drawnAt.every(n=>n===madeBefore),'every square goes on before the picture is made');
 
 // --- the invite picture: only what the public invitation shows ---------------------------------
 const {renderInviteImage,budgetWords,inviteFacts}=await f.module('static/js/components/inviteImage.js');
@@ -62,6 +70,13 @@ assert.ok(!f.text.some(line=>line.includes('SECRETNAME')),'never anyone but the 
 assert.equal(budgetWords({mode:'classic',classic_amount:30}),'$30 each');
 assert.equal(inviteFacts({...invite,member_count:0}).at(-1),'Be the first by the fire');
 assert.equal(inviteFacts({...invite,member_count:1}).at(-1),'1 friend by the fire');
+const inviteSquares=[];
+f.ctx.fillRect=()=>inviteSquares.push(f.outputs.length);
+const invitesBefore=f.outputs.length;
+await renderInviteImage(invite,'post');
+await settle();
+delete f.ctx.fillRect;
+assert.ok(inviteSquares.length>100 && inviteSquares.every(n=>n===invitesBefore),'its QR code goes on before the picture is made');
 
 // --- the share bar on a phone (iPhone Safari) ----------------------------------------------------
 const {ShareBar}=await f.module('static/js/components/ShareBar.js');
@@ -126,6 +141,11 @@ const failed=bar({pictures:{post:null,story:null},error:'We couldn’t make the 
 handlers(failed)[COPY+1]();
 assert.equal(retried,1);
 
+// Pictures that can't come (the invitation didn't load): no "Getting your pictures ready…" forever.
+const none=content(bar({pictures:{post:null,story:null},drawing:false}));
+assert.equal(none.includes('Getting your pictures ready'),false);
+assert.match(none,/Send link works in WeChat/);
+
 // --- the share bar on a laptop: pictures download --------------------------------------------------
 const g=fixture();
 g.sandbox.window.isSecureContext=true;
@@ -141,12 +161,110 @@ await handlers(desk())[COPY+1]();
 assert.equal(copied.at(-1),'Join us!');
 assert.match(content(desk()),/Invite message copied./);
 assert.deepEqual(await names(g),['invite_picture_saved']);
+// A laptop with a share menu (Safari on a Mac, Chrome or Edge on Windows): the pictures still
+// download, and Send link still opens the menu.
+const deskShared=[];
+g.sandbox.navigator.canShare=()=>true;
+g.sandbox.navigator.share=async data=>{deskShared.push(data);};
+await handlers(desk())[PICTURE]();
+await handlers(desk())[STORY]();
+assert.equal(g.downloads.length,4);
+assert.deepEqual(deskShared,[]);
+await handlers(desk())[SEND]();
+assert.deepEqual(Object.keys(deskShared.at(-1)),['url']);
+// A laptop inside WeChat's own browser: no menu and no download; the picture shows full size.
+g.sandbox.navigator.userAgent=WECHAT;
+const sharedBefore=deskShared.length,downloadsBefore=g.downloads.length;
+await handlers(desk())[PICTURE]();
+assert.equal(g.downloads.length,downloadsBefore);
+assert.equal(deskShared.length,sharedBefore);
+assert.match(content(desk()),/Right-click the picture to save it./);
+g.sandbox.navigator.userAgent='';
 
 // --- the card's share bar draws both pictures, one after the other ---------------------------------
 const h=fixture();
 const {CardShare}=await h.module('static/js/components/CardShare.js');
-h.render(CardShare,{card});h.flush();await settle();
+h.render(CardShare,{card});h.flush();
+for(let i=0;i<400&&h.outputs.length<2;i++)await new Promise(resolve=>setTimeout(resolve,5));   // the QR code library loads late
+await settle();
 const drawn=h.render(CardShare,{card});
 const pictures=drawn.values.find(value=>value&&typeof value==='object'&&'post' in value&&'story' in value);
 assert.ok(pictures.post instanceof Blob&&pictures.story instanceof Blob);
 assert.deepEqual(h.outputs,[[1080,1440],[1080,1920]],'Picture first, then the story');
+
+// --- the invite's share bar: quiet where the page's ember button is something else, and no
+// pictures promised when the invitation didn't load ------------------------------------------------
+const prop=(node,name)=>node.values[node.strings.findIndex(s=>s.trimEnd().endsWith(name+'='))];
+const m=fixture();
+const {InviteShare}=await m.module('static/js/components/InviteShare.js');
+let inviteBar=m.render(InviteShare,{exchangeId:'mnpqrstuvw',invite:null,quiet:true,failed:true});
+assert.equal(prop(inviteBar,'quiet'),true);
+assert.equal(prop(inviteBar,'drawing'),false);
+inviteBar=m.render(InviteShare,{exchangeId:'mnpqrstuvw',invite:null});
+assert.equal(prop(inviteBar,'quiet'),false);
+assert.equal(prop(inviteBar,'drawing'),true);
+
+// --- right after lighting a campfire: if the invitation doesn't load, its share bar knows --------
+const named=(name)=>({[name]:function(){}})[name];
+let reachable=false;
+const n=fixture();
+const {InviteScreen}=await n.module('static/js/pages/invite.js',{
+  '../api.js':{api:{get:async()=>{if(!reachable)throw new Error('offline');return invite;}}},
+  '../router.js':{navigate(){}},
+  '../components/index.js':{InviteShare:named('InviteShare')},
+  './shared.js':{ErrorBox:named('ErrorBox')},
+  './campfire.js':{DeskHead:named('DeskHead'),NightHead:named('NightHead'),Says:named('Says')},
+});
+const created={exchange_id:'mnpqrstuvw',invite_text:'Join us!'};
+n.render(InviteScreen,{created,takesPart:true});n.flush();await settle();
+let lit=n.render(InviteScreen,{created,takesPart:true});
+assert.equal(prop(lit,'failed'),true);
+reachable=true;
+prop(lit,'onRetry')();                // the error box's Try again
+await settle();
+lit=n.render(InviteScreen,{created,takesPart:true});
+assert.equal(prop(lit,'failed'),false);
+
+// --- by the fire: the panels' share bars follow GroupTools' quiet, which the screens set only
+// where Lofi shows his own ember button --------------------------------------------------------------
+const find=(node,name,out=[])=>{
+  if(!node||typeof node!=='object')return out;
+  if(Array.isArray(node)){node.forEach(n=>find(n,name,out));return out;}
+  (node.values||[]).forEach((v,i)=>{
+    if(typeof v==='function'&&v.name===name&&node.strings[i].trimEnd().endsWith('<')){
+      const props={};
+      for(let j=i+1;j<node.values.length;j++){const m=node.strings[j].match(/(\w+)=\s*$/);if(!m)break;props[m[1]]=node.values[j];}
+      out.push({fn:v,props});
+    }
+    find(v,name,out);
+  });
+  return out;
+};
+const r=fixture();
+r.sandbox.window.location={origin:'https://corgift.test'};
+const {GroupTools}=await r.module('static/js/pages/roster.js',{
+  '../api.js':{api:{}},
+  '../components/index.js':{CardShare:named('CardShare'),InviteShare:named('InviteShare'),
+    PersonaCard:named('PersonaCard'),PersonaMini:named('PersonaMini')},
+  './hooks.js':{personaFor:()=>null,useMeta:()=>({meta:null})},
+  './shared.js':{ErrorBox:named('ErrorBox')},
+  './campfire.js':{Tools:named('Tools')},
+  './edit.js':{EditExchange:named('EditExchange'),RevealNamesNow:named('RevealNamesNow')},
+  './icons.js':{BudgetIcon:named('BudgetIcon'),CardIcon:named('CardIcon'),ChevronIcon:named('ChevronIcon'),
+    EditIcon:named('EditIcon'),InviteIcon:named('InviteIcon'),ReplayIcon:named('ReplayIcon'),WhoIcon:named('WhoIcon')},
+});
+const fireEx={exchange_id:'mnpqrstuvw',name:'Dorm 4B',status:'open',occasion_label:'Christmas',gift_day:'2026-12-12',
+  me:{card:{card_id:'abcdefghjk',type:'gym_rat'}}};
+function shareBarIn(tool,quiet){
+  r.reset();
+  const props={ex:fireEx,onEx(){},tools:['who','invite','card'],...(quiet===undefined?{}:{quiet})};
+  prop(r.render(GroupTools,props),'items').find(item=>item[0]===tool)[3]();   // open the panel
+  const [panel]=find(r.render(GroupTools,props),tool==='invite'?'InviteMore':'MyCardPanel');
+  const [bar]=find(panel.fn(panel.props),tool==='invite'?'InviteShare':'CardShare');
+  return bar.props.quiet;
+}
+assert.equal(shareBarIn('invite',true),true,'beside Lofi\'s ember button, Send link is quiet');
+assert.equal(shareBarIn('card',true),true);
+assert.equal(shareBarIn('invite',false),false,'with none of his, Send link is the ember button');
+assert.equal(shareBarIn('card',undefined),false);
+

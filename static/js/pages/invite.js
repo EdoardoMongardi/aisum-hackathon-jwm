@@ -25,7 +25,8 @@ export function InviteScreen({ created, takesPart }) {
     <${NightHead} title=${t('Your campfire is lit!')} />
     <${Says} named=${true}>${t("Yay, the fire's going! Send the link to your group chat, or post the picture. Its QR code opens the campfire.")}</${Says}>
     <div class="setup-box">
-      <${InviteShare} exchangeId=${created.exchange_id} invite=${invite} message=${created.invite_text} />
+      <${InviteShare} exchangeId=${created.exchange_id} invite=${invite} message=${created.invite_text}
+        failed=${Boolean(error)} />
       <${ErrorBox} error=${error} onRetry=${load} />
     </div>
     <button type="button" class="btn btn--ghost" onClick=${go}>

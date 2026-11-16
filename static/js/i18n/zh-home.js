@@ -82,9 +82,6 @@ export default {
 
   // --- the invite, right after lighting it ---
   'Your campfire is lit!': '篝火点燃啦！',
-  "Yay, the fire's going! Paste this invite in your group chat. It reminds everyone to open the link in Safari or Chrome.":
-    '耶，火生起来啦！把这段邀请发到群里，它会提醒大家用 Safari 或 Chrome 打开链接。',
-  'Just the link:': '只要链接的话：',
   'Next: join in yourself': '下一步：你也加入吧',
   'Go to your campfire': '去你的篝火',
   // the invite's share bar and picture (invite.js, InviteShare.js, inviteImage.js)
