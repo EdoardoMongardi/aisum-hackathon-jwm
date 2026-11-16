@@ -104,6 +104,18 @@ def build_stats(*, now: datetime, team: frozenset[str], exchanges: list[Exchange
     team_uids = {m.uid for m in members if m.email.lower() in team}
     team_uids |= {a.uid for a in accounts or [] if a.email.lower() in team}
 
+    # "Just me" campfires (Get my card) aren't campfires: they get their own row.
+    solo_ids = {e.id for e in exchanges if e.solo}
+    solos = [m for m in members if m.exchange_id in solo_ids and m.uid not in team_uids]
+    members = [m for m in members if m.exchange_id not in solo_ids]
+    exchanges = [e for e in exchanges if not e.solo]
+    group_joins = defaultdict(list)
+    for m in members:
+        group_joins[m.uid].append(m.joined_at)
+    solo = {"started": len(solos), "finished": sum(1 for m in solos if m.quiz_done),
+            "then_campfire": sum(1 for s in solos
+                                  if any(t >= s.joined_at for t in group_joins[s.uid]))}
+
     # Everyone outside the team who joined a campfire, with the furthest steps they reached.
     people: dict[str, dict] = {}
     for m in members:
@@ -158,6 +170,7 @@ def build_stats(*, now: datetime, team: frozenset[str], exchanges: list[Exchange
             "people": {"joined": sorted(_iso(p["joined"]) for p in people.values()),
                        "funnel": funnel},
             "campfires": campfires,
+            "solo": solo,
             "llm": llm}
 
 
