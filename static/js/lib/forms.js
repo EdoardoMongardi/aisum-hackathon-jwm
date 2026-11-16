@@ -3,7 +3,6 @@
 import { addDays, daysBetween } from './dates.js';
 import { t } from './i18n.js';
 
-export const WRAP_UP_DAY = '2026-12-03';
 export const TOP_MAX = 1500;   // the highest ladder top, the same as TOP_MAX in src/schemas.py
 const LADDERS = ['chill', 'spicy', 'wild'];
 
@@ -60,7 +59,6 @@ export function createWarnings(f, today) {
   if (!f.gift_day || f.gift_day <= today) return out;
   const days = daysBetween(today, f.gift_day);
   if (days < (f.style === 'mailing' ? 10 : 5)) out.push(t('Heads up: online orders may not arrive in time.'));
-  if (f.gift_day > WRAP_UP_DAY) out.push(t('Corgift wraps up Dec 3: draw by Dec 2 so Lofi can pick gifts.'));
   return out;
 }
 

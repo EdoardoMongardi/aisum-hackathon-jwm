@@ -259,12 +259,11 @@ def test_create_body_fits_the_api_model():
 @needs_node
 def test_create_warnings():
     mailing_soon = {**FORM, "style": "mailing", "gift_day": "2026-11-13"}
-    after_wrap_up = {**FORM, "gift_day": "2026-12-12"}
+    after_dec_3 = {**FORM, "gift_day": "2026-12-12"}
     got = run_js("lib/forms.js", f"[m.createWarnings({json.dumps(mailing_soon)}, '2026-11-07'), "
-                 f"m.createWarnings({json.dumps(after_wrap_up)}, '2026-11-07'), "
+                 f"m.createWarnings({json.dumps(after_dec_3)}, '2026-11-07'), "
                  f"m.createWarnings({json.dumps(FORM)}, '2026-11-01')]")
-    assert got == [["Heads up: online orders may not arrive in time."],
-                   ["Corgift wraps up Dec 3: draw by Dec 2 so Lofi can pick gifts."], []]
+    assert got == [["Heads up: online orders may not arrive in time."], [], []]
 
 
 @needs_node
@@ -494,13 +493,13 @@ assert.deepEqual(navs, [['/x/solo234567', false]]);
 // When making the card fails, the page that came back says why.
 await visit();
 makeSolo = async () => {
-  throw Object.assign(new Error('Corgift wraps up on Dec 3, so new cards are closed. Thanks for playing!'), {code: 'TOO_LATE'});
+  throw Object.assign(new Error('Lots of people at once! Try again in a moment.'), {code: 'BUSY'});
 };
 await onSignedIn();
 shown = lofi(f.render(CardPage, {id: 'abc'}));
 assert.equal(shown.ask, 'get');
 assert.equal(shown.progress.busy, false);
-assert.match(shown.progress.error.message, /new cards are closed/);
+assert.match(shown.progress.error.message, /Lots of people at once/);
 
 // It stays on Get my card even when the page knows you have a card, so its error still shows.
 meCard = {card: {card_id: 'xyz'}};
@@ -695,15 +694,6 @@ def test_reminder_names_nobody():
 
 
 
-# --- wrap-up banner (C14) ----------------------------------------------------------------------
-
-@needs_node
-def test_wrap_up_banner_dates():
-    got = run_js("lib/wrapup.js", "['2026-11-30', '2026-12-01', '2026-12-03', '2026-12-04'].map((d) => m.wrapUpNotice(d))")
-    assert got == [None, "Corgift wraps up Dec 3: draw by Dec 2.", "Corgift wraps up Dec 3: draw by Dec 2.", None]
-
-
-
 # --- funnel events (C15) -----------------------------------------------------------------------
 
 FUNNEL = {
@@ -870,7 +860,7 @@ def test_lofi_welcome_matches_the_exchange():
     assert "Mia starts the draw" in member_lines[2] and "gift tickets" in member_lines[3]
     assert "until the morning of the gift day" in member_lines[4]
     assert "you start the draw" in host_lines[2] and "a week before the gift day" in host_lines[4]
-    assert "$30" in classic_lines[3] and "until Dec 3" in classic_lines[4]
+    assert "$30" in classic_lines[3] and "until the morning of the gift day" in classic_lines[4]
 
 
 @needs_node
