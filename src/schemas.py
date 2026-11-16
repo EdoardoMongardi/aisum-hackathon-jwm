@@ -306,6 +306,7 @@ class MyCardOut(BaseModel):
     exchange_name: str
     from_exchange_id: str
     card: SharedCardOut
+    solo: bool = False                   # made alone with Lofi, in a "just me" campfire
 
 
 class ReuseCardIn(BaseModel):

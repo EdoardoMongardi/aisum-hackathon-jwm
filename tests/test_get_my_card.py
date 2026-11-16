@@ -6,7 +6,7 @@ import pytest
 from src.domain.dates import DRAW_DEADLINE
 from src.routes.common import solo_id
 from tests.fakes import reply, user_headers
-from tests.helpers import create, join
+from tests.helpers import create, finish_quiz, join
 from tests.test_profile import GOOD
 from tests.test_questionnaire import FULL
 
@@ -149,3 +149,34 @@ def test_a_group_quiz_still_ends_on_the_gift_day(client, store):
         assert answer(client, group, step)["question"]["step"] == step + 1
     out = answer(client, group, 15, "2026-11-19")
     assert out["card"] and str(store.get_member(group, "mia").personal_date) == "2026-11-19"
+
+
+def test_a_solo_card_is_offered_in_the_next_campfire(client, store):
+    mine = solo(client)
+    finish_quiz(store, mine, "mia")
+    offer = client.get("/api/me/card", headers=user_headers("mia")).json()
+    assert offer["from_exchange_id"] == mine and offer["solo"] is True
+    group = create(client, "org")
+    join(client, group, "mia")
+    out = client.post(f"/api/exchanges/{group}/quiz/reuse", json={"from_exchange_id": mine},
+                      headers=user_headers("mia")).json()
+    assert out["question"]["kind"] == "date"      # the gift day is still theirs to confirm
+    assert store.get_member(group, "mia").card_id == "card-mia"
+
+
+def test_a_group_card_is_not_marked_solo(client, store):
+    group = create(client, "org")
+    join(client, group, "mia")
+    finish_quiz(store, group, "mia")
+    assert client.get("/api/me/card", headers=user_headers("mia")).json()["solo"] is False
+
+
+def test_reusing_a_card_in_the_solo_campfire_finishes_it(client, store):
+    group = create(client, "org")
+    join(client, group, "mia")
+    finish_quiz(store, group, "mia")
+    mine = solo(client)
+    out = client.post(f"/api/exchanges/{mine}/quiz/reuse", json={"from_exchange_id": group},
+                      headers=user_headers("mia")).json()
+    assert out["question"] is None and out["card"]["card_id"] == "card-mia"
+    assert store.get_member(mine, "mia").quiz.done

@@ -26,7 +26,7 @@ def latest_card(store: Store, uid: str) -> MyCardOut | None:
             if card:
                 return MyCardOut(exchange_name=membership.name,
                                  from_exchange_id=membership.exchange_id,
-                                 card=card)
+                                 card=card, solo=membership.solo)
     return None
 
 
@@ -48,6 +48,9 @@ def reuse_card(store: Store, exchange_id: str, uid: str, from_exchange_id: str,
             raise ExchangeDrawn("The draw already happened, so the quiz is closed.")
         m.profile, m.card_id = source.profile, source.card_id
         remember(m, lang)   # emails follow the language they last used
+        if e.solo:          # a "just me" campfire has no gift day to confirm
+            m.quiz.done = True
+            return m
         # Reusing a card still needs this exchange's gift-day check.
         m.quiz.step = questionnaire.GIFT_DAY_STEP if m.quiz.version == 2 else GIFT_DAY_STEP
         return m
