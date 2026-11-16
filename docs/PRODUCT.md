@@ -253,7 +253,7 @@ days (Singles' Day). **P2** = later, if time allows.
 | K1 | 16 types (section 8), each with one pre-made image of Lofi in that persona, in a shared art style. The images are made in advance with our own image tool (such as Nano Banana), whose terms must allow this use, never generated per user | P0 |
 | K2 | Lofi picks the best-fitting type and writes one personal line (15 words at most). The broad types catch anyone whose answers don't point to a specific interest. Two people in a group can share a type | P0 |
 | K3 | The card is mostly image: type name, MBTI and zodiac badges (if given), the personal line, and the Corgift name and web address (some platforms don't allow links) | P0 |
-| K4 | Save as an image (3:4) or share a link; the link opens a public card page with **Start your own exchange** | P0 |
+| K4 | Share it from the share bar (Send link, IG Story, a 3:4 picture, Copy link); the link opens a public card page where Lofi offers **Get my card** | P0 |
 | K5 | The card shows nothing private beyond type, MBTI, zodiac and the personal line | P0 |
 
 ### 7.6 Draw
@@ -408,7 +408,7 @@ arc", "aux cord").
 **Loops**
 1. **Join loop:** one organizer's link brings every participant in to sign in.
 2. **Card loop:** participants share their Gift Personality card; friends who open it see
-   **Start your own exchange**.
+   **Get my card**: their own card from a short chat with Lofi, to bring to their next exchange.
 3. **Organizer loop:** participants start exchanges in their other circles: clubs, family, roommates.
 4. **Reveal loop:** reveal pictures on gift days. Exchanges for occasions before Dec 3
    (Singles' Day, Friendsgiving, Black Friday) bring these inside the window.

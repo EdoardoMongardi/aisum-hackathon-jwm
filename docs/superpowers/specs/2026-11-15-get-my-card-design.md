@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Status | Approved by Edoardo, Nov 15, 2026 · server built (PR 1); pages wait for share links (PR 2) |
-| Owner | Edoardo builds every part (no split by workstream), in two PRs off `main` (branch `edoardo/get-my-card`) |
+| Status | Approved by Edoardo, Nov 15, 2026 · built: server in PR 1, pages in PR 2 |
+| Owner | Edoardo builds every part (no split by workstream), in two PRs off `main` (`edoardo/get-my-card`, then `edoardo/get-my-card-pages`) |
 | Touches | Models, schemas and both stores; `routes/me.py`, `routes/exchanges.py` and the link preview in `routes/cards.py`; the quiz (`agent/quiz.py`, `agent/questionnaire.py`) and `agent/reuse.py`; `team_stats.py` and `/team`; the pages `cardpage.js`, `lib/steps.js`, a new `lib/cardask.js`, `exchange.js`, a new `solo.js`, `reuse.js` and `cardstep.js`; the Chinese words. Shares the card page with the share-links work; see the last section |
 
 ## Problem
@@ -214,8 +214,8 @@ drawn campfire, and a solo one is never drawn. Emails only go out for drawn camp
 ## Working alongside share links
 
 The share-links work (spec `2026-11-15-share-links-design.md`, plan
-`plans/2026-11-15-share-links.md`, branch `edoardo/share-links`) is planned and about to be
-built. It changes what a shared card leads to, and both changes meet on the card page.
+`plans/2026-11-15-share-links.md`, branch `edoardo/share-links`) merged first, as #88. It
+changes what a shared card leads to, and both changes meet on the card page.
 
 - **It sends more people to the card page.** Its card picture ends with a QR code that opens
   `/c/{id}` under "What's your Gift Personality? / Scan and chat with Lofi to find out".
@@ -225,8 +225,6 @@ built. It changes what a shared card leads to, and both changes meet on the card
     `AGENTS.md`, which merge cleanly. So it can go up and merge any time.
   - PR 2 (pages) starts after share links is on `main` and builds on it. Everyone builds on
     `main`, never on someone else's branch.
-  - If share links slips, PR 2 can go first. Share links then rebases: it keeps its
-    one-line `cardpage.js` change and drops its own copy of the shared Chinese line.
 - **The card page.** Share links changes one line there, `<CardShare card quiet />`, so that
   Send link is quiet and Lofi's panel holds the page's ember button. That ember button is
   now **Get my card**, **See my card** or **Start a gift exchange with this card**. The panel
