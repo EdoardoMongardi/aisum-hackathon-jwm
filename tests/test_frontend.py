@@ -582,7 +582,9 @@ def test_a_solo_campfire_ends_on_its_own_screen():
 
 def test_lofi_remembers_a_card_made_alone():
     page = (JS / "pages" / "reuse.js").read_text()
-    assert "offer.solo" in page and "You made your {persona} card with me." in page
+    alone = page.index("offer.solo")
+    # A card made alone gets its own line; any other card still names its campfire.
+    assert alone < page.index("You made your {persona} card with me.") < page.index("from {campfire}")
 
 
 GET_MY_CARD_LINES = [
