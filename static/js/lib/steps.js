@@ -7,7 +7,7 @@ import { t } from './i18n.js';
 export function pickStep(ex, local = {}) {
   const me = ex.me;
   // Get my card (a "just me" campfire): straight into the chat, then your card and the way on.
-  if (ex.solo) return me.quiz_done || local.cardJustMade ? 'solo' : 'quiz';
+  if (ex.solo) return (me.quiz_done || local.cardJustMade) ? 'solo' : 'quiz';
   if (ex.status !== 'drawn') {
     if (!me.participates) return 'waiting';
     if (local.changingVote) return 'vote';

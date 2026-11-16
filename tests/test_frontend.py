@@ -338,6 +338,9 @@ STEPS = [
     ("get my card goes straight into the chat", {**exchange(mode="classic"), "solo": True}, {}, "quiz"),
     ("get my card ends on its own screen", {**exchange(mode="classic", quiz_done=True), "solo": True}, {}, "solo"),
     ("right after the chat too", {**exchange(mode="classic"), "solo": True}, {"cardJustMade": {"type": "gym_rat"}}, "solo"),
+    ("get my card never asks for a vote", {**exchange(quiz_done=True), "solo": True}, {"changingVote": True}, "solo"),
+    ("or shows the waiting room", {**exchange(participates=False), "solo": True}, {}, "quiz"),
+    ("or a draw", {**exchange(status="drawn", ladder="spicy", in_draw=True), "solo": True}, SEEN, "quiz"),
 ]
 
 
