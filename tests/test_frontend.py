@@ -347,6 +347,35 @@ def test_pick_step(name, ex, local, step):
     assert run_js("lib/steps.js", f"m.pickStep({json.dumps(ex)}, {json.dumps(local)})") == step
 
 
+# --- Get my card ---------------------------------------------------------------------------------
+
+@needs_node
+def test_what_lofi_offers_under_a_shared_card():
+    cases = [{"signedIn": False, "mine": None, "cardId": "abc"},
+             {"signedIn": True, "cardId": "abc"},                          # still asking
+             {"signedIn": True, "mine": None, "cardId": "abc"},
+             {"signedIn": True, "mine": {"card_id": "abc"}, "cardId": "abc"},
+             {"signedIn": True, "mine": {"card_id": "xyz"}, "cardId": "abc"}]
+    got = run_js("lib/cardask.js", f"{json.dumps(cases)}.map(m.cardAsk)")
+    assert got == ["get", "wait", "get", "start", "see"]
+
+
+@needs_node
+def test_get_my_card_opens_your_card_or_your_chat():
+    got = run_js("lib/cardask.js", """await (async () => {
+      const calls = [];
+      const api = (mine) => ({
+        get: async (path) => { calls.push(['get', path]); return mine; },
+        post: async (path, body) => { calls.push(['post', path, body]); return {exchange_id: 'solo234567'}; },
+      });
+      return [await m.myCardPath(api({card: {card_id: 'mine234567'}}), 'Asia/Shanghai'),
+              await m.myCardPath(api(null), 'Asia/Shanghai'), calls];
+    })()""")
+    assert got == ["/c/mine234567", "/x/solo234567",
+                   [["get", "/api/me/card"], ["get", "/api/me/card"],
+                    ["post", "/api/me/solo", {"timezone": "Asia/Shanghai"}]]]
+
+
 @needs_node
 def test_who_has_finished():
     members = [
