@@ -20,7 +20,7 @@ from .domain.dates import KEYS_END, SCORE_START
 from .domain.draw import MIN_PARTICIPANTS
 from .limits import LLM_CALLS_PER_DAY, utc_day
 from .models import ExchangeDoc
-from .store.base import MemberStat
+from .store.base import MemberStat, SignIn
 
 log = logging.getLogger("corgift.team")
 
@@ -120,10 +120,12 @@ def _iso(t: datetime) -> str:
 def build_stats(*, now: datetime, team: frozenset[str], exchanges: list[ExchangeDoc],
                 members: list[MemberStat], counters: dict[str, dict[str, int]],
                 accounts: list[Account] | None, accounts_problem: str | None,
-                budget: float | None, spent: float | None, spend_log: dict[str, float]) -> dict:
+                budget: float | None, spent: float | None, spend_log: dict[str, float],
+                sign_ins: list[SignIn] = ()) -> dict:
     """Everything the page shows, as counts and times only."""
     team_uids = {m.uid for m in members if m.email.lower() in team}
     team_uids |= {a.uid for a in accounts or [] if a.email.lower() in team}
+    team_uids |= {s.uid for s in sign_ins if s.email.lower() in team}
 
     # "Just me" campfires (Get my card) aren't campfires: they get their own row.
     solo_ids = {e.id for e in exchanges if e.solo}
@@ -146,11 +148,14 @@ def build_stats(*, now: datetime, team: frozenset[str], exchanges: list[Exchange
         person["joined"] = min(person["joined"], m.joined_at)
         for step in FUNNEL:
             person[step] = person.get(step, False) or getattr(m, step)
-    # Everyone outside the team who used Corgift: joined a campfire, or got their card alone.
+    # Everyone outside the team this app has seen: signed in (the server's own notes, see
+    # main.NoteSignIns), joined a campfire, or got their card alone; each from the first time.
     # The top number falls back to this while the sign-in list doesn't load.
     used = {uid: person["joined"] for uid, person in people.items()}
-    for s in solos:
-        used[s.uid] = min(used.get(s.uid, s.joined_at), s.joined_at)
+    firsts = [(s.uid, s.joined_at) for s in solos]
+    firsts += [(s.uid, s.first_seen) for s in sign_ins if s.uid not in team_uids]
+    for uid, at in firsts:
+        used[uid] = min(used.get(uid, at), at)
     funnel = [{"step": "joined", "count": len(people)}] + [
         {"step": step, "count": sum(1 for p in people.values() if p[step])} for step in FUNNEL]
 
@@ -222,7 +227,7 @@ def collect(state) -> dict:
     return build_stats(now=now, team=config.TEAM_EMAILS, exchanges=store.list_all_exchanges(),
                        members=store.list_member_stats(), counters=store.list_user_counters(),
                        accounts=accounts, accounts_problem=problem, budget=budget, spent=spent,
-                       spend_log=spend_log)
+                       spend_log=spend_log, sign_ins=store.list_sign_ins())
 
 
 def team_stats(state) -> dict:

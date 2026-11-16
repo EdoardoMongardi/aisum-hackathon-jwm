@@ -21,7 +21,7 @@ from ..errors import (AlreadyHasTicket, ExchangeDrawn, ExchangeFull, LimitReache
 from ..models import (CardDoc, ExchangeDoc, MemberDoc, MembershipDoc, OutboxDoc, TicketDoc,
                       TicketView, UserDoc)
 from .base import (MEMBER_STAT_FIELDS, DrawPlan, DrawResult, ExchangeChange, MemberChange,
-                   MemberStat, member_stat)
+                   MemberStat, SignIn, member_stat)
 
 
 def _dump(model) -> dict:
@@ -281,6 +281,16 @@ class FirestoreStore:
     def list_user_counters(self) -> dict[str, dict[str, int]]:
         query = self.db.collection("users").select(["counters"])
         return {s.id: dict((s.to_dict() or {}).get("counters") or {}) for s in query.stream()}
+
+    def note_sign_in(self, uid: str, email: str, at: datetime) -> None:
+        try:      # create() refuses a document that exists: an earlier note is never changed
+            self.db.collection("sign_ins").document(uid).create(
+                _dump(SignIn(uid=uid, email=email.lower(), first_seen=at)))
+        except AlreadyExists:
+            pass
+
+    def list_sign_ins(self) -> list[SignIn]:
+        return [SignIn.model_validate(s.to_dict()) for s in self.db.collection("sign_ins").stream()]
 
     def _spend_log(self):
         return self.db.collection("stats").document("llm_spend")

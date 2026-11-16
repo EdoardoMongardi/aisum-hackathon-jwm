@@ -1,8 +1,11 @@
-"""FirestoreStore without a database: busy transactions are tried again, and the runtime
-switches always include budget_low. (Draw-night races were checked on the Firestore emulator.)
+"""FirestoreStore without a database: busy transactions are tried again, the runtime
+switches always include budget_low, and a sign-in is noted once. (Draw-night races were
+checked on the Firestore emulator.)
 """
+from datetime import datetime, timedelta, timezone
+
 import pytest
-from google.api_core.exceptions import Aborted
+from google.api_core.exceptions import Aborted, AlreadyExists
 
 from src.errors import TicketTaken
 from src.store import firestore as firestore_store
@@ -98,3 +101,39 @@ def test_the_runtime_switches_always_include_budget_low():
                                                                            **tick}
     assert FirestoreStore(client=RuntimeDatabase({"budget_low": True})).get_runtime() == {
         "budget_low": True}
+
+
+class SignInDatabase:
+    """The sign_ins collection, keeping documents the way Firestore's create() does: a second
+    create() of the same document fails with AlreadyExists."""
+
+    def __init__(self):
+        self.saved: dict[str, dict] = {}
+
+    def collection(self, name):
+        assert name == "sign_ins"
+        return self
+
+    def document(self, key):
+        saved = self.saved
+
+        class Document:
+            def create(self, data):
+                if key in saved:
+                    raise AlreadyExists("Document already exists")
+                saved[key] = data
+        return Document()
+
+    def stream(self):
+        return [RuntimeDocument(data) for data in self.saved.values()]
+
+
+def test_a_sign_in_is_noted_once_and_read_back():
+    database = SignInDatabase()
+    store = FirestoreStore(client=database)
+    first = datetime(2026, 11, 16, 4, 34, tzinfo=timezone.utc)
+    store.note_sign_in("dee", "Dee@Example.com", first)
+    store.note_sign_in("dee", "other@example.com", first + timedelta(days=1))  # noted already
+    assert list(database.saved) == ["dee"]
+    [dee] = store.list_sign_ins()
+    assert (dee.uid, dee.email, dee.first_seen) == ("dee", "dee@example.com", first)

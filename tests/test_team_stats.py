@@ -218,10 +218,65 @@ def test_while_the_sign_in_list_is_down_the_top_number_counts_cards_made_alone(c
     assert data["people"]["used"] == [iso(START)] * 3 + [iso(START + timedelta(hours=1))]
 
 
+def test_the_server_notes_each_sign_in_once(client, store, clock, monkeypatch):
+    """The first signed-in request from an account notes it, with its email and the time.
+    Later requests don't write again, and requests without a sign-in note nothing."""
+    writes = []
+    real = store.note_sign_in
+    monkeypatch.setattr(store, "note_sign_in", lambda *note: (writes.append(note), real(*note)))
+    client.get("/api/me/exchanges", headers=user_headers("dee"))      # signs in, does nothing else
+    clock.set(START + timedelta(hours=3))
+    client.get("/api/me/card", headers=user_headers("dee"))
+    client.get("/api/firebase-config")
+    seen = {s.uid: s for s in store.list_sign_ins()}
+    assert list(seen) == ["dee"]
+    assert (seen["dee"].email, seen["dee"].first_seen) == ("dee@example.com", START)
+    assert len(writes) == 1
+
+
+def test_a_store_never_changes_an_earlier_sign_in(store):
+    store.note_sign_in("dee", "Dee@Example.com", START)
+    store.note_sign_in("dee", "other@example.com", START + timedelta(days=1))
+    [dee] = store.list_sign_ins()
+    assert (dee.email, dee.first_seen) == ("dee@example.com", START)
+
+
+def test_a_failed_note_never_breaks_the_request_and_the_next_one_tries_again(client, store, monkeypatch):
+    def broken(*args, **kwargs):
+        raise RuntimeError("the database is down")
+    with monkeypatch.context() as patch:
+        patch.setattr(store, "note_sign_in", broken)
+        assert client.get("/api/me/exchanges", headers=user_headers("dee")).status_code == 200
+    client.get("/api/me/exchanges", headers=user_headers("dee"))
+    assert [s.uid for s in store.list_sign_ins()] == ["dee"]
+
+
+def test_while_the_sign_in_list_is_down_the_top_number_counts_sign_ins_we_have_seen(
+        client, store, clock, live, team, monkeypatch):
+    """Until the sign-in list loads, the top number counts every account outside the team the
+    app has seen signed in, plus anyone in a campfire or with a card: each once, from the
+    first time. Sign-ins filled in from the sign-in list count the same way."""
+    with monkeypatch.context() as patch:        # campfires from before the server noted sign-ins
+        patch.setattr(store, "note_sign_in", lambda *note: None)
+        campfires_with_outside_people(client, store)     # amy, ben and cal, at START
+
+    def broken():
+        raise requests.ConnectionError("down")
+    live.accounts = broken
+    store.note_sign_in("amy", "amy@example.com", START + timedelta(hours=3))   # filled in later
+    store.note_sign_in("eve", "eve@example.com", START + timedelta(hours=1))   # only signed in
+    store.note_sign_in("tia", "ORG@example.com", START + timedelta(hours=1))   # the team's address
+    clock.set(START + timedelta(hours=2))
+    client.get("/api/me/exchanges", headers=user_headers("dee"))               # dee only signs in
+    data = stats(client)
+    assert data["people"]["used"] == ([iso(START)] * 3
+                                      + [iso(START + timedelta(hours=1)), iso(START + timedelta(hours=2))])
+
+
 def test_the_team_page_falls_back_to_everyone_who_used_corgift():
     page = (Path(__file__).resolve().parents[1] / "static" / "js" / "team" / "main.js").read_text()
     assert "perDay(data.people.used, days, today)" in page
-    assert "People who used Corgift" in page
+    assert "Sign-ins we've seen (our estimate)" in page
 
 
 def test_a_failed_budget_lookup_leaves_the_budget_empty(app, store, live, team):

@@ -68,20 +68,20 @@ function Hero({ main, signins, teamAccounts }) {
   const latest = main[main.length - 1] || { total: 0, added: 0 };
   const week = main.slice(-7).reduce((sum, day) => sum + day.added, 0);
   return html`<section class="card">
-    <p class="label">${signins.available ? 'Sign-ins that count (our estimate)' : 'People who used Corgift'}</p>
+    <p class="label">${signins.available ? 'Sign-ins that count (our estimate)' : "Sign-ins we've seen (our estimate)"}</p>
     <p class="hero-value">${count(latest.total)}</p>
     <p class="delta">+${count(latest.added)} today · +${count(week)} in the last 7 days</p>
     <p class="muted">${signins.available
       ? `Google accounts outside the team that signed in during the window. ${teamAccounts} team accounts are left out. AISUM's official count can differ.`
-      : `${signins.problem} Until it loads, this counts people outside the team who joined a campfire or got their card alone.`}</p>
+      : `${signins.problem} Until it loads, this counts Google accounts outside the team that this app has seen signed in, and everyone who joined a campfire or got their card. AISUM's official count can differ.`}</p>
   </section>`;
 }
 
-// main: the top number's days (sign-ins, or people who used Corgift while the sign-in list is down).
+// main: the top number's days (sign-ins, or the sign-ins this app has seen while the sign-in list is down).
 function DayTable({ days, main, signed, joined }) {
   const mainByDay = new Map(main.map((row) => [row.day, row]));
   return html`<div class="table-wrap"><table class="table">
-    <thead><tr><th>Day</th>${signed ? html`<th>New sign-ins</th><th>Sign-ins</th>` : html`<th>New people</th><th>People</th>`}<th>New in campfires</th><th>In campfires</th></tr></thead>
+    <thead><tr><th>Day</th>${signed ? html`<th>New sign-ins</th><th>Sign-ins</th>` : html`<th>New sign-ins seen</th><th>Sign-ins seen</th>`}<th>New in campfires</th><th>In campfires</th></tr></thead>
     <tbody>${joined.slice().reverse().map((row) => html`<tr key=${row.day}>
       <td>${formatDay(row.day)}</td>
       <td>${count(mainByDay.get(row.day)?.added)}</td><td>${count(mainByDay.get(row.day)?.total)}</td>
@@ -94,13 +94,13 @@ function OverTime({ days, signed, used, joined }) {
   const [table, setTable] = useState(false);
   const points = (rows) => rows.map((row, i) => ({ x: i, y: row.total, note: `+${count(row.added)} that day` }));
   const series = [signed ? { label: 'Signed in', color: SIGNED, points: points(signed) }
-    : { label: 'Used Corgift', color: SIGNED, points: points(used) },
+    : { label: 'Seen signed in', color: SIGNED, points: points(used) },
     { label: 'Joined a campfire', color: JOINED, points: points(joined) }];
   const main = signed || used;
   const xTicks = days.map((day, i) => ({ x: i, label: monthDay(day) }))
     .filter((t) => t.x === days.length - 1 || (t.x % 7 === 0 && days.length - 1 - t.x >= 3));
   const daily = days.map((day, i) => ({ key: day, label: monthDay(day), value: main[i]?.added || 0,
-    tip: formatDay(day), unit: signed ? 'new sign-ins' : 'new people', future: i >= main.length }));
+    tip: formatDay(day), unit: signed ? 'new sign-ins' : 'new sign-ins seen', future: i >= main.length }));
   return html`<section class="card span-8">
     <div class="card-head"><h2>Over the window</h2>
       <button class="link" onClick=${() => setTable(!table)}>${table ? 'Show the chart' : 'Show a table'}</button></div>
@@ -110,7 +110,7 @@ function OverTime({ days, signed, used, joined }) {
         title=${(x) => formatDay(days[x])} label="People outside the team over the scoring window" />
       <h3>New each day</h3>
       <${Columns} items=${daily} color=${SIGNED} right=${52} height=${130}
-        label=${signed ? 'New sign-ins each day' : 'New people each day'} />`}
+        label=${signed ? 'New sign-ins each day' : 'New sign-ins seen each day'} />`}
   </section>`;
 }
 

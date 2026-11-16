@@ -37,6 +37,14 @@ class MemberStat(BaseModel):
     revealed: bool = False
 
 
+class SignIn(BaseModel):
+    """The first time this app saw a Google account signed in: the team's own sign-in record,
+    for when the project's sign-in list can't be read (see team_stats.py)."""
+    uid: str
+    email: str = ""
+    first_seen: datetime
+
+
 # The member fields MemberStat needs. FirestoreStore fetches only these.
 MEMBER_STAT_FIELDS = ("uid", "email", "joined_at", "quiz.done", "in_draw", "amount",
                       "questions_used", "favorites", "revealed_at")
@@ -129,6 +137,11 @@ class Store(Protocol):
 
     def list_user_counters(self) -> dict[str, dict[str, int]]:
         """Each person's counters by uid. Firestore keeps only today's."""
+
+    def note_sign_in(self, uid: str, email: str, at: datetime) -> None:
+        """Note that `uid` signed in, if it isn't noted yet. Never changes an earlier note."""
+
+    def list_sign_ins(self) -> list[SignIn]: ...
 
     def get_spend_log(self) -> dict[str, float]:
         """The LLM spend noted once an hour, by UTC hour: {"2026-11-09T01": 0.29}."""

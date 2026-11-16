@@ -6,6 +6,7 @@ Tests call create_app() with fakes; the module-level `app` is the real one.
 The browser talks only to this server, never to MCP or the gateway: the keys stay here.
 """
 import asyncio
+import logging
 import random
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
@@ -14,6 +15,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from google.api_core.exceptions import Aborted
+from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import llm_client
@@ -27,6 +29,8 @@ from .routes import agent, cards, events, exchanges, internal, me, reveal, team,
 from .static_files import FreshStaticFiles
 from .store import get_store
 from .team_stats import FirebaseAccounts
+
+log = logging.getLogger("corgift.team")
 
 STATIC = ROOT / "static"
 INDEX = STATIC / "index.html"
@@ -74,6 +78,39 @@ class LimitedMcp:
         await self._client.aclose()
 
 
+class NoteSignIns:
+    """Notes each account the first time this server sees it signed in (sign_ins/{uid}), so
+    /team can count sign-ins even when the project's sign-in list can't be read. Once per
+    account per server, just before the answer goes out: Cloud Run slows the CPU once a request
+    is answered, so a note left for later could wait a long time. A note that fails never fails
+    the request: the account's next request tries again."""
+
+    def __init__(self, app, state):
+        self.app = app
+        self.state = state      # the app's state: its store, its clock and who is noted
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        async def note_then_send(message):
+            if message["type"] == "http.response.start":
+                await self.note(scope.get("state", {}).get("user"))   # require_user put it there
+            await send(message)
+        await self.app(scope, receive, note_then_send)
+
+    async def note(self, user) -> None:
+        if user is None or user.uid in self.state.noted_sign_ins:
+            return
+        try:
+            await run_in_threadpool(self.state.store.note_sign_in, user.uid, user.email,
+                                    self.state.clock())
+            self.state.noted_sign_ins.add(user.uid)
+        except Exception as error:      # the database is busy or down
+            log.warning("sign-in not noted: %s", type(error).__name__)
+
+
 def _error(status: int, code: str, message: str) -> JSONResponse:
     return JSONResponse({"error": {"code": code, "message": message}}, status_code=status)
 
@@ -105,6 +142,9 @@ def create_app(store=None, llm=None, mcp=None, clock=None, rng=None) -> FastAPI:
     # The team's stats page reads the sign-in list and the LLM budget. Tests replace both.
     app.state.accounts = FirebaseAccounts(FIREBASE_PROJECT_ID)
     app.state.spend = fetch_spend
+    # It also counts the sign-ins this server sees, in case that list can't be read.
+    app.state.noted_sign_ins = set()
+    app.add_middleware(NoteSignIns, state=app.state)
 
     # One error shape for everything: {"error": {"code", "message"}}.
     @app.exception_handler(CorgiftError)

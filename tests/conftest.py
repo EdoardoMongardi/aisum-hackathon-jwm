@@ -28,7 +28,7 @@ import random  # noqa: E402
 from datetime import datetime, timezone  # noqa: E402
 
 import pytest  # noqa: E402
-from fastapi import Header, HTTPException  # noqa: E402
+from fastapi import Header, HTTPException, Request  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 from src.auth import User, last_initial_from, require_user  # noqa: E402
@@ -53,13 +53,17 @@ class FakeClock:
         self.now = now
 
 
-def header_user(x_test_user: str = Header(default="")) -> User:
-    """Stands in for require_user: reads tests.fakes.user_headers() instead of a token."""
+def header_user(x_test_user: str = Header(default=""), request: Request = None) -> User:
+    """Stands in for require_user: reads tests.fakes.user_headers() instead of a token, and
+    puts the user on the request as require_user does."""
     if not x_test_user:
         raise HTTPException(401, "Sign in first")
     uid, name, email = x_test_user.split("|")
-    return User(uid=uid, email=email, first_name=name.split()[0],
+    user = User(uid=uid, email=email, first_name=name.split()[0],
                 last_initial=last_initial_from(name))
+    if request is not None:
+        request.state.user = user
+    return user
 
 
 @pytest.fixture
