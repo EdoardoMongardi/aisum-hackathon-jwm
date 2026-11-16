@@ -10,7 +10,7 @@ from ..errors import (AlreadyHasTicket, ExchangeDrawn, ExchangeFull, LimitReache
                       NotFound, NotLucky, NotMember, Removed, TicketTaken)
 from ..models import (CardDoc, ExchangeDoc, MemberDoc, MembershipDoc, OutboxDoc, TicketDoc,
                       TicketView)
-from .base import DrawPlan, DrawResult, ExchangeChange, MemberChange, MemberStat, member_stat
+from .base import DrawPlan, DrawResult, ExchangeChange, MemberChange, MemberStat, SignIn, member_stat
 
 
 class MemoryStore:
@@ -25,6 +25,7 @@ class MemoryStore:
         self.runtime: dict = {"budget_low": False}
         self._counters: dict[str, dict[str, int]] = {}
         self._spend_log: dict[str, float] = {}
+        self._sign_ins: dict[str, SignIn] = {}
 
     # helpers
     def _exchange(self, exchange_id: str) -> ExchangeDoc:
@@ -212,6 +213,14 @@ class MemoryStore:
     def list_user_counters(self) -> dict[str, dict[str, int]]:
         with self._lock:
             return {uid: dict(counters) for uid, counters in self._counters.items()}
+
+    def note_sign_in(self, uid: str, email: str, at: datetime) -> None:
+        with self._lock:
+            self._sign_ins.setdefault(uid, SignIn(uid=uid, email=email.lower(), first_seen=at))
+
+    def list_sign_ins(self) -> list[SignIn]:
+        with self._lock:
+            return [s.model_copy() for s in self._sign_ins.values()]
 
     def get_spend_log(self) -> dict[str, float]:
         with self._lock:

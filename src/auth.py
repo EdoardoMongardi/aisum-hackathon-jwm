@@ -9,7 +9,7 @@ from dataclasses import dataclass
 
 import certifi
 import jwt
-from fastapi import Header, HTTPException
+from fastapi import Header, HTTPException, Request
 
 from .config import FIREBASE_PROJECT_ID
 
@@ -44,8 +44,9 @@ def last_initial_from(name: str | None) -> str:
     return letter.upper() if letter.isalpha() else ""
 
 
-def require_user(authorization: str = Header(default="")) -> User:
-    """The signed-in Google user, or 401 with the reason."""
+def require_user(authorization: str = Header(default=""), request: Request = None) -> User:
+    """The signed-in Google user, or 401 with the reason. FastAPI passes `request`; the user
+    goes on it, so the server can note the sign-in (main.NoteSignIns)."""
     if not authorization.startswith("Bearer "):
         raise HTTPException(401, "Sign in first — no Firebase ID token in Authorization")
     token = authorization.removeprefix("Bearer ")
@@ -61,6 +62,9 @@ def require_user(authorization: str = Header(default="")) -> User:
     # Google sign-in is the only way in (PRD A1); other providers would make free accounts.
     if (claims.get("firebase") or {}).get("sign_in_provider") != "google.com":
         raise HTTPException(401, "Please sign in with Google.")
-    return User(uid=claims["sub"], email=claims.get("email", ""),
+    user = User(uid=claims["sub"], email=claims.get("email", ""),
                 first_name=first_name_from(claims.get("name")),
                 last_initial=last_initial_from(claims.get("name")))
+    if request is not None:
+        request.state.user = user
+    return user

@@ -84,7 +84,7 @@ Owners are assigned at kickoff.
 
 | Path | What it does | Owner |
 |---|---|---|
-| `src/main.py` | `create_app()`: app state, routers, the one error shape (busy Firestore is 503 `BUSY`), pages, `/health` | Edoardo (A) |
+| `src/main.py` | `create_app()`: app state, routers, the one error shape (busy Firestore is 503 `BUSY`), pages, `/health`, and `NoteSignIns`, which notes each account's first sign-in for `/team` | Edoardo (A) |
 | `src/static_files.py`, `tests/test_static_files.py` | `/static` with content fingerprints, so a deploy never leaves browsers on old scripts (the build dates every file 1980) | Edoardo (A) |
 | `src/auth.py` | `require_user` returns `User(uid, email, first_name, last_initial)` from the Google sign-in token | Edoardo (A) |
 | `src/mcp_client.py` | Talks to AISUM's MCP server (handshake, session, errors) | — |
@@ -142,7 +142,7 @@ Owners are assigned at kickoff.
 | `static/js/lib/sound.js`, `static/js/lib/music.js`, `static/js/pages/soundbtn.js` | Sound, off until someone turns it on (remembered per device): Lofi's campfire music loop and about 25 short effects, all made live with Web Audio (no audio files); it starts only on a tap or key press, rests in a hidden tab, and the music code downloads only once sound is on; the speaker button at the end of each header | Edoardo (A) |
 | `static/css/friend.css`, `static/js/pages/deck.js`, `steer.js`, `saved.js`, `sheet.js`, `friendcard.js`, `revealpic.js` | The mystery friend on one screen: the gift deck (save or pass), the Saved sheet and earlier rounds, one-tap chips for the next round, Ask Lofi as a bottom bar and sheet, the name reveal and the gift-day screen; three columns on a laptop | C |
 | `static/css/laptop.css`, `static/js/lib/pointer.js` | The laptop and desktop layout (900px and wider): the header row, the campfire as a big stage beside Lofi's column, Home and setup in the same frame, hover effects; `MOUSE` switches "tap" and "finger" wording to click and mouse | Edoardo (A) |
-| `src/team_stats.py`, `src/routes/team.py`, `tests/test_team_stats.py` | `GET /api/team/stats` for `TEAM_EMAILS` only (set it in `.env` before deploying, or nobody gets in): sign-ins from the Firebase sign-in list, how far people get, campfires, cards made alone (Get my card), the LLM budget and its hourly spend notes. Counts and times only, team accounts left out | Edoardo (A) |
+| `src/team_stats.py`, `src/routes/team.py`, `tests/test_team_stats.py` | `GET /api/team/stats` for `TEAM_EMAILS` only (set it in `.env` before deploying, or nobody gets in): sign-ins from the Firebase sign-in list (or, while it can't be read, the sign-ins the server has noted in `sign_ins`), how far people get, campfires, cards made alone (Get my card), the LLM budget and its hourly spend notes. Counts and times only, team accounts left out | Edoardo (A) |
 | `static/team.html`, `static/js/team/`, `static/css/team.css` | `/team`, the team's stats page: the score, sign-ins over the window, drop-off steps, campfires, cards made alone and the budget; its own page, so the app's router stays as it is | Edoardo (A) |
 | `src/notify/email.py`, `tests/test_email.py` | D7 email templates and lazy Gmail sender | D |
 | `src/routes/internal.py`, `.github/workflows/tick.yml`, `scripts/run_tick.py` | D9 secret-authenticated tick and opt-in hourly scheduler | D |

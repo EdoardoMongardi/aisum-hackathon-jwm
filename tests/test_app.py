@@ -10,7 +10,7 @@ from pydantic import BaseModel
 
 from src import auth
 from src.errors import NotFound
-from src.main import LimitedMcp, create_app
+from src.main import LimitedMcp, NoteSignIns, create_app
 from src.mcp_client import McpClient
 from src.store.memory import MemoryStore
 from tests.fakes import user_headers
@@ -132,6 +132,47 @@ def test_only_google_sign_in_is_accepted(monkeypatch):
         raise AssertionError("an anonymous account got in")
     except auth.HTTPException as refused:
         assert refused.status_code == 401
+
+
+def test_the_real_sign_in_check_gets_the_sign_in_noted(monkeypatch, store, llm, mcp, clock):
+    """require_user puts the user on the request, so the server notes the sign-in. Other
+    tests stand in for require_user; this one uses it."""
+    class Key:
+        key = "k"
+    monkeypatch.setattr(auth._KEYS, "get_signing_key_from_jwt", lambda token: Key())
+    monkeypatch.setattr(auth.jwt, "decode", lambda *a, **k: {
+        "sub": "u1", "email": "Lily@NYU.edu", "name": "Lily Chen",
+        "firebase": {"sign_in_provider": "google.com"}})
+    with TestClient(create_app(store=store, llm=llm, mcp=mcp, clock=clock)) as c:
+        assert c.get("/api/me/exchanges", headers={"Authorization": "Bearer t"}).status_code == 200
+    [lily] = store.list_sign_ins()
+    assert (lily.uid, lily.email, lily.first_seen) == ("u1", "lily@nyu.edu", clock())
+
+
+def test_the_sign_in_is_noted_before_the_answer_goes_out():
+    """Cloud Run slows the CPU once a request is answered, so the note can't wait until after."""
+    events = []
+
+    class Store:
+        def note_sign_in(self, uid, email, at):
+            events.append(f"noted {uid}")
+
+    class State:
+        store, noted_sign_ins = Store(), set()
+
+        @staticmethod
+        def clock():
+            return "now"
+
+    async def endpoint(scope, receive, send):
+        scope["state"]["user"] = auth.User("u1", "lily@nyu.edu", "Lily")    # as require_user does
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+        await send({"type": "http.response.body", "body": b"{}"})
+
+    async def send(message):
+        events.append(message["type"])
+    asyncio.run(NoteSignIns(endpoint, State())({"type": "http", "state": {}}, None, send))
+    assert events == ["noted u1", "http.response.start", "http.response.body"]
 
 
 def test_mcp_calls_wait_for_one_of_four_slots():
