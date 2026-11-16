@@ -89,6 +89,12 @@ def test_home_leaves_the_solo_campfire_out(client):
     assert [row["exchange_id"] for row in rows] == [group]
 
 
+def test_a_solo_campfire_link_is_not_an_invitation(client):
+    page = client.get(f"/x/{solo(client, 'mia')}")
+    assert page.status_code == 200
+    assert "og:title" not in page.text and "Just me" not in page.text   # the plain app
+
+
 GUARDED = [
     ("get", "/preview", None),
     ("post", "/join", None),
