@@ -439,7 +439,8 @@ members don't count toward the score.
   - keys stay out of code;
   - no bulk use of the catalog;
   - the core use case is fixed after Nov 8;
-  - the app stays up through Dec 3.
+  - the app stays up through Dec 3. It keeps working after that too: only Lofi's gift ideas and
+    questions pause, when AISUM's keys end (Dec 3, 1:00 PM PT).
 - **LLM budget:** $150 for the whole period, all of it for the app (we code with our own tools).
 - **AISUM limits:** text search runs 8 calls at once and is our main tool. Image, scene and
   video tools have tighter limits and aren't used in the first version.
@@ -472,7 +473,7 @@ members don't count toward the score.
 | Risk | Mitigation |
 |---|---|
 | The P0 list is large for 24 hours | Cut order if behind: Lofi's visible steps become a simple status line; the scratch animation becomes a flip; ship 8 card images and add the rest by Nov 10 |
-| Many groups organize after Dec 3 | Feature occasions inside the window (Singles' Day, Friendsgiving, Black Friday); "set it up now" messaging |
+| Many groups organize after Dec 3 | Feature occasions inside the window (Singles' Day, Friendsgiving, Black Friday); "set it up now" messaging. Corgift keeps working after Dec 3, so a later gift day still runs |
 | Sign-in blocked inside WeChat or Instagram | Guard screen (A3); the invite message says to open the link in a browser |
 | One cautious voter keeps the group at Chill | That is the point: the worst case is fine for everyone. The result is shown without blame |
 | Scratching a top ticket feels bad | Status framing (T6); the floor and ladders are agreed before the draw |

@@ -1880,21 +1880,20 @@ const text = (page) => page.evaluate(() => document.body.innerText);
   await context.close();
 }
 
-// 1c. The same tap after Dec 3: the page that comes back after sign-in says why there's no card.
+// 1c. The same tap when making the card fails: the page that comes back after sign-in says so.
 {
   const { context, page, errors } = await open(PHONE);
   await page.route('**/api/me/solo', (route) => (route.request().method() === 'POST'
-    ? route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: {
-      code: 'TOO_LATE', message: 'Corgift wraps up on Dec 3, so new cards are closed. Thanks for playing!' } }) })
+    ? route.fulfill({ status: 500, contentType: 'text/plain', body: 'down' })
     : route.continue()));
   await page.goto(`${BASE}/c/${ids.card}`, { waitUntil: 'networkidle' });
   await page.evaluate((u) => localStorage.setItem('dev-signin-as', u), `max${RUN}|Max Wu|max${RUN}@example.com`);
   await page.getByRole('button', { name: 'Get my card' }).click();
-  await page.waitForTimeout(2000);
+  await page.getByText('Something went wrong on our side').waitFor({ timeout: 8000 }).catch(() => {});
   const body = await text(page);
-  check(page.url().endsWith(`/c/${ids.card}`) && body.includes('new cards are closed'), 'after Dec 3: the card page says new cards are closed');
-  check(!errors.length, `after Dec 3: no page errors ${errors.join(' | ')}`);
-  await page.screenshot({ path: `${out}/1c-too-late-phone.png`, fullPage: true });
+  check(page.url().endsWith(`/c/${ids.card}`) && body.includes('Something went wrong on our side'), 'a failed Get my card: the card page says so');
+  check(!errors.length, `a failed Get my card: no page errors ${errors.join(' | ')}`);
+  await page.screenshot({ path: `${out}/1c-failed-phone.png`, fullPage: true });
   await context.close();
 }
 
@@ -1991,7 +1990,7 @@ cd "/Users/edoardomongardi/Desktop/AISUM Hackathon/redesign-shots/harness" && no
 Expected: 24 `PASS` lines, then `PASS: Get my card works end to end`. Then open the pictures in `redesign-shots/get-my-card/` and look at them:
 
 - **`1-signed-out-phone.png`:** the card; the share bar with **Send link quiet**; Lofi's "What's your Gift Personality?" with the ember **Get my card** and AISUM's notice under it.
-- **`1c-too-late-phone.png`:** after sign-in, the card page with "Corgift wraps up on Dec 3, so new cards are closed. Thanks for playing!" under Get my card.
+- **`1c-failed-phone.png`:** after sign-in, the card page with "Something went wrong on our side. Try again in a moment." under Get my card.
 - **`3-end-phone.png`:** the Home button and the title, Lofi's line, the card, one ember button, the quiet share bar.
 - **`5-own-card-phone.png`:** "This one is yours!"
 - **`6-end-laptop.png`:** the card beside the buttons, nothing cut off.
@@ -2123,3 +2122,36 @@ BODY
 ```
 
 - [ ] **Step 4: Stop.** Tell Edoardo the PR is up and ask for a review. Deploying is his call.
+
+### Changed during review (PR 2)
+
+Each task was first checked against this plan mechanically: its own blocks, applied to the commit before it, had to give exactly the files of its commit. Then it was reviewed for code quality. The reviews added these commits:
+
+- **Task 8:** three more `pickStep` rows (a vote, the waiting room, a draw), so a just-me campfire can't reach a group screen.
+- **Task 9:** the signed-out cases pass no card at all, as the page really does.
+- **Task 10:** Get my card carries on after signing in.
+  - Signing in remounts the card page (`app.js` keys pages by who's signed in), so the tap's progress lives outside the page, and the page that comes back shows "Lofi is getting ready…", or why it failed.
+  - Lofi's panel stays on Get my card while it runs or after it fails.
+  - The "isn't here" view keeps "Or start a gift exchange".
+  - The progress belongs to the card it was tapped on. Leave that card and a late answer neither pulls you back nor shows its error under another card; a newer tap on another card wins.
+  - The card page test now draws the page for each visitor and walks the sign-in. The browser check (Task 14) has the same path, steps 1b and 1c.
+  - The test harness's `reset()` now acts like an unmount: a page that's gone can't write into the next one, so the test can tell the fixed page from the broken one.
+- **Task 11:** in a just-me chat, the back arrow is labelled "My campfires", where it goes.
+- **Task 12:** the reuse test checks which line goes with `offer.solo`.
+- **Task 13:** the Chinese test reads every line the four pages show, and needs real Chinese with each `{placeholder}` kept. Wording: 领新卡, and 发起礼物交换 on both start buttons.
+- **Left as is:**
+  - The end screen waits on "Loading…" if a finished chat has no card. That needs a failed write between the two.
+  - An older card of yours counts as someone else's on the card page. The server doesn't say whose a card is.
+
+### Corgift keeps going after Dec 3 (added to PR 2)
+
+On Nov 15 Edoardo decided Corgift should keep working after Dec 3, when the evaluation ends, and asked for it in this PR. So Corgift's own wrap-up is gone:
+
+- New exchanges, Get my card and draws stay open.
+- Names and "your reveal is ready" emails come on their real dates.
+- There's no sealed Dec 3 email and no "last email" line.
+- There's no create-form warning and no Dec 1–3 banner.
+- The host's "Draw by" day no longer stops at Dec 2.
+- Once AISUM's key has stopped, the hourly run has no budget to read, so it says so instead of failing every hour.
+
+What stays is AISUM's: their keys end on Dec 3 at 1:00 PM PT. Then Lofi's gift ideas and questions pause, and his other lines use their fixed versions. Task 13 Step 5's "new cards are closed" message went with the rule, and the browser check's step 1c fails Get my card with a server error instead.

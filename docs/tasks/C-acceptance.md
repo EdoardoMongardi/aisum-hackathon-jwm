@@ -7,7 +7,7 @@ C1–C16 are implemented. The pages use D's production component barrel and A/B'
 | C1–C7 | App shell, sign-in/guard, landing, create/invite, vote, quiz/card, waiting/organizer controls, draw/pile/scratch, recipient/rounds and errors |
 | C8–C9 | Account-scoped name moment; explicit gift-day reveal and D's local picture composer |
 | C10–C12 | Questions, persisted favorites with failed-write recovery, card reuse with gift-day confirmation |
-| C13–C16 | Organizer edits/reminder, wrap-up banner, funnel events and editable ladder tops |
+| C13–C16 | Organizer edits/reminder, funnel events and editable ladder tops (the Dec 1–3 wrap-up banner was removed on Nov 15: Corgift keeps going after Dec 3) |
 
 ## Checks performed
 
