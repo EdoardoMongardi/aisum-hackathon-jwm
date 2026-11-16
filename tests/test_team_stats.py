@@ -234,3 +234,9 @@ def test_the_team_page_keeps_the_sign_in_notice(client):
     assert "Sign in with Google" in page.text and PRIVACY_LINK in page.text
     assert page.headers["cache-control"] == "no-cache"
     assert page.headers["x-robots-tag"] == "noindex"
+
+
+def test_a_team_members_card_made_alone_is_left_out(client, store, live, team):
+    """org is on the team: their own "just me" campfire never counts."""
+    client.post("/api/me/solo", json={"timezone": "America/New_York"}, headers=user_headers("org"))
+    assert stats(client)["solo"] == {"started": 0, "finished": 0, "then_campfire": 0}
