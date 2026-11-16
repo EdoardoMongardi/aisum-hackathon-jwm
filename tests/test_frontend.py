@@ -597,9 +597,10 @@ def test_invite_and_draw_by():
     ex = {"name": "4th Floor", "occasion_label": "Singles' Day (11/11)", "gift_day": "2026-12-12", "style": "mailing"}
     got = run_js("lib/text.js", f"(() => {{ const ex = {json.dumps(ex)}; return [m.inviteText(ex, 'https://x.test/x/abc'), "
                  "m.drawByDay(ex), m.drawByDay({...ex, gift_day: '2026-11-11', style: 'in_person'}), "
+                 "m.drawByDay({...ex, gift_day: '2026-12-25', style: 'in_person'}), m.drawByDay({...ex, gift_day: '2026-12-25'}), "
                  "m.budgetLine({mode: 'lucky', floor: 20}), m.budgetLine({mode: 'classic', classic_amount: 30})]; })()")
     assert "https://x.test/x/abc" in got[0] and "Safari or Chrome" in got[0] and "Sat, Dec 12" in got[0]
-    assert got[1:] == ["2026-12-02", "2026-11-08",
+    assert got[1:] == ["2026-12-02", "2026-11-08", "2026-12-22", "2026-12-15",
                        "The smallest budget is $20. You'll vote privately on how wild it can get.",
                        "Everyone gives $30."]
 

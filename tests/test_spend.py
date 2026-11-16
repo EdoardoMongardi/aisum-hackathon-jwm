@@ -53,6 +53,19 @@ def test_a_failed_lookup_changes_nothing():
     assert sent == [] and store.get_runtime()["budget_low"] is False
 
 
+def test_after_aisums_keys_end_there_is_nothing_to_look_up():
+    # Corgift keeps going after Dec 3, but AISUM's key stops at 1:00 PM PT, so its budget can't be
+    # read any more, and nothing can spend it. The hourly run says so instead of failing.
+    store, sent = MemoryStore(), []
+
+    def key_gone():
+        raise OSError("401 from the gateway")
+
+    after = datetime(2026, 12, 3, 21, 0, tzinfo=timezone.utc)      # 1:00 PM PT
+    assert check_spend(store, after, fetch=key_gone, notify=sent.append) == {"checked": True, "percent": None}
+    assert sent == [] and store.get_runtime()["budget_low"] is False
+
+
 def test_budget_low_is_set_even_without_email():
     store = MemoryStore()
     check_spend(store, NOW, fetch=lambda: (150.0, 140.0), notify=None)
