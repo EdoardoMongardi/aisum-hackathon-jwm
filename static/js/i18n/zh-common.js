@@ -142,6 +142,8 @@ export default {
   "We couldn't read your time zone. Reload the page and try again.": '读不到你的时区，刷新页面再试一次。',
   'The amount must be between $5 and $300.': '金额要在 $5 到 $300 之间。',
   'Corgift wraps up on Dec 3, so new exchanges are closed. Thanks for playing!': 'Corgift 12月3日就收摊了，不能再发起新的礼物交换。谢谢你来玩！',
+  'Corgift wraps up on Dec 3, so new cards are closed. Thanks for playing!': 'Corgift 12月3日就收摊了，不能再测新卡了。谢谢你来玩！',
+  "We couldn't find your card chat. Try again?": '没找到你和 Lofi 的聊天，再试一次？',
   'The draw already happened, so votes are locked.': '已经抽过签了，预算选择锁定了。',
   "Everyone gives the same amount here, so there's no vote.": '这里大家送一样的金额，所以不用投票。',
   "You're not taking part in this exchange.": '你没有参加这次礼物交换。',

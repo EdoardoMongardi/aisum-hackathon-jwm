@@ -399,6 +399,37 @@ def test_lofi_remembers_a_card_made_alone():
     assert "offer.solo" in page and "You made your {persona} card with me." in page
 
 
+GET_MY_CARD_LINES = [
+    "What's your Gift Personality?",
+    "Chat with me for a few minutes and get your own card. Bring it to your next gift swap.",
+    "Get my card", "Or start a gift exchange", "This one is yours!",
+    "Start a gift exchange and I'll bring this card along, so you skip the questions.",
+    "Start a gift exchange with this card", "You have your own card already",
+    "Open yours, or start a gift exchange and bring it along.", "See my card",
+    "The link may be cut off. Want your own card instead?",
+    "Bring it to a gift exchange. I'll remember it, so you skip the questions.",
+    "I remember you! You made your {persona} card with me.",
+    "Friends who open your card can get their own. It shows your Gift Personality and my line about you, never your answers.",
+]
+
+
+@needs_node
+def test_get_my_card_reads_in_chinese():
+    missing = run_js("i18n/zh.js", f"{json.dumps(GET_MY_CARD_LINES)}.filter((k) => typeof m.default[k] !== 'string')")
+    assert missing == []
+    for line in GET_MY_CARD_LINES:
+        assert any(line in f.read_text() for f in (JS / "pages").glob("*.js")), f"no page shows: {line}"
+
+
+@needs_node
+def test_get_my_card_server_messages_read_in_chinese():
+    lines = ["Corgift wraps up on Dec 3, so new cards are closed. Thanks for playing!",
+             "We couldn't find your card chat. Try again?"]
+    assert all(line in (ROOT / "src" / "routes" / "me.py").read_text() for line in lines)
+    missing = run_js("i18n/zh.js", f"{json.dumps(lines)}.filter((k) => typeof m.default[k] !== 'string')")
+    assert missing == []
+
+
 @needs_node
 def test_who_has_finished():
     members = [
