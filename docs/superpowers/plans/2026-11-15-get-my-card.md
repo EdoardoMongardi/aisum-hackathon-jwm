@@ -1044,25 +1044,42 @@ git fetch origin && git rebase origin/main
 PYTHON=../code/.venv/bin/python scripts/check.sh
 git push -u origin edoardo/get-my-card
 gh pr create --base main --head edoardo/get-my-card --title "Get my card, part 1: the server" --body-file - <<'BODY'
-Someone who opens a shared Gift Personality card will be able to get their own card in a short chat with Lofi, without starting an exchange. This is the server half; the pages follow in part 2, once share links is on main. No page links to the new route yet.
+Someone who opens a shared Gift Personality card will be able to get their own card in a short chat with Lofi, without starting an exchange. This is the server half; the pages follow in part 2, once share links (#88) is on main. No page links to the new route yet.
 
-- `POST /api/me/solo` makes or returns the caller's "just me" campfire: one per person, outside the 5-a-day limit, closed for new ones with the draws on Dec 3.
-- Nobody can preview, join, vote in, edit or draw a solo campfire (404 for everyone), and Home leaves it out.
+- `POST /api/me/solo` makes or returns the caller's "just me" campfire: one per person (its id comes from the uid, so two taps at once can't make two), outside the 5-a-day limit, closed for new ones with the draws on Dec 3.
+- Nobody can preview, join, vote in, edit or draw a solo campfire (404 for everyone), its `/x/` link previews as the plain app, and Home leaves it out.
 - Its quiz stops at question 14, before the gift day. The gift day is now saved by its own step.
 - A card made alone is offered in the next campfire (`/api/me/card` says `solo`).
-- /team counts cards made alone on their own row.
+- /team counts cards made alone on their own row, with team accounts left out.
 
-Edoardo builds every part, so this touches B's quiz files (`quiz.py`, `questionnaire.py`, `reuse.py`) too.
+Edoardo builds every part, so this touches B's quiz files (`quiz.py`, `questionnaire.py`, `reuse.py`) and D's `cards.py` too.
+
+Rolling back: once solo campfires exist on the live app, a revision without this PR would list them on Home as "Just me" and drop the guards. Roll forward instead.
 
 Spec and plan: `docs/superpowers/specs/2026-11-15-get-my-card-design.md`, `docs/superpowers/plans/2026-11-15-get-my-card.md`.
 
-Tested: `scripts/check.sh` (19 new tests). Not tested: Firestore itself. The two-taps-at-once case relies on Firestore's `create` refusing an id that exists.
+Tested: `scripts/check.sh` (24 new tests); each task was reviewed against the plan and for code quality. Not tested: Firestore itself. The two-taps case relies on Firestore's `create` refusing an id that exists; a test fakes that refusal.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 BODY
 ```
 
 - [ ] **Step 5: Stop.** Tell Edoardo the PR is up and ask for a review. Don't start PR 2 until he has merged PR 1 **and** share links is on `main`.
+
+### Changed during review (PR 1)
+
+Each task was reviewed against this plan, then for code quality. The reviews added these commits on top of the planned ones. The planned patches for later tasks still applied, because the new tests went in the middle of `tests/test_get_my_card.py`, not at its end.
+
+- **Task 1:**
+  - `own_solo()` in `src/routes/me.py` is one ownership check for the normal path and the two-taps fallback.
+  - New tests: two taps at once, a failed create that isn't hidden, and someone else's campfire at your id.
+  - A check that the server starts the quiz on version 2.
+- **Task 2:** `invite_page` in `src/routes/cards.py` gives a solo campfire's `/x/` link the plain app page, not an invitation to "Just me" (one test).
+- **Task 5:** a test that a team member's own solo card stays out of /team.
+- **Left as is:** once a solo card is finished, or reused into a solo campfire, `quiz.step` keeps a value outside the solo quiz's 14 steps. Nothing reads it once `quiz.done` is true.
+- **For PR 2:** Task 13 also adds Chinese for the two new server messages (its Step 5).
+
+After PR 1, `tests/test_get_my_card.py` has 22 tests and `tests/test_team_stats.py` 2 new ones: 24 new tests in all.
 
 ---
 
@@ -1723,15 +1740,46 @@ git apply <<'PATCH'
 PATCH
 ```
 
-- [ ] **Step 5: Run the tests**
+- [ ] **Step 5: The two new server messages in Chinese.**
 
-Run: `../code/.venv/bin/python -m pytest tests/test_frontend.py -q -k reads_in_chinese && ../code/.venv/bin/python -m pytest -q`
-Expected: `1 passed`, then the whole suite passes.
-
-- [ ] **Step 6: Commit**
+- **The messages:** `POST /api/me/solo` can answer "Corgift wraps up on Dec 3, so new cards are closed. Thanks for playing!" and "We couldn't find your card chat. Try again?".
+- **Why both need entries:** a Chinese page shows a server message in Chinese only when `zh-common.js` has its exact English text; otherwise it falls back to a generic line for the error code.
+- **What to do:** add both next to the exchanges' wrap-up line, with a test. Without the two lines, the test fails:
 
 ```bash
-git add static/js/i18n/zh-quiz.js tests/test_frontend.py
+python3 - <<'PYEOF'
+from pathlib import Path
+def sub(path, old, new):
+    p = Path(path); s = p.read_text()
+    assert s.count(old) == 1, (path, old[:60], s.count(old))
+    p.write_text(s.replace(old, new))
+sub("static/js/i18n/zh-common.js",
+    "  'Corgift wraps up on Dec 3, so new exchanges are closed. Thanks for playing!': 'Corgift 12月3日就收摊了，不能再发起新的礼物交换。谢谢你来玩！',\n",
+    "  'Corgift wraps up on Dec 3, so new exchanges are closed. Thanks for playing!': 'Corgift 12月3日就收摊了，不能再发起新的礼物交换。谢谢你来玩！',\n"
+    "  'Corgift wraps up on Dec 3, so new cards are closed. Thanks for playing!': 'Corgift 12月3日就收摊了，不能再测新卡了。谢谢你来玩！',\n"
+    "  \"We couldn't find your card chat. Try again?\": '没找到你和 Lofi 的聊天，再试一次？',\n")
+sub("tests/test_frontend.py", "@needs_node\ndef test_who_has_finished():\n",
+    "@needs_node\n"
+    "def test_get_my_card_server_messages_read_in_chinese():\n"
+    "    lines = [\"Corgift wraps up on Dec 3, so new cards are closed. Thanks for playing!\",\n"
+    "             \"We couldn't find your card chat. Try again?\"]\n"
+    "    assert all(line in (ROOT / \"src\" / \"routes\" / \"me.py\").read_text() for line in lines)\n"
+    "    missing = run_js(\"i18n/zh.js\", f\"{json.dumps(lines)}.filter((k) => typeof m.default[k] !== 'string')\")\n"
+    "    assert missing == []\n\n\n"
+    "@needs_node\ndef test_who_has_finished():\n")
+print("edits applied")
+PYEOF
+```
+
+- [ ] **Step 6: Run the tests**
+
+Run: `../code/.venv/bin/python -m pytest tests/test_frontend.py -q -k "reads_in_chinese or server_messages" && ../code/.venv/bin/python -m pytest -q`
+Expected: `2 passed`, then the whole suite passes.
+
+- [ ] **Step 7: Commit**
+
+```bash
+git add static/js/i18n/zh-quiz.js static/js/i18n/zh-common.js tests/test_frontend.py
 git commit -m "Get my card: the Chinese lines"
 ```
 
@@ -2012,7 +2060,7 @@ Someone who opens a shared Gift Personality card now sees Lofi ask "What's your 
 
 Edoardo builds every part, so this touches C's pages too. Share links' files are untouched apart from one line in its spec.
 
-Tested: `scripts/check.sh` (9 new tests), and the local stand-in by browser: signed out, Get my card, the chat, the end screen on a phone and a laptop, Home, See my card, your own card, Chinese. Not tested: a real phone, and real Google sign-in.
+Tested: `scripts/check.sh` (10 new tests), and the local stand-in by browser: signed out, Get my card, the chat, the end screen on a phone and a laptop, Home, See my card, your own card, Chinese. Not tested: a real phone, and real Google sign-in.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 BODY

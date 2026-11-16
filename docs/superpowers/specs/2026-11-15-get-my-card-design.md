@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Approved by Edoardo, Nov 15, 2026 · not built yet |
+| Status | Approved by Edoardo, Nov 15, 2026 · server built (PR 1); pages wait for share links (PR 2) |
 | Owner | Edoardo builds every part (no split by workstream), in two PRs off `main` (branch `edoardo/get-my-card`) |
 | Touches | Models, schemas and both stores; `routes/me.py` and `routes/exchanges.py`; the quiz (`agent/quiz.py`, `agent/questionnaire.py`) and `agent/reuse.py`; `team_stats.py` and `/team`; the pages `cardpage.js`, `lib/steps.js`, a new `lib/cardask.js`, `exchange.js`, a new `solo.js`, `reuse.js` and `cardstep.js`; the Chinese words. Shares the card page with the share-links work; see the last section |
 
@@ -106,9 +106,12 @@ and nobody can join, vote or draw in it:
 - `GET /api/exchanges/{id}/preview` and `POST .../join`;
 - `PUT .../vote` and `PUT .../personal-date`;
 - `DELETE .../members/{ref}`, `POST .../draw`, `POST .../reveal-names`;
-- `PATCH /api/exchanges/{id}` (host edits).
+- `PATCH /api/exchanges/{id}` (host edits);
+- the `/x/{id}` link preview (`invite_page` in `routes/cards.py`): a solo campfire's link opens
+  the plain app, never an invitation to "Just me".
 
-The owner can still load their own solo campfire with `GET /api/exchanges/{id}`. The ticket
+The owner can still load their own solo campfire with `GET /api/exchanges/{id}`; anyone else
+gets "Join this exchange first" there, as for any campfire they aren't in. The ticket
 pile, the recipient, gift rounds, questions, favorites and the gift-day reveal already need a
 drawn campfire, and a solo one is never drawn. Emails only go out for drawn campfires
 (`list_drawn_exchanges`), so a solo campfire never sends mail.

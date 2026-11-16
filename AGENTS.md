@@ -116,13 +116,13 @@ Owners are assigned at kickoff.
 | `src/agent/llm.py`, `tests/test_lofi_llm.py` | Lofi's budgeted model calls, JSON parsing, and fallback checks | B |
 | `tests/test_lofi_safety.py` | Checks Lofi's safety rules and duplicate-work guard | B |
 | `src/views.py` | Builds every exchange response and every public card (`card_out`, `shared_card_out`); the privacy rules live here | Edoardo (A) |
-| `src/routes/common.py` | Route helpers: store, clock, random, load exchange or member, new ids | Edoardo (A) |
+| `src/routes/common.py` | Route helpers: store, clock, random, load exchange or member, new ids; `load_group` (refuses a "just me" campfire) and `solo_id` | Edoardo (A) |
 | `src/routes/exchanges.py` | Meta, ladders, create, preview, join, view, vote, personal date, remove, draw, organizer edits; custom ladder tops (C4); the host revealing every name early (`reveal-names`, `tests/test_reveal_names.py`) | Edoardo (A) |
 | `src/routes/tickets.py` | Ticket pile, picking a ticket, the mystery recipient | Edoardo (A) |
-| `src/routes/me.py` | `GET /api/me/exchanges`: the caller's exchanges | Edoardo (A) |
+| `src/routes/me.py`, `tests/test_get_my_card.py` | `GET /api/me/exchanges`: the caller's exchanges, without their "just me" campfire; `POST /api/me/solo`: that campfire, for Get my card | Edoardo (A) |
 | `src/routes/reveal.py` | The recipient's gift-day reveal: status and the tap | Edoardo (A) |
 | `src/routes/agent.py`, `tests/test_agent_routes.py` | Lofi's signed-in quiz, card reuse, gift-round, question, and favorites endpoints and route tests | B |
-| `src/routes/cards.py` | Public card data, the card share page, and the link previews (Open Graph and X tags, English or Chinese with `?lang=zh`) for `/`, invites and cards | D |
+| `src/routes/cards.py` | Public card data, the card share page, and the link previews (Open Graph and X tags, English or Chinese with `?lang=zh`) for `/`, invites and cards (none for a "just me" campfire) | D |
 | `scripts/make_link_previews.py`, `static/img/og/`, `static/img/icons/` | Link-preview pictures (1200×630, English and Chinese) and app icons, drawn with Playwright | D |
 | `static/js/components/cardImage.js`, `canvasKit.js`, `brand.js`, `CardShare.js`, `ShareButton.js` | D3 browser-only image rendering and sharing; integrated through the shared component barrel | D |
 | `static/index.html`, `static/css/layout.css` | Mobile app shell, first-paint notice and page layout | C |
@@ -142,7 +142,7 @@ Owners are assigned at kickoff.
 | `static/js/lib/sound.js`, `static/js/lib/music.js`, `static/js/pages/soundbtn.js` | Sound, off until someone turns it on (remembered per device): Lofi's campfire music loop and about 25 short effects, all made live with Web Audio (no audio files); it starts only on a tap or key press, rests in a hidden tab, and the music code downloads only once sound is on; the speaker button at the end of each header | Edoardo (A) |
 | `static/css/friend.css`, `static/js/pages/deck.js`, `steer.js`, `saved.js`, `sheet.js`, `friendcard.js`, `revealpic.js` | The mystery friend on one screen: the gift deck (save or pass), the Saved sheet and earlier rounds, one-tap chips for the next round, Ask Lofi as a bottom bar and sheet, the name reveal and the gift-day screen; three columns on a laptop | C |
 | `static/css/laptop.css`, `static/js/lib/pointer.js` | The laptop and desktop layout (900px and wider): the header row, the campfire as a big stage beside Lofi's column, Home and setup in the same frame, hover effects; `MOUSE` switches "tap" and "finger" wording to click and mouse | Edoardo (A) |
-| `src/team_stats.py`, `src/routes/team.py`, `tests/test_team_stats.py` | `GET /api/team/stats` for `TEAM_EMAILS` only (set it in `.env` before deploying, or nobody gets in): sign-ins from the Firebase sign-in list, how far people get, campfires, the LLM budget and its hourly spend notes. Counts and times only, team accounts left out | Edoardo (A) |
+| `src/team_stats.py`, `src/routes/team.py`, `tests/test_team_stats.py` | `GET /api/team/stats` for `TEAM_EMAILS` only (set it in `.env` before deploying, or nobody gets in): sign-ins from the Firebase sign-in list, how far people get, campfires, cards made alone (Get my card), the LLM budget and its hourly spend notes. Counts and times only, team accounts left out | Edoardo (A) |
 | `static/team.html`, `static/js/team/`, `static/css/team.css` | `/team`, the team's stats page: the score, sign-ins over the window, drop-off steps, campfires and the budget; its own page, so the app's router stays as it is | Edoardo (A) |
 | `src/notify/email.py`, `tests/test_email.py` | D7 email templates and lazy Gmail sender | D |
 | `src/routes/internal.py`, `.github/workflows/tick.yml`, `scripts/run_tick.py` | D9 secret-authenticated tick and opt-in hourly scheduler | D |
